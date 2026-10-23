@@ -1,0 +1,34 @@
+# Dependencies and application packages
+node_modules/
+dist/
+out/
+coverage/
+playwright-report/
+test-results/
+
+# The application view is assembled from shell + sections.
+src/render/views/index.html
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.local
+
+# Runtime state, logs and database backups (keep the supplied SQL scripts)
+*.log
+*.pid
+*.sqlite
+*.sqlite3
+*.db
+*.sql.gz
+backups/
+
+# Operating system and editor caches
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo

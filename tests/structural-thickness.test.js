@@ -1,0 +1,17 @@
+const fs = require('fs');
+const vm = require('vm');
+const assert = require('assert');
+const {loadDomainContext,readRendererSource}=require('./helpers/renderer-source');
+const src=readRendererSource();
+const context=loadDomainContext();
+assert.strictEqual(context.getStructuralThickness('2', 1.0333).value, 0.05);
+assert.strictEqual(context.getStructuralThickness('NPS 2', 20.03).value, 0.05);
+assert.strictEqual(context.getStructuralThickness('2', 20.04).value, 0.055);
+assert.strictEqual(context.getStructuralThickness('2', 52.02).value, 0.055);
+assert.strictEqual(context.getStructuralThickness('2', 52.03).value, 0.08);
+assert.strictEqual(context.getStructuralThickness('NPS 4', 104.04).value, 0.155);
+assert.ok(Number.isNaN(context.getStructuralThickness('5', 20).value));
+assert.ok(Number.isNaN(context.getStructuralThickness('2', 434).value));
+const result=context.calculateB313Element({nps:'2',od:2.375,smys:20000,current:0.1,initial:0.2,e:1,previous:'NE',previousYear:2020},{pressure:14.69693589,pressureKg:1.0333,lastDate:'2026-10-23',buildDate:2000,eDefault:1,w:1,y:0.4});
+assert.equal(result.vcS,0.00625,'La regla NE debe producir Vc(ST)=0.00625');
+console.log('OK: pruebas de tabla estructural y regla NE.');

@@ -1,0 +1,10 @@
+[
+  "data/nominal-pipe-catalog.js",
+  "data/structural-thickness.js",
+  "domain/pipe-properties.js",
+  "domain/b313-calculation.js",
+  "modules/core.js",
+  "modules/calculos.b313.js",
+  "modules/catalogo.js",
+  "modules/settings.js"
+]

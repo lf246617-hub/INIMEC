@@ -1,0 +1,50 @@
+/* Controles de captura, acciones y preferencias. */
+.form-panel { padding-bottom: 22px; }
+.form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 21px 20px; padding: 24px 24px 2px; }
+.form-grid label, .settings-dialog label, .b313-order-controls label { display: flex; flex-direction: column; gap: 7px; color: var(--ink); font-size: 12px; font-weight: 600; }
+input, select, textarea { min-width: 0; color: var(--ink); }
+.form-grid input, .form-grid select, .form-grid textarea, .search-row input, .settings-dialog select, .b313-order-controls select, .audit-formula-controls select {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 400;
+}
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: .85; }
+.form-grid input:hover, .form-grid select:hover, .form-grid textarea:hover { border-color: var(--muted); }
+.form-grid input:focus, .form-grid select:focus, .form-grid textarea:focus, .search-row input:focus { border-color: var(--focus); }
+.form-grid textarea { resize: vertical; }
+.form-grid input[readonly], .form-grid input:disabled { background: var(--surface); color: var(--muted); }
+.span-2 { grid-column: span 2; }
+.form-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin: 20px 0 28px; }
+.form-actions .save-hint { margin-right: auto; }
+.panel > .form-actions { margin: 18px 24px; }
+.table-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 18px 0; }
+.table-toolbar strong, .table-toolbar small { display: block; }
+.table-toolbar small { color: var(--muted); margin-top: 4px; }
+.table-toolbar > div:last-child { display: flex; flex-wrap: wrap; gap: 8px; }
+.search-row { display: flex; gap: 10px; padding: 22px 24px; border-bottom: 1px solid var(--line); }
+.search-row input { max-width: 520px; }
+.secondary-menu { position: relative; margin-right: auto; }
+.secondary-menu summary { cursor: pointer; min-height: 42px; border: 1px solid var(--line); border-radius: 7px; padding: 10px 14px; font-size: 12px; color: var(--ink); }
+.secondary-menu-content { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 8; display: grid; min-width: 240px; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--card); box-shadow: var(--shadow); }
+.settings-dialog { width: min(460px, calc(100% - 32px)); padding: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); box-shadow: 0 24px 80px rgb(0 0 0 / 25%); }
+.settings-dialog::backdrop { background: rgb(7 24 34 / 55%); }
+.settings-dialog form { display: grid; gap: 24px; padding: 28px; }
+.settings-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.settings-head h2 { margin: 6px 0 0; font-size: 24px; }
+.settings-foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; border-top: 1px solid var(--line); padding-top: 20px; }
+@media (max-width: 1100px) { .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+  .form-grid { grid-template-columns: 1fr; gap: 18px; padding: 20px 18px 0; }
+  .span-2 { grid-column: auto; }
+  .table-toolbar { align-items: flex-start; flex-direction: column; }
+  .form-actions { justify-content: flex-start; }
+  .panel > .form-actions { margin: 16px 18px; }
+  .search-row { padding: 18px; flex-wrap: wrap; }
+  .search-row input { flex: 1 1 220px; }
+}

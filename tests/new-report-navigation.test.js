@@ -1,0 +1,15 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.join(__dirname, '..');
+const core = fs.readFileSync(path.join(root, 'src/render/js/modules/core.js'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'src/render/views/index.html'), 'utf8');
+assert.match(core, /document\.addEventListener\('click', event =>/);
+assert.match(core, /#startReport, #newReport/);
+const reset = core.slice(core.indexOf('function resetEditor()'), core.indexOf('// Un solo manejador'));
+assert.ok(reset.indexOf("showSection('generales');") >= 0);
+assert.ok(reset.indexOf("showSection('generales');") < reset.indexOf('saveB313Draft'));
+assert.match(html, /id="startReport" type="button"/);
+assert.doesNotMatch(html, /id="newReport" type="button"/);
+assert.match(html, /id="section-generales"/);
+console.log('OK: Nuevo reporte tiene navegación inmediata hacia Datos generales.');

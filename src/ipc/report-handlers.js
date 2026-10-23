@@ -1,0 +1,13 @@
+const { ipcMain } = require('electron');
+module.exports = function registerReportHandlers(db) {
+  ipcMain.handle('db:status', () => db.testConnection());
+  ipcMain.handle('report:list', (_e, term) => db.listReports(term || ''));
+  ipcMain.handle('report:get', (_e, id) => db.getReport(Number(id)));
+  ipcMain.handle('report:save', (_e, payload) => db.saveReport(payload));
+  ipcMain.handle('report:delete', (_e, id) => db.deleteReport(Number(id)));
+  ipcMain.handle('report:elements', (_e, id) => db.getElements(Number(id)));
+  ipcMain.handle('report:save-elements', (_e, payload) => db.saveElements(payload));
+  ipcMain.handle('report:b313-draft-get', (_e, id) => db.getReportB313Draft(id));
+  ipcMain.handle('report:b313-draft-save', (_e, payload) => db.saveReportB313Draft(payload));
+  ipcMain.handle('report:save-b313-averages', (_e, payload) => db.saveB313Averages(payload));
+};

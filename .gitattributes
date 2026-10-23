@@ -1,0 +1,8 @@
+# Código con finales de línea consistentes.
+* text=auto eol=lf
+
+# Conservar los bytes de SQL y documentos de referencia recibidos.
+database/*.sql -text
+docs/referencias/* -text
+*.xlsx binary
+docs/referencias/*.csv whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

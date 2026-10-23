@@ -1,0 +1,37 @@
+{
+  "name": "reportes-b31-3",
+  "version": "1.3.0",
+  "description": "Sistema INIMEC con módulo de cálculo tabular B31.3",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "npm run build:view && electron .",
+    "check": "node scripts/check.js",
+    "build:view": "node scripts/build-view.js",
+    "test:allowable": "node tests/allowable-stress.test.js",
+    "test:nps": "node tests/nps-options.test.js",
+    "test:structural": "node tests/structural-thickness.test.js",
+    "test:nominal": "node tests/nominal-thickness.test.js",
+    "test:catalog": "node tests/asme-b36-catalog.test.js",
+    "test:nominal-recommendation": "node tests/nominal-recommendation.test.js",
+    "test:navigation": "node tests/new-report-navigation.test.js",
+    "test:forms": "node tests/form-data.test.js",
+    "test:interface": "node tests/interface-navigation.test.js",
+    "test:calc-order": "node tests/calculation-ordering.test.js",
+    "test": "npm run build:view && node --test tests/*.test.js",
+    "test:ui": "npm run build:view && node --test tests/browser/*.test.js",
+    "validate": "npm run check && npm test && npm run test:ui",
+    "test:independence": "node tests/report-independence.test.js",
+    "install:electron": "node node_modules/electron/install.js"
+  },
+  "dependencies": {
+    "mysql2": "^3.14.0"
+  },
+  "devDependencies": {
+    "electron": "^44.7.0",
+    "playwright-core": "1.64.1"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=24 <25"
+  }
+}

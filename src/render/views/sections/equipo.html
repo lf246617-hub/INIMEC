@@ -1,0 +1,20 @@
+    <section class="section" id="section-equipo">
+      <div class="section-intro"><div><span class="eyebrow">INFORMACIÓN TÉCNICA</span><h2>Equipo y condiciones de operación</h2><p>Características de la tubería y condiciones de servicio.</p></div><span class="step">PASO 2 DE 4</span></div>
+      <div class="panel form-panel"><div class="panel-heading"><div><h3>Datos del equipo</h3><p>Completa los datos disponibles para el elemento o línea inspeccionada.</p></div></div><div class="form-grid" id="equipmentForm">
+        <label>Identificador del equipo<input name="identificador_equipo"></label><label>Tipo de equipo<input name="tipo_equipo" placeholder="Tubería, línea, etc."></label>
+        <label>Diámetro nominal (NPS)<input name="diametro_nominal_nps" type="number" step="0.001"></label><label>Diámetro exterior (pulg)<input name="diametro_exterior_pulg" type="number" step="0.0001"></label>
+        <label>Material / especificación<input name="especificacion_material"></label><label>Grupo de material<input name="grupo_material"></label>
+        <label>SMYS (psi)<input name="smys_psi" type="number" step="0.001"></label><label>Cédula<input name="cedula"></label>
+        <label>Espesor nominal (pulg)<input name="espesor_nominal_pulg" type="number" step="0.00001"></label><label>Espesor nominal (mm)<input name="espesor_nominal_mm" type="number" step="0.0001"></label>
+        <label>Factor de diseño<input name="factor_diseno" type="number" step="0.00001"></label><label>Factor de junta E<input name="factor_junta_e" type="number" step="0.00001" value="1"></label>
+        <label>Factor de reducción W<input name="factor_reduccion_temperatura_w" type="number" step="0.00001" value="1"></label>
+      </div></div>
+      <div class="panel form-panel"><div class="panel-heading"><div><h3>Condiciones de operación</h3><p>Registra las unidades tal como se reciben de la operación.</p></div></div><div class="form-grid" id="operationForm">
+        <label>Presión de operación<input name="presion_operacion" type="number" step="0.00001"></label><label>Unidad de presión<select name="unidad_presion"><option value="kg/cm2">kg/cm²</option><option value="psi">psi</option><option value="bar">bar</option><option value="kPa">kPa</option><option value="MPa">MPa</option></select></label>
+        <label>Temperatura de operación<input name="temperatura_operacion" type="number" step="0.0001"></label><label>Unidad de temperatura<select name="unidad_temperatura"><option value="C">°C</option><option value="F">°F</option></select></label>
+        <label>Fluido de servicio<input name="fluido_servicio"></label><label>Fecha de inicio de operación<input name="fecha_inicio_operacion" type="date"></label>
+        <label>Presión de diseño<input name="presion_diseno" type="number" step="0.00001"></label><label>Unidad de presión de diseño<select name="unidad_presion_diseno"><option value="">Seleccionar</option><option value="kg/cm2">kg/cm²</option><option value="psi">psi</option><option value="bar">bar</option><option value="kPa">kPa</option><option value="MPa">MPa</option></select></label>
+        <label class="span-2">Notas de operación<textarea name="notas" rows="2"></textarea></label>
+      </div></div>
+      <div class="form-actions"><button class="btn btn-secondary" data-goto="generales">← Datos generales</button><button class="btn btn-secondary" data-goto="elementos">Siguiente: tabla de inspección →</button><button class="btn btn-primary" id="saveEquipment">Guardar equipo y operación</button></div>
+    </section>

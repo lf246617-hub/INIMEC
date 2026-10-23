@@ -1,0 +1,60 @@
+# INIMEC · Reportes de inspección B31.3
+
+Aplicación de escritorio Electron para capturar reportes de integridad mecánica,
+organizar elementos y consultar cálculos B31.3. Interfaz en español, temas claro y
+oscuro e impresión del reporte. Versión de mantenimiento: **1.3.0**.
+
+## Desarrollo
+
+Requisitos: Node.js **24 LTS**, npm y una base MySQL/MariaDB compatible con el
+esquema del proyecto. En Linux, Electron necesita bibliotecas gráficas y una
+sesión de escritorio. Las pruebas de interfaz pueden ejecutarse sin pantalla.
+
+```sh
+npm ci
+npm run install:electron
+cp .env.example .env
+# Editar .env con la conexión local; nunca subir credenciales a Git.
+npm start
+```
+
+El archivo `.env` se carga antes de inicializar MySQL. Las variables ya definidas
+en el proceso tienen prioridad. `npm start` ensambla las vistas antes de abrir la
+ventana. No es necesario editar el HTML generado.
+
+**Protección de datos:** no importar `database/reportes_b31_3.sql` sobre una base
+existente: contiene `DROP DATABASE`. El arranque y las consultas de la aplicación
+ya no crean ni alteran tablas. Si falta esquema, se informa el problema para que
+una persona revise las migraciones y el respaldo. Consulta
+[Seguridad de datos](docs/SEGURIDAD_DATOS.md) antes de conectar una base existente.
+
+## Validación
+
+```sh
+npm run check       # Sintaxis de JS y ensamblado de vistas
+npm test            # Regresiones de dominio, navegación y protección de esquema
+npm run test:ui     # Chromium con API simulada; no conecta a MySQL
+```
+
+Las pruebas de interfaz usan el navegador Chromium instalado; consulta
+[tests/README.md](tests/README.md) para instalarlo o indicar su ejecutable. Estas
+pruebas no certifican las fórmulas para decisiones de ingeniería ni sustituyen una
+prueba integral con una base de ensayo y casos aprobados por integridad mecánica.
+
+## Dónde editar
+
+| Cambio | Ubicación |
+| --- | --- |
+| Pantallas y formularios | `src/render/views/sections/` |
+| Estructura común | `src/render/views/shell.html` |
+| Apariencia | `src/render/css/` |
+| Catálogos y fórmulas sin DOM | `src/render/js/data/` y `src/render/js/domain/` |
+| Controladores de interfaz | `src/render/js/modules/` |
+| Orden de scripts del renderer | `src/render/js/manifest.json` |
+| API Electron | `src/preload.js` y `src/ipc/` |
+| Consultas de persistencia | `src/database/index.js` |
+
+Consulta [Arquitectura](docs/ARQUITECTURA.md) y
+[Reestructuración](docs/REESTRUCTURACION.md) para conocer las decisiones, el
+inventario de limpieza y las limitaciones pendientes. Los SQL y las referencias
+técnicas del ZIP se conservan; las notas anteriores están en `docs/historial/`.
