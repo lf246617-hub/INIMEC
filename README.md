@@ -2,7 +2,7 @@
 
 Aplicación de escritorio Electron para capturar reportes de integridad mecánica,
 organizar elementos y consultar cálculos B31.3. Interfaz en español, temas claro y
-oscuro e impresión del reporte. Versión de mantenimiento: **1.3.1**.
+oscuro e impresión del reporte. Versión de mantenimiento: **1.3.2**.
 
 ## Desarrollo
 
@@ -58,3 +58,14 @@ Consulta [Arquitectura](docs/ARQUITECTURA.md) y
 [Reestructuración](docs/REESTRUCTURACION.md) para conocer las decisiones, el
 inventario de limpieza y las limitaciones pendientes. Los SQL y las referencias
 técnicas del ZIP se conservan; las notas anteriores están en `docs/historial/`.
+
+## Edición por elemento y teclado
+
+E y los años de inspección previa y construcción pueden modificarse por fila.
+Los datos generales sirven como valores iniciales; una celda editada conserva su
+valor, incluso si se cambia después el dato general. Consulta
+[los cambios 1.3.2](docs/CAMBIOS_1_3_2.md) para compatibilidad con borradores anteriores.
+
+En la tabla, las flechas mueven entre celdas; Enter baja y Shift+Enter sube en la
+misma columna. Tab y Shift+Tab avanzan entre celdas editables. F2 o doble clic
+permiten editar texto; Escape cancela la edición.

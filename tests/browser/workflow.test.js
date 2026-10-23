@@ -259,6 +259,19 @@ test('Autocompletado visible, tamaños uniformes, nominal seleccionable y presi�
     assert.equal(await page.locator('#b313_pressure_psi').inputValue(), '');
     assert.equal(await page.locator('#b313AuditTable, #b313FormulaDetails').count(), 0);
 
+    const singleRow = page.locator('#b313Rows tr').first();
+    await singleRow.locator('.row-delete').click();
+    await page.click('#b313AddRow');
+    assert.equal(await page.locator('#b313Rows tr').count(), 1);
+    await singleRow.locator('[data-key="no"]').focus();
+    await page.keyboard.press('F2');
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('001');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelector('#b313Rows tr [data-key="elemento"]')?.value === 'Tramo de línea');
+    assert.equal(await singleRow.locator('[data-key="no"]').inputValue(), 'E-001', 'Enter debe confirmar y autocompletar No. incluso sin otra fila donde mover el foco');
+    assert.equal(await page.locator('#b313Rows tr').count(), 1);
+
     await page.click('#b313AddRow');
     const row = page.locator('#b313Rows tr').last();
     await row.locator('[data-key="no"]').fill('001');
@@ -281,20 +294,29 @@ test('Autocompletado visible, tamaños uniformes, nominal seleccionable y presi�
     await page.fill('#b313_pressure_kg', '1.0333');
     await page.locator('#b313_pressure_kg').press('Tab');
     const converted = 1.0333 * 14.2233;
-    assert.equal(await page.locator('#b313_pressure_psi').inputValue(), String(Math.round(converted)), 'Psi debe mostrarse redondeado a un entero');
+    assert.equal(await page.locator('#b313_pressure_psi').inputValue(), converted.toFixed(2), 'Psi debe mostrarse siempre con dos decimales');
     let pressure = await page.evaluate(() => calculateB313().at(-1).pressure);
     assert(Math.abs(pressure - converted) < 1e-12, 'El motor debe usar la conversión completa antes del redondeo visual');
     const savedDraft = await page.evaluate(() => collectB313Draft());
     assert(Math.abs(Number(savedDraft.fields.b313_pressure_psi) - converted) < 1e-12, 'El borrador debe conservar la precisión de psi');
     await page.evaluate(draft => { resetB313Parameters(); applyB313Draft(draft); }, savedDraft);
-    assert.equal(await page.locator('#b313_pressure_psi').inputValue(), String(Math.round(converted)));
+    assert.equal(await page.locator('#b313_pressure_psi').inputValue(), converted.toFixed(2));
     pressure = await page.evaluate(() => calculateB313().at(-1).pressure);
     assert(Math.abs(pressure - converted) < 1e-12, 'Restaurar un borrador no debe redondear el valor de cálculo');
     await page.fill('#b313_pressure_psi', '123.4567');
     await page.locator('#b313_pressure_psi').press('Tab');
-    assert.equal(await page.locator('#b313_pressure_psi').inputValue(), '123');
+    assert.equal(await page.locator('#b313_pressure_psi').inputValue(), '123.46');
     pressure = await page.evaluate(() => calculateB313().at(-1).pressure);
     assert(Math.abs(pressure - 123.4567) < 1e-12, 'La presión psi escrita manualmente conserva sus decimales para el motor');
+
+    await page.fill('#b313_pressure_kg', '2');
+    await page.locator('#b313_pressure_kg').press('Tab');
+    assert.equal(await page.locator('#b313_pressure_psi').inputValue(), '28.45');
+    assert.equal(await page.evaluate(() => calculateB313().at(-1).pressure), 2 * 14.2233);
+    await page.fill('#b313_pressure_psi', '1');
+    await page.locator('#b313_pressure_psi').press('Tab');
+    assert.equal(await page.locator('#b313_pressure_psi').inputValue(), '1.00');
+    assert.equal(await page.evaluate(() => calculateB313().at(-1).pressure), 1);
 
     const sidebarBackgrounds = [];
     for (const theme of ['light', 'dark']) {
@@ -348,6 +370,303 @@ test('Autocompletado visible, tamaños uniformes, nominal seleccionable y presi�
       assert.equal(await menu.isVisible(), false, 'Elegir un espesor debe cerrar el catálogo');
     }
     assert.notEqual(sidebarBackgrounds[0], sidebarBackgrounds[1], 'El menú lateral debe cambiar de fondo según el tema');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+async function createCalculationReport(page, number, rows = 2) {
+  await page.click('#startReport');
+  await page.fill('[name="numero_reporte"]', number);
+  await page.click('#generalesNext');
+  await expectSection(page, 'catalogo');
+  for (let i = 0; i < rows; i++) {
+    await page.click('#catalogAdd');
+    const row = page.locator('#catalogTable tbody tr').last();
+    const fields = {
+      no_elemento: `E-00${i + 1}`,
+      elemento: `Tramo ${i + 1}`,
+      diametro_nominal_pulg: '2',
+      especificacion_material: i === 1 ? 'A-105' : 'A-106 Gr. B and A-234 Gr. WPB'
+    };
+    for (const [key, value] of Object.entries(fields)) await row.locator(`[data-field="${key}"]`).fill(value);
+  }
+  await page.click('#continueB313');
+  await expectSection(page, 'b313');
+  await page.waitForFunction(count => document.querySelectorAll('#b313Rows tr').length === count, rows);
+}
+
+async function fieldValues(row, keys) {
+  const values = {};
+  for (const key of keys) values[key] = await row.locator(`[data-key="${key}"]`).inputValue();
+  return values;
+}
+
+test('Parámetros por fila: años independientes, prioridad sobre generales, vacíos y compatibilidad de borradores', async () => {
+  const { page, context, errors } = await openApp();
+  try {
+    await createCalculationReport(page, 'ANIOS-POR-FILA');
+    const rows = page.locator('#b313Rows tr');
+    await page.fill('#b313_pressure_kg', '2');
+    await page.fill('#b313_last_date', '2026-10-23');
+    await page.fill('#b313_build_date', '2000');
+    await page.fill('#b313_prev_date', '2020');
+    await page.fill('#b313_e_default', '1');
+    for (let i = 0; i < 2; i++) {
+      const row = rows.nth(i);
+      for (const [key, value] of Object.entries({ current: '0.1', average: '0.22', initial: '0.25', previous: '', buildYear: i ? '2010' : '1990' })) {
+        await row.locator(`[data-key="${key}"]`).fill(value);
+      }
+    }
+    let results = await page.evaluate(() => calculateB313().map(result => ({ e: result.e, buildYear: result.v.buildYear, previousYear: result.v.previousYear, vcL: result.vcL, life: result.life, longYears: result.longYears })));
+    assert.equal(await page.locator('#b313_build_date').inputValue(), '2000', 'Los años de fila no deben cambiar el año general');
+    assert.equal(results[0].longYears, 36);
+    assert.equal(results[1].longYears, 16);
+    assert.notEqual(results[0].vcL, results[1].vcL);
+    assert.notEqual(results[0].life, results[1].life);
+    const manualValues = [{ e: '1', previousYear: '2020', buildYear: '2000' }, { e: '0.9', previousYear: '2021', buildYear: '2010' }];
+    for (let i = 0; i < 2; i++) {
+      for (const [key, value] of Object.entries(manualValues[i])) await rows.nth(i).locator(`[data-key="${key}"]`).fill(value);
+    }
+    await page.fill('#b313_e_default', '0.7');
+    await page.fill('#b313_prev_date', '2018');
+    await page.fill('#b313_build_date', '2005');
+    for (let i = 0; i < 2; i++) assert.deepEqual(await fieldValues(rows.nth(i), ['e', 'previousYear', 'buildYear']), manualValues[i]);
+    results = await page.evaluate(() => calculateB313().map(result => ({ e: result.e, buildYear: result.v.buildYear, previousYear: result.v.previousYear })));
+    assert.deepEqual(results, [{ e: 1, buildYear: 2000, previousYear: 2020 }, { e: 0.9, buildYear: 2010, previousYear: 2021 }], 'Editar manualmente un valor igual al general también debe proteger la fila');
+
+    await rows.nth(0).locator('[data-key="e"]').fill('');
+    await rows.nth(1).locator('[data-key="previousYear"]').fill('');
+    await rows.nth(1).locator('[data-key="buildYear"]').fill('');
+    await rows.nth(1).locator('[data-key="previous"]').fill('0.12');
+    await page.fill('#b313_e_default', '0.6');
+    await page.fill('#b313_prev_date', '2017');
+    await page.fill('#b313_build_date', '2012');
+    assert.equal(await rows.nth(0).locator('[data-key="e"]').inputValue(), '');
+    assert.equal(await rows.nth(1).locator('[data-key="previousYear"]').inputValue(), '');
+    assert.equal(await rows.nth(1).locator('[data-key="buildYear"]').inputValue(), '');
+    const blankResults = await page.evaluate(() => calculateB313().map(result => ({ tbMissing: Number.isNaN(result.tb), ltMissing: Number.isNaN(result.vcL), stMissing: Number.isNaN(result.vcS), lifeMissing: Number.isNaN(result.life), longYears: result.longYears })));
+    assert.equal(blankResults[0].tbMissing, true, 'E borrado no debe sustituirse silenciosamente');
+    assert.equal(blankResults[1].ltMissing, true);
+    assert.equal(blankResults[1].stMissing, true);
+    assert.equal(blankResults[1].lifeMissing, true);
+    assert.equal(blankResults[1].longYears, 0);
+    const snapshot = await page.evaluate(() => collectB313Draft());
+    assert.equal(snapshot.rows[0].manualE, true);
+    assert.equal(snapshot.rows[1].manualPreviousYear, true);
+    assert.equal(snapshot.rows[1].manualBuildYear, true);
+    await page.click('#b313Save');
+    await page.waitForFunction(() => window.__ipcCalls.some(call => call.method === 'saveDraft' && call.draft.rows[1]?.buildYear === ''));
+    await page.evaluate(draft => applyB313Draft(draft), snapshot);
+    assert.equal(await rows.nth(0).locator('[data-key="e"]').inputValue(), '');
+    assert.deepEqual(await fieldValues(rows.nth(1), ['e', 'previousYear', 'buildYear']), { e: '0.9', previousYear: '', buildYear: '' });
+    await rows.nth(1).locator('.row-delete').click();
+    await page.locator('#section-b313 .secondary-menu summary').click();
+    await page.click('#b313Undo');
+    assert.deepEqual(await fieldValues(rows.nth(1), ['e', 'previousYear', 'buildYear']), { e: '0.9', previousYear: '', buildYear: '' });
+    const restored = await page.evaluate(() => collectB313Draft());
+    assert.equal(restored.rows[1].manualPreviousYear, true);
+    assert.equal(restored.rows[1].manualBuildYear, true);
+
+    const legacy = structuredClone(snapshot);
+    for (const row of legacy.rows) {
+      delete row.buildYear;
+      delete row.manualBuildYear;
+      delete row.manualE;
+      delete row.manualPreviousYear;
+    }
+    legacy.rows[0].e = '0.8';
+    legacy.rows[0].previousYear = '2019';
+    await page.evaluate(draft => applyB313Draft(draft), legacy);
+    assert.equal(await rows.nth(0).locator('[data-key="buildYear"]').inputValue(), '2012', 'Un borrador antiguo sin año de fila debe recibir el año general');
+    await page.fill('#b313_build_date', '2001');
+    await page.fill('#b313_e_default', '0.4');
+    await page.fill('#b313_prev_date', '2015');
+    assert.deepEqual(await fieldValues(rows.nth(0), ['e', 'previousYear', 'buildYear']), { e: '0.8', previousYear: '2019', buildYear: '2001' }, 'El año heredado sigue el general; los valores antiguos existentes se protegen');
+    const inheritedYear = rows.nth(0).locator('[data-key="buildYear"]');
+    await inheritedYear.scrollIntoViewIfNeeded();
+    await inheritedYear.focus();
+    await page.keyboard.press('F2');
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('1999');
+    await page.keyboard.press('Escape');
+    assert.equal(await inheritedYear.inputValue(), '2001', 'Cancelar la edición debe recuperar el año heredado');
+    assert.equal(await page.evaluate(() => collectB313Draft().rows[0].manualBuildYear), false, 'Escape también debe restaurar el estado de herencia');
+    await page.fill('#b313_build_date', '2010');
+    assert.equal(await inheritedYear.inputValue(), '2010', 'La fila cancelada debe seguir recibiendo el año general');
+    const panelPositions = await page.evaluate(() => ['b313GeneralPanel', 'b313SummaryPanel', 'b313ElementsPanel'].map(id => document.getElementById(id).getBoundingClientRect().top));
+    assert(panelPositions[0] < panelPositions[1] && panelPositions[1] < panelPositions[2], 'El resumen debe quedar entre los parámetros y la tabla');
+    await rows.nth(1).locator('[data-key="buildYear"]').scrollIntoViewIfNeeded();
+    await screenshot(page, 'anios-por-fila');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+async function activeGridCell(page) {
+  return page.evaluate(() => {
+    const active = document.activeElement;
+    const cell = active.closest('td[data-column]');
+    return cell ? {
+      row: [...cell.parentElement.parentElement.children].indexOf(cell.parentElement),
+      column: cell.cellIndex,
+      key: active.dataset.key || null,
+      result: cell.dataset.result || null,
+      editing: cell.classList.contains('is-cell-editing')
+    } : null;
+  });
+}
+
+async function expectActiveInput(page, row, key) {
+  const current = await activeGridCell(page);
+  assert(current, 'El foco debe permanecer en una celda de la tabla');
+  assert.equal(current.row, row);
+  assert.equal(current.key, key);
+}
+
+test('Navegación de hoja: flechas y Enter recorren celdas visibles, Tab recorre editables y F2 edita sin crear filas', async () => {
+  const { page, context, errors } = await openApp();
+  try {
+    await createCalculationReport(page, 'TECLADO-HOJA', 3);
+    const rows = page.locator('#b313Rows tr');
+    const firstNo = rows.nth(0).locator('[data-key="no"]');
+    const manualDescription = 'Descripción manual conservada';
+    await rows.nth(0).locator('[data-key="smys"]').fill('23000');
+    await rows.nth(0).locator('[data-key="elemento"]').fill(manualDescription);
+    await firstNo.focus();
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await rows.nth(0).locator('[data-key="smys"]').inputValue(), '23000', 'Navegar por No. no debe volver a aplicar S del catálogo');
+    assert.equal(await rows.nth(0).locator('[data-key="elemento"]').inputValue(), manualDescription);
+    await firstNo.focus();
+    await page.keyboard.press('Tab');
+    assert.equal(await rows.nth(0).locator('[data-key="smys"]').inputValue(), '23000');
+    assert.equal(await rows.nth(0).locator('[data-key="elemento"]').inputValue(), manualDescription, 'Tab por No. debe conservar la descripción manual');
+    await firstNo.focus();
+    await page.keyboard.press('F2');
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('003');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await firstNo.inputValue(), 'E-001');
+    assert.equal(await rows.nth(0).locator('[data-key="smys"]').inputValue(), '23000');
+    assert.equal(await rows.nth(0).locator('[data-key="elemento"]').inputValue(), manualDescription, 'Cancelar la edición de No. también debe conservar el estado de consulta');
+    await firstNo.focus();
+    await page.keyboard.press('F2');
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('003');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelector('#b313Rows tr [data-key="elemento"]')?.value === 'Tramo 3');
+    assert.equal(await firstNo.inputValue(), 'E-003', 'Cambiar No. realmente debe seguir autocompletando');
+    assert.equal(await rows.nth(0).locator('[data-key="smys"]').inputValue(), '20000');
+    await firstNo.focus();
+    await page.keyboard.press('ArrowDown');
+    await expectActiveInput(page, 1, 'no');
+    await page.keyboard.press('ArrowUp');
+    await expectActiveInput(page, 0, 'no');
+    await page.keyboard.press('ArrowRight');
+    await expectActiveInput(page, 0, 'elemento');
+    await page.keyboard.press('ArrowLeft');
+    await expectActiveInput(page, 0, 'no');
+    await page.keyboard.press('Enter');
+    await expectActiveInput(page, 1, 'no');
+    await page.keyboard.press('Shift+Enter');
+    await expectActiveInput(page, 0, 'no');
+    await rows.nth(2).locator('[data-key="no"]').focus();
+    await page.keyboard.press('Enter');
+    await expectActiveInput(page, 2, 'no');
+    assert.equal(await rows.count(), 3, 'Enter en la última fila no debe añadir filas');
+
+    const previous = rows.nth(0).locator('[data-key="previous"]');
+    await previous.focus();
+    await page.keyboard.press('ArrowRight');
+    const resultFocus = await activeGridCell(page);
+    assert.equal(resultFocus.result, 'tb', 'La navegación horizontal incluye resultados de solo lectura');
+    await page.keyboard.press('ArrowDown');
+    assert.deepEqual(await activeGridCell(page), { ...resultFocus, row: 1 });
+    await page.keyboard.press('ArrowUp');
+    assert.equal((await activeGridCell(page)).row, 0);
+    await previous.focus();
+    await page.keyboard.press('Tab');
+    await expectActiveInput(page, 0, 'current');
+    await page.keyboard.press('Shift+Tab');
+    await expectActiveInput(page, 0, 'previous');
+    await rows.nth(0).locator('[data-key="buildYear"]').focus();
+    await page.keyboard.press('Tab');
+    await expectActiveInput(page, 1, 'no');
+    await page.keyboard.press('Shift+Tab');
+    await expectActiveInput(page, 0, 'buildYear');
+    await rows.nth(2).locator('[data-key="buildYear"]').focus();
+    await page.keyboard.press('Tab');
+    assert.equal(await activeGridCell(page), null, 'Tab en el borde final debe salir de la tabla');
+    await firstNo.focus();
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await activeGridCell(page), null, 'Shift+Tab en el borde inicial debe salir de la tabla');
+    assert.equal(await rows.count(), 3);
+
+    await page.selectOption('#b313FilterMaterial', 'A-106 Gr. B and A-234 Gr. WPB');
+    assert.equal(await rows.nth(1).isVisible(), false);
+    await firstNo.focus();
+    await page.keyboard.press('ArrowDown');
+    await expectActiveInput(page, 2, 'no');
+    await page.keyboard.press('ArrowUp');
+    await expectActiveInput(page, 0, 'no');
+    await page.click('#b313ResetFilters');
+
+    const text = rows.nth(0).locator('[data-key="elemento"]');
+    const original = await text.inputValue();
+    await text.focus();
+    await page.keyboard.press('F2');
+    assert.equal((await activeGridCell(page)).editing, true);
+    await page.keyboard.press('Home');
+    await page.keyboard.press('ArrowRight');
+    await expectActiveInput(page, 0, 'elemento');
+    assert.equal(await text.evaluate(element => element.selectionStart), 1, 'Las flechas en edición deben mover el cursor dentro del texto');
+    await page.keyboard.insertText('X');
+    await page.keyboard.press('Escape');
+    assert.equal(await text.inputValue(), original, 'Escape cancela la edición sin cambiar la celda');
+    assert.equal((await activeGridCell(page)).editing, false);
+    await text.dblclick();
+    assert.equal((await activeGridCell(page)).editing, true);
+    await text.fill('Tramo editado');
+    await page.keyboard.press('Enter');
+    await expectActiveInput(page, 1, 'elemento');
+    assert.equal(await text.inputValue(), 'Tramo editado');
+    await text.focus();
+    await page.keyboard.press('F2');
+    await text.fill('Tramo confirmado con Tab');
+    await page.keyboard.press('Tab');
+    await expectActiveInput(page, 0, 'nps');
+    assert.equal(await text.inputValue(), 'Tramo confirmado con Tab');
+
+    const verdict = rows.nth(0).locator('select[data-key="verdict"]');
+    await verdict.focus();
+    const verdictBefore = await verdict.inputValue();
+    await page.keyboard.press('ArrowDown');
+    await expectActiveInput(page, 1, 'verdict');
+    assert.equal(await verdict.inputValue(), verdictBefore, 'La flecha de navegación no debe cambiar el dictamen');
+    await verdict.focus();
+    await page.keyboard.press('F2');
+    await page.keyboard.press(verdictBefore === 'NO CUMPLE' ? 'ArrowUp' : 'ArrowDown');
+    await page.keyboard.press('Enter');
+    assert.notEqual(await verdict.inputValue(), verdictBefore, 'El modo edición debe permitir cambiar el selector con teclado');
+    await page.evaluate(() => calculateB313());
+    assert.notEqual(await verdict.inputValue(), verdictBefore, 'El dictamen elegido con teclado debe conservarse tras calcular');
+
+    const initial = rows.nth(0).locator('[data-key="initial"]');
+    await initial.scrollIntoViewIfNeeded();
+    await initial.focus();
+    await page.keyboard.press('Alt+ArrowDown');
+    const menu = rows.nth(0).locator('.b313-nominal-menu');
+    await menu.waitFor({ state: 'visible' });
+    const search = menu.locator('.b313-nominal-search');
+    assert(await search.evaluate(element => element === document.activeElement), 'Abrir el catálogo con teclado debe enfocar su buscador');
+    await page.keyboard.type('0.218');
+    await page.keyboard.press('Tab');
+    assert(await menu.evaluate(element => element.contains(document.activeElement)), 'Tab en el catálogo nominal debe recorrer sus controles, sin saltar a otra celda');
+    await page.keyboard.press('Enter');
+    assert.equal(await initial.inputValue(), '0.218', 'Enter debe seleccionar una opción del catálogo nominal');
+    assert.equal(await menu.isVisible(), false);
+    assert.equal(await rows.count(), 3);
+    await initial.focus();
+    await screenshot(page, 'navegacion-hoja');
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });

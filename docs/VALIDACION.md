@@ -70,3 +70,23 @@ Se retiró la sección de verificación detallada del DOM, junto con sus selecto
 y lógica de presentación. La cobertura del motor y la comparación con el original
 continúan en las pruebas Node. Los límites de validación con MySQL real y Electron
 nativo indicados arriba siguen vigentes.
+
+## Revisión 1.3.2
+
+`npm run validate` pasa con 24 pruebas Node y 6 pruebas de interfaz, sin fallos ni
+omisiones. La equivalencia con las fórmulas recibidas se conserva en los 256 casos,
+comprobados tanto con el año general legado como con el mismo año explícito en
+la fila. Los siete SQL siguen intactos.
+
+Se comprobaron PSI con dos decimales y precisión interna, posición del resumen,
+años y factor E por elemento, prioridad de celdas vacías/manuales, cambios de
+valores generales, restauración de borradores antiguos y nuevos, y deshacer.
+La navegación cubre flechas entre entradas y resultados, Enter/Shift+Enter vertical,
+Tab/Shift+Tab entre filas y salida de tabla, filtros, F2/doble clic, Escape,
+selectores nativos y uso del catálogo nominal mediante teclado. Enter confirma
+el autocompletado incluso cuando existe una sola fila.
+
+También se verificó que pasar por el número de elemento sin cambiarlo no vuelve
+a aplicar el catálogo ni sobrescribe el material/esfuerzo editados por el usuario.
+Las pruebas usan una API simulada; no se conectó la base de datos XAMPP ni se
+modificó su esquema.

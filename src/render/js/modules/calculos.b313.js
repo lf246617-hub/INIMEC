@@ -17,7 +17,7 @@ function readPressurePsi() {
 function displayPressurePsi(value) {
   const field = document.getElementById('b313_pressure_psi');
   const precise = value === '' || value == null ? NaN : Number(value);
-  field.value = Number.isFinite(precise) ? String(Math.round(precise)) : '';
+  field.value = Number.isFinite(precise) ? precise.toFixed(2) : '';
   field.dataset.pressureValue = Number.isFinite(precise) ? String(precise) : '';
   field.dataset.pressureDisplay = field.value;
 }
@@ -37,6 +37,24 @@ function syncRowAllowableStress(tr, { force = false } = {}) {
       ? 'Material sin valor predefinido: ingresar el esfuerzo permisible correspondiente.'
       : 'S sugerido automáticamente según la especificación del elemento (editable).';
 }
+// Los datos generales son valores iniciales; una edición de fila tiene prioridad.
+const b313RowParameters = {
+  e: { general: 'b313_e_default', manual: 'manualE' },
+  previousYear: { general: 'b313_prev_date', manual: 'manualPreviousYear' },
+  buildYear: { general: 'b313_build_date', manual: 'manualBuildYear' }
+};
+function markRowParameterManual(tr, key) {
+  const parameter = b313RowParameters[key];
+  if (parameter) tr.dataset[parameter.manual] = '1';
+}
+function rowParameterFlags(tr) {
+  return Object.fromEntries(
+    Object.values(b313RowParameters).map(({ manual }) => [
+      manual,
+      tr.dataset[manual] === '1'
+    ])
+  );
+}
 const b313UndoStack = [];
 function snapshotB313Row(tr) {
   return {
@@ -44,7 +62,8 @@ function snapshotB313Row(tr) {
       [...tr.querySelectorAll('[data-key]')].map(i => [i.dataset.key, i.value])
     ),
     manualVerdict: tr.dataset.manualVerdict === '1',
-    manualS: tr.dataset.manualS === '1'
+    manualS: tr.dataset.manualS === '1',
+    ...rowParameterFlags(tr)
   };
 }
 function deleteB313Row(tr) {
@@ -93,6 +112,12 @@ function positionNominalMenu(panel, anchor) {
 }
 function addB313Row(values = {}) {
   const tr = document.createElement('tr');
+  for (const [key, { manual }] of Object.entries(b313RowParameters)) {
+    const explicit = Object.hasOwn(values, manual)
+      ? values[manual] === true || values[manual] === '1'
+      : Object.hasOwn(values, key);
+    if (explicit) tr.dataset[manual] = '1';
+  }
   if (
     values.manualS === true ||
     values.manualS === '1' ||
@@ -104,6 +129,7 @@ function addB313Row(values = {}) {
     tr.dataset.manualS = '1';
   b313Fields.forEach(([key, label, type]) => {
     const td = document.createElement('td');
+    td.dataset.column = key;
     if (key === 'verdictInput') {
       td.dataset.result = 'verdict';
       td.className = 'verdict-cell';
@@ -240,36 +266,25 @@ function addB313Row(values = {}) {
           calculateB313();
         });
       } else {
-        input.value =
-          values[key] ??
-          (key === 'no'
-            ? 'E-'
-            : key === 'e'
-              ? $('#b313_e_default')?.value || '1'
-              : key === 'smys'
-                ? ''
-                : key === 'struct'
-                  ? ''
-                  : key === 'previousYear'
-                    ? $('#b313_prev_date')?.value || ''
-                    : '');
-        // Los valores manuales explícitos se distinguen del autocompletado por material.
-        if (key === 'previousYear') {
+        const parameter = b313RowParameters[key];
+        input.value = Object.hasOwn(values, key)
+          ? (values[key] ?? '')
+          : parameter
+            ? document.getElementById(parameter.general)?.value || ''
+            : key === 'no'
+              ? 'E-'
+              : '';
+        if (key === 'previousYear' || key === 'buildYear') {
           input.min = '1900';
           input.max = '2100';
           input.step = '1';
           input.placeholder = 'AAAA';
-          if (
-            values[key] !== undefined &&
-            String(values[key]) !== String($('#b313_prev_date')?.value || '')
-          )
-            tr.dataset.manualPreviousYear = '1';
         }
         if (key === 'no') input.placeholder = 'E-001';
         input.addEventListener('input', () => {
           if (key === 'smys') tr.dataset.manualS = '1';
           if (key === 'material') syncRowAllowableStress(tr, { force: true });
-          if (key === 'previousYear') tr.dataset.manualPreviousYear = '1';
+          markRowParameterManual(tr, key);
           if (key === 'nps') {
             tr.dataset.manualNominal = '';
             updateNominalThickness(tr);
@@ -284,7 +299,7 @@ function addB313Row(values = {}) {
         input.addEventListener('change', () => {
           if (key === 'smys') tr.dataset.manualS = '1';
           if (key === 'material') syncRowAllowableStress(tr, { force: true });
-          if (key === 'previousYear') tr.dataset.manualPreviousYear = '1';
+          markRowParameterManual(tr, key);
           if (key === 'nps') {
             tr.dataset.manualNominal = '';
             updateNominalThickness(tr);
@@ -297,54 +312,6 @@ function addB313Row(values = {}) {
           scheduleB313Save();
         });
       }
-      input.addEventListener('keydown', e => {
-        if (
-          ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter'].includes(
-            e.key
-          )
-        ) {
-          const cells = [
-              ...$('#b313Rows').querySelectorAll(
-                'input:not([readonly])[data-key],select[data-key]'
-              )
-            ],
-            i = cells.indexOf(input);
-          let target = -1;
-          const cols = b313Fields.filter(f => f[2] !== 'readonly').length;
-          if (
-            e.key === 'ArrowLeft' &&
-            (input.selectionStart === 0 || input.type === 'number')
-          )
-            target = i - 1;
-          if (
-            e.key === 'ArrowRight' &&
-            (input.selectionEnd === input.value.length ||
-              input.type === 'number')
-          )
-            target = i + 1;
-          if (e.key === 'Enter') {
-            const rowInputs = [...tr.querySelectorAll('[data-key]')],
-              atLast = rowInputs.indexOf(input) === rowInputs.length - 1;
-            if (atLast) {
-              e.preventDefault();
-              addB313Row();
-              const next = $$('#b313Rows tr')
-                .at(-1)
-                ?.querySelector('input[data-key="no"]');
-              next?.focus();
-              return;
-            }
-            target = i + 1;
-          }
-          if (e.key === 'ArrowUp') target = i - cols;
-          if (e.key === 'ArrowDown') target = i + cols;
-          if (target >= 0 && target < cells.length) {
-            e.preventDefault();
-            cells[target].focus();
-            if (cells[target].select) cells[target].select();
-          }
-        }
-      });
       if (key !== 'initial') td.appendChild(input);
     }
     tr.appendChild(td);
@@ -497,7 +464,9 @@ function recommendNominalFromInspection(tr) {
   const previous = previousRaw === 'NE' ? 'NE' : Number(previousRaw);
   const lastRaw = $('#b313_last_date')?.value || '',
     lastYear = lastRaw ? Number(lastRaw.slice(0, 4)) : NaN,
-    buildYear = num('b313_build_date'),
+    buildYearRaw = tr.querySelector('[data-key="buildYear"]')?.value,
+    buildYear =
+      buildYearRaw === '' || buildYearRaw == null ? NaN : Number(buildYearRaw),
     previousYearRaw = tr.querySelector('[data-key="previousYear"]')?.value,
     previousYear =
       previousYearRaw === '' || previousYearRaw == null
@@ -538,6 +507,9 @@ function refreshNominalRecommendations() {
 function setResult(tr, key, value, cls = '') {
   const td = tr.querySelector(`[data-result="${key}"]`);
   if (!td) return;
+  const focusClasses = ['is-grid-active', 'is-cell-editing'].filter(name =>
+    td.classList.contains(name)
+  );
   // El dictamen contiene un control editable: textContent eliminaría el selector.
   const verdict =
     key === 'verdict' ? td.querySelector('select[data-key="verdict"]') : null;
@@ -553,13 +525,14 @@ function setResult(tr, key, value, cls = '') {
     if (!output.parentNode) td.replaceChildren(output);
     td.className = cls;
   }
+  td.classList.add(...focusClasses);
 }
 // ASME B31.3, ecuación de espesor por presión interna: ver motor de dominio.
 function calculateB313() {
   const pressure = readPressurePsi(),
     pressureKg = readPressureField('b313_pressure_kg'),
     lastDate = $('#b313_last_date').value,
-    buildDate = num('b313_build_date');
+    buildDate = readPressureField('b313_build_date');
   let rows = [],
     issues = [];
   $$('#b313Rows tr').forEach((tr, idx) => {
@@ -582,6 +555,7 @@ function calculateB313() {
       pressureKg,
       lastDate,
       buildDate,
+      previousYear: readPressureField('b313_prev_date'),
       eDefault: num('b313_e_default'),
       w: num('b313_w_default'),
       y: num('b313_y_default')
@@ -678,7 +652,7 @@ function calculateB313() {
   });
   const complete = rows.filter(r => Number.isFinite(r.tb));
   $('#b313Summary').innerHTML =
-    `<div><small>Elementos calculados</small><strong>${complete.length} / ${rows.length}</strong></div><div><small>No cumplen</small><strong>${rows.filter(r => r.verdict === 'NO CUMPLE').length}</strong></div><div><small>Cumplen</small><strong>${rows.filter(r => r.verdict === 'CUMPLE').length}</strong></div><div><small>Presión de operación</small><strong>${fmt(pressure, 0)} psi</strong></div>` +
+    `<div><small>Elementos calculados</small><strong>${complete.length} / ${rows.length}</strong></div><div><small>No cumplen</small><strong>${rows.filter(r => r.verdict === 'NO CUMPLE').length}</strong></div><div><small>Cumplen</small><strong>${rows.filter(r => r.verdict === 'CUMPLE').length}</strong></div><div><small>Presión de operación</small><strong>${fmt(pressure, 2)} psi</strong></div>` +
     (issues.length ? `<p class="calc-issues">${issues.join('<br>')}</p>` : '');
   return rows;
 }
@@ -717,11 +691,7 @@ $('#b313Table').addEventListener('paste', e => {
         if (field[0] === 'smys') tr.dataset.manualS = '1';
         if (field[0] === 'material')
           syncRowAllowableStress(tr, { force: true });
-        if (
-          field[0] === 'previousYear' &&
-          String(inp.value) !== String($('#b313_prev_date')?.value || '')
-        )
-          tr.dataset.manualPreviousYear = '1';
+        markRowParameterManual(tr, field[0]);
       }
     });
     updateNominalThickness(tr, tr.querySelector('[data-key="initial"]')?.value);
@@ -771,16 +741,7 @@ function collectB313Draft() {
           : value || '';
       return fields;
     }, {}),
-    rows: $$('#b313Rows tr').map(tr => ({
-      ...Object.fromEntries(
-        [...tr.querySelectorAll('[data-key]')].map(i => [
-          i.dataset.key,
-          i.value
-        ])
-      ),
-      manualVerdict: tr.dataset.manualVerdict === '1',
-      manualS: tr.dataset.manualS === '1'
-    }))
+    rows: $$('#b313Rows tr').map(snapshotB313Row)
   };
 }
 const b313DefaultParameters = Object.fromEntries(
@@ -1089,23 +1050,23 @@ function roundPressurePsiDisplay() {
 }
 $('#b313_pressure_psi')?.addEventListener('change', roundPressurePsiDisplay);
 $('#b313_pressure_psi')?.addEventListener('blur', roundPressurePsiDisplay);
-// Los parámetros generales se aplican en tiempo real. El año general solo rellena filas vinculadas; cada año de fila es la fuente de verdad para sus cálculos.
-$('#b313_prev_date')?.addEventListener('input', () => {
-  $$('#b313Rows tr').forEach(tr => {
-    if (tr.dataset.manualPreviousYear !== '1') {
-      const field = tr.querySelector('[data-key="previousYear"]');
-      if (field) field.value = $('#b313_prev_date').value || '';
-    }
-  });
-  refreshNominalRecommendations();
-  calculateB313();
-  scheduleB313Save();
+// Solo las filas que todavía heredan siguen los cambios generales.
+Object.entries(b313RowParameters).forEach(([key, { general, manual }]) => {
+  const sync = () => {
+    $$('#b313Rows tr').forEach(tr => {
+      if (tr.dataset[manual] === '1') return;
+      const input = tr.querySelector(`[data-key="${key}"]`);
+      if (input) input.value = document.getElementById(general).value;
+    });
+    refreshNominalRecommendations();
+    calculateB313();
+  };
+  document.getElementById(general)?.addEventListener('input', sync);
+  document.getElementById(general)?.addEventListener('change', sync);
 });
 [
   'b313_last_date',
-  'b313_build_date',
   'b313_struct_default',
-  'b313_e_default',
   'b313_w_default',
   'b313_y_default'
 ].forEach(id => {

@@ -5,6 +5,7 @@
   "domain/b313-calculation.js",
   "modules/core.js",
   "modules/calculos.b313.js",
+  "modules/grid-navigation.js",
   "modules/catalogo.js",
   "modules/settings.js"
 ]

@@ -4,14 +4,28 @@
 // Dependencia: pipe-properties.js (getStructuralThickness).
 function calculateB313Element(values, parameters) {
   const v = { ...values };
-  const { pressure, pressureKg, lastDate, buildDate, eDefault, w, y } =
-    parameters;
+  const {
+    pressure,
+    pressureKg,
+    lastDate,
+    buildDate,
+    previousYear: previousYearDefault,
+    eDefault,
+    w,
+    y
+  } = parameters;
   const lastYear = lastDate ? Number(lastDate.slice(0, 4)) : NaN;
-  const e = Number.isFinite(v.e) ? v.e : eDefault;
-  const rowPrevDate =
-    Number.isFinite(v.previousYear) && v.previousYear > 0
-      ? v.previousYear
-      : NaN;
+  // Solo los borradores antiguos, sin la propiedad, heredan el dato general.
+  // Una celda de fila vacía o inválida es explícita: nunca se sustituye en silencio.
+  const rowValue = (key, fallback) =>
+    Object.hasOwn(values, key) ? values[key] : fallback;
+  const positiveNumber = value =>
+    Number.isFinite(value) && value > 0 ? value : NaN;
+  const e = positiveNumber(rowValue('e', eDefault));
+  const previousYear = positiveNumber(
+    rowValue('previousYear', previousYearDefault)
+  );
+  const buildYear = positiveNumber(rowValue('buildYear', buildDate));
   const structural = getStructuralThickness(v.nps, pressureKg);
   const struct = structural.value;
   v.struct = struct;
@@ -46,14 +60,12 @@ function calculateB313Element(values, parameters) {
     if (pdenPmpo > 0) pmpo = (2 * v.current * v.smys * e * w) / pdenPmpo;
 
     shortYears =
-      Number.isFinite(rowPrevDate) &&
-      rowPrevDate > 0 &&
-      Number.isFinite(lastYear)
-        ? lastYear - rowPrevDate
+      Number.isFinite(previousYear) && Number.isFinite(lastYear)
+        ? lastYear - previousYear
         : 0;
     longYears =
-      Number.isFinite(buildDate) && buildDate > 0 && Number.isFinite(lastYear)
-        ? lastYear - buildDate
+      Number.isFinite(buildYear) && Number.isFinite(lastYear)
+        ? lastYear - buildYear
         : 0;
     if (v.previous === 'NE') vcS = 0.00625;
     else if (Number.isFinite(v.previous) && shortYears > 0)
@@ -106,6 +118,8 @@ function calculateB313Element(values, parameters) {
     shortYears,
     longYears,
     lastYear,
+    previousYear,
+    buildYear,
     pressure,
     e,
     w,

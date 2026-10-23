@@ -722,5 +722,6 @@ const b313Fields = [
   ['pmpoPsiInput', 'PMPO (lbs/plg²)', 'readonly'],
   ['pmpoKgInput', 'PMPO (kg/cm²)', 'readonly'],
   ['verdictInput', 'DICTAMEN', 'select'],
-  ['previousYear', 'AÑO DE INSPECCIÓN PREVIA', 'number']
+  ['previousYear', 'AÑO DE INSPECCIÓN PREVIA', 'number'],
+  ['buildYear', 'AÑO DE CONSTRUCCIÓN', 'number']
 ];

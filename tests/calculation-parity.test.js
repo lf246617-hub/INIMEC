@@ -20,12 +20,15 @@ function run(values, p){
  const before=old.calculateB313()[0];
  const domainValues={};inputs.forEach(i=>{const key=i.dataset.key;domainValues[key]=key==='previous'?(i.value.trim().toUpperCase()==='NE'?'NE':i.value===''?NaN:Number(i.value)):(i.type==='number'||['initial','average'].includes(key))?(i.value===''?NaN:Number(i.value)):i.value;});
  const parameters={pressure:Number(fields.b313_pressure_psi.value),pressureKg:Number(fields.b313_pressure_kg.value),lastDate:fields.b313_last_date.value,buildDate:Number(fields.b313_build_date.value),eDefault:Number(fields.b313_e_default.value),w:Number(fields.b313_w_default.value),y:Number(fields.b313_y_default.value)};
- const after=modern.calculateB313Element(domainValues,parameters);
- for(const key of ['tb','tRequired','tAlert','vcS','vcL','vcUsed','life','pmpo','denTb','pdenPmpo','shortYears','longYears','lastYear','pressure','e','w','y','struct','nextDate','retireDate'])assert.equal(after[key],before[key],key+': '+JSON.stringify({values,p}));
+ for(const mode of ['legacy','rowYear']) {
+  const inputs=mode==='legacy'?domainValues:{...domainValues,buildYear:parameters.buildDate};
+  const after=modern.calculateB313Element(inputs,parameters);
+ for(const key of ['tb','tRequired','tAlert','vcS','vcL','vcUsed','life','pmpo','denTb','pdenPmpo','shortYears','longYears','lastYear','pressure','e','w','y','struct','nextDate','retireDate'])assert.equal(after[key],before[key],mode+' '+key+': '+JSON.stringify({values,p}));
  assert.equal(after.computedVerdict,before.verdict);
+ }
 }
 let count=0;
 for(const nps of ['2','4','5','NPS 12'])for(const current of [0,0.03,0.2,0.9])for(const previous of ['NE','',0.1,0.25])for(const pressure of [0,14.69693589,2000,8000]){
  run({no:'E-001',elemento:'Tubo',nps,od:4.5,smys:20000,e:1,initial:0.237,average:0.22,previous,current,previousYear:2020},{b313_pressure_psi:pressure,b313_pressure_kg:pressure/14.2233});count++;
 }
-console.log('Equivalencia exacta con cálculo original:',count,'casos y 21 resultados por caso (incluido dictamen).');
+console.log('Equivalencia exacta con cálculo original:',count,'casos × 2 modos (año general heredado/año explícito por fila) y 21 resultados (incluido dictamen).');

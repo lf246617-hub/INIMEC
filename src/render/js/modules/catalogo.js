@@ -202,18 +202,23 @@ addB313Row = function (values = {}) {
     nps = tr?.querySelector('input[data-key="nps"]'),
     od = tr?.querySelector('input[data-key="od"]');
   if (no) {
+    tr.dataset.catalogLookupNo = no.value.trim().toLowerCase();
     const completeFromCatalog = async () => {
       let typed = no.value.trim();
       if (typed && !/^E-/i.test(typed)) {
         typed = 'E-' + typed;
         no.value = typed;
       }
+      // Mover el foco por la hoja no debe volver a aplicar el catálogo y
+      // sobrescribir el material o esfuerzo que se editaron en este elemento.
+      if (typed.toLowerCase() === tr.dataset.catalogLookupNo) return;
       const found = findCatalogElement(typed);
       if (!found) {
         if (typed && typed !== 'E-')
           toast(`No se encontró el No. ${typed} en el catálogo.`, true);
         return;
       }
+      tr.dataset.catalogLookupNo = typed.toLowerCase();
       element.value = found.elemento || '';
       nps.value = found.diametro_nominal_pulg ?? '';
       updateNominalThickness(tr);
