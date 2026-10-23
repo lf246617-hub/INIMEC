@@ -14,5 +14,4 @@ assert(src.includes('[data-key="average"]'), 'La recomendación debe leer la col
 assert(!fs.readFileSync(path.join(__dirname,'../src/render/js/modules/calculos.b313.js'),'utf8').includes('[data-key="schedule"]'), 'La columna Schedule debe eliminarse del módulo B31.3');
 assert.strictEqual(context.nominalTargetFromCurrent('0.25'),0.27,'El criterio nominal debe sumar 0.020 in al promedio actual');
 assert(src.includes('ASME B36.10M-2004, Tabla 1'), 'Falta referencia al catálogo dimensional ASME');
-assert(src.includes('ASME B31.3, ecuación de espesor por presión interna'), 'Falta referencia/advertencia para tb');
 console.log('OK: recomendación de nominal por catálogo, coincidencia exacta, límite de catálogo y referencias de cálculo.');

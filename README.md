@@ -2,7 +2,7 @@
 
 Aplicación de escritorio Electron para capturar reportes de integridad mecánica,
 organizar elementos y consultar cálculos B31.3. Interfaz en español, temas claro y
-oscuro e impresión del reporte. Versión de mantenimiento: **1.3.0**.
+oscuro e impresión del reporte. Versión de mantenimiento: **1.3.1**.
 
 ## Desarrollo
 

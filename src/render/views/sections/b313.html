@@ -11,8 +11,8 @@
       <div class="panel form-panel">
         <div class="panel-heading"><div><h3>Datos generales para el cálculo</h3></div></div>
         <div class="form-grid">
-          <label>Presión máxima de operación (kg/cm²)<input id="b313_pressure_kg" type="number" step="any" value="1.0333"></label>
-          <label>Presión máxima de operación (psi)<input id="b313_pressure_psi" type="number" step="any" value="14.69693589"></label>
+          <label>Presión máxima de operación (kg/cm²)<input id="b313_pressure_kg" type="number" step="any" min="0"></label>
+          <label>Presión máxima de operación (psi)<input id="b313_pressure_psi" type="number" step="any" min="0"></label>
           <label>Año de inspección previa<input id="b313_prev_date" type="number" min="1900" max="2100" step="1" placeholder="AAAA"></label>
           <label>Fecha de inspección última<input id="b313_last_date" type="date"></label>
           <label>Año de construcción<input id="b313_build_date" type="number" min="1900" max="2100" step="1" placeholder="AAAA"></label>
@@ -38,12 +38,4 @@
         <div class="form-actions calc-footer"><details class="secondary-menu"><summary>Más opciones</summary><div class="secondary-menu-content"><button class="btn btn-secondary" id="b313Undo" type="button">Deshacer eliminación</button><button class="btn btn-secondary" id="b313Export" type="button">Exportar CSV</button><button class="btn btn-danger" id="b313Clear" type="button">Limpiar tabla</button></div></details><button class="btn btn-primary" id="b313Finish">Generar reporte →</button></div>
       </div>
       <div class="panel"><div class="panel-heading"><div><h3>Resumen de cálculos</h3></div></div><div id="b313Summary" class="calc-summary"><span>Calcula los elementos para mostrar el resumen.</span></div></div>
-      <div class="panel"><div class="panel-heading"><div><h3>Verificación detallada de cálculos</h3></div><span class="draft-pill">Solo lectura</span></div><div class="table-wrap b313-audit-wrap" tabindex="0" role="region" aria-label="Auditoría de cálculos, desplazamiento horizontal"><table id="b313AuditTable"><thead><tr><th>No.</th><th>Elemento</th><th>P (psi)</th><th>Dext (in)</th><th>S (psi)</th><th>E</th><th>W</th><th>Y</th><th>Espesor inicial (in)</th><th>Espesor anterior (in)</th><th>Espesor actual tm (in)</th><th>Años ST</th><th>Años LT</th><th>Denominador tb</th><th>tb (in)</th><th>te (in)</th><th>ta = max(tb,te)+0.02 (in)</th><th>Espesor requerido (in)</th><th>Vc ST (in/año)</th><th>Vc LT (in/año)</th><th>Vc usada (in/año)</th><th>TVR (años)</th><th>Denominador PMPO</th><th>PMPO (psi)</th><th>PMPO (kg/cm²)</th><th>Dictamen</th></tr></thead><tbody id="b313AuditRows"><tr><td colspan="26">Sin cálculos.</td></tr></tbody></table></div>
-      <div class="audit-formula-controls">
-        <label for="b313_round_st">END (ST) mostrado</label><select id="b313_round_st"><option value="round" selected>Redondeado sin decimales</option><option value="decimals">Conservar decimales</option></select>
-        <label for="b313_round_lt">END (LT) mostrado</label><select id="b313_round_lt"><option value="round" selected>Redondeado sin decimales</option><option value="decimals">Conservar decimales</option></select>
-
-      </div>
-      <div class="panel-heading audit-formula-heading"><div><h4>Fórmulas aplicadas con sustitución numérica</h4></div></div>
-      <div id="b313FormulaDetails" class="b313-formula-details"><p></p></div></div>
     </section>

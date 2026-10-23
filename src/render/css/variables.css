@@ -13,6 +13,17 @@
   --accent-soft: #e4f3f1;
   --navy: #102e3c;
   --navy2: #1b4554;
+  --sidebar-bg: #ffffff;
+  --sidebar-ink: #1a3e49;
+  --sidebar-muted: #536c79;
+  --sidebar-line: #d4e2e7;
+  --sidebar-hover: #f0f6f7;
+  --sidebar-active: #dff0ed;
+  --sidebar-active-ink: #075f61;
+  --sidebar-brand: #096f70;
+  --sidebar-brand-border: #8bbdb9;
+  --sidebar-settings: #eef5f6;
+  --sidebar-scrim: rgb(20 44 55 / 35%);
   --white: #ffffff;
   --green: #16704f;
   --green-bg: #e8f5ed;
@@ -28,6 +39,17 @@
 body.theme-dark {
   color-scheme: dark;
   --bg: #101e28;
+  --sidebar-bg: #102e3c;
+  --sidebar-ink: #e5f0f5;
+  --sidebar-muted: #adc7d2;
+  --sidebar-line: #365663;
+  --sidebar-hover: #1b4554;
+  --sidebar-active: #24515e;
+  --sidebar-active-ink: #ffffff;
+  --sidebar-brand: #97e2d9;
+  --sidebar-brand-border: #76b1b8;
+  --sidebar-settings: #1b4554;
+  --sidebar-scrim: rgb(3 14 21 / 65%);
   --card: #172b37;
   --surface: #1c3341;
   --surface-hover: #234453;

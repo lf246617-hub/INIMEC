@@ -2,6 +2,25 @@ function num(id) {
   const v = Number(document.getElementById(id)?.value);
   return Number.isFinite(v) ? v : 0;
 }
+function readPressureField(id) {
+  const text = document.getElementById(id)?.value.trim() || '';
+  return text === '' ? NaN : Number(text);
+}
+function readPressurePsi() {
+  const field = document.getElementById('b313_pressure_psi');
+  if (!field?.value) return NaN;
+  // El redondeo es visual: cálculo y borrador conservan el valor preciso.
+  return field.dataset.pressureDisplay === field.value
+    ? Number(field.dataset.pressureValue)
+    : Number(field.value);
+}
+function displayPressurePsi(value) {
+  const field = document.getElementById('b313_pressure_psi');
+  const precise = value === '' || value == null ? NaN : Number(value);
+  field.value = Number.isFinite(precise) ? String(Math.round(precise)) : '';
+  field.dataset.pressureValue = Number.isFinite(precise) ? String(precise) : '';
+  field.dataset.pressureDisplay = field.value;
+}
 function syncRowAllowableStress(tr, { force = false } = {}) {
   const input = tr?.querySelector('[data-key="smys"]');
   const material = tr?.querySelector('[data-key="material"]');
@@ -51,6 +70,27 @@ function undoB313Delete() {
   toast('Se restauró el último elemento eliminado.');
   return true;
 }
+let nominalMenuSequence = 0;
+function closeNominalMenus(returnFocus = false) {
+  document
+    .querySelectorAll('[data-nominal-preset]:popover-open')
+    .forEach(panel => {
+      panel.hidePopover();
+      const toggle = panel.parentElement.querySelector('.b313-nominal-toggle');
+      toggle?.setAttribute('aria-expanded', 'false');
+      if (returnFocus) toggle?.focus({ preventScroll: true });
+    });
+}
+function positionNominalMenu(panel, anchor) {
+  const rect = anchor.getBoundingClientRect();
+  const width = Math.min(Math.max(320, rect.width), window.innerWidth - 16);
+  const maxHeight = Math.min(360, window.innerHeight - 16);
+  panel.style.width = `${width}px`;
+  panel.style.maxHeight = `${maxHeight}px`;
+  panel.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))}px`;
+  const height = Math.min(panel.scrollHeight, maxHeight);
+  panel.style.top = `${rect.bottom + height + 4 < window.innerHeight - 8 ? rect.bottom + 4 : Math.max(8, rect.top - height - 4)}px`;
+}
 function addB313Row(values = {}) {
   const tr = document.createElement('tr');
   if (
@@ -97,7 +137,10 @@ function addB313Row(values = {}) {
       td.appendChild(select);
     } else if (type === 'readonly') {
       td.dataset.result = key.replace('Input', '');
-      td.textContent = '—';
+      const output = document.createElement('span');
+      output.className = 'b313-cell-value';
+      output.textContent = '—';
+      td.appendChild(output);
       td.title = 'Resultado calculado automáticamente';
     } else {
       const input = document.createElement('input');
@@ -123,64 +166,66 @@ function addB313Row(values = {}) {
         input.value = values[key] ?? '';
         const wrap = document.createElement('div');
         wrap.className = 'b313-nominal-controls';
-        wrap.style.cssText =
-          'position:relative;display:flex;width:100%;min-width:0;align-items:stretch;';
-        input.style.cssText =
-          'display:block;flex:1 1 auto;width:1%;min-width:0;box-sizing:border-box;border-top-right-radius:0;border-bottom-right-radius:0;';
         const arrow = document.createElement('button');
         arrow.type = 'button';
+        arrow.className = 'b313-nominal-toggle';
         arrow.textContent = '▾';
-        arrow.title = 'Mostrar catálogo completo de espesores nominales';
+        arrow.title = 'Consultar espesores nominales';
         arrow.setAttribute(
           'aria-label',
           'Mostrar catálogo completo de espesores nominales'
         );
-        arrow.style.cssText =
-          'flex:0 0 28px;min-width:28px;padding:0;border:1px solid #9ca3af;border-left:0;border-top-right-radius:4px;border-bottom-right-radius:4px;background:#f3f4f6;color:#111827;cursor:pointer;';
+        arrow.setAttribute('aria-expanded', 'false');
+        arrow.setAttribute('aria-haspopup', 'dialog');
         const panel = document.createElement('div');
+        panel.id = `nominal-menu-${++nominalMenuSequence}`;
+        panel.className = 'b313-nominal-menu';
         panel.dataset.nominalPreset = '1';
-        panel.style.cssText =
-          'display:none;position:fixed;left:0;top:0;width:320px;max-width:calc(100vw - 16px);max-height:70vh;overflow:auto;background:#fff;border:1px solid #9ca3af;border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.24);z-index:2147483000;';
-        arrow.addEventListener('click', () => {
-          const opening = panel.style.display === 'none';
-          document.querySelectorAll('[data-nominal-preset]').forEach(el => {
-            el.style.display = 'none';
-          });
-          if (opening) {
-            updateNominalThickness(tr, input.value);
-            const rect = wrap.getBoundingClientRect();
-            const width = Math.max(280, rect.width);
-            panel.style.width = Math.min(width, window.innerWidth - 16) + 'px';
-            panel.style.left =
-              Math.max(
-                8,
-                Math.min(
-                  rect.left,
-                  window.innerWidth -
-                    Math.min(width, window.innerWidth - 16) -
-                    8
-                )
-              ) + 'px';
-            const maxH = Math.min(Math.round(window.innerHeight * 0.7), 520);
-            panel.style.maxHeight = maxH + 'px';
-            const below = window.innerHeight - rect.bottom;
-            panel.style.top =
-              (below >= Math.min(260, maxH) || below >= rect.top
-                ? Math.min(rect.bottom + 2, window.innerHeight - maxH - 8)
-                : Math.max(8, rect.top - maxH - 2)) + 'px';
-            panel.style.display = 'block';
-          }
+        panel.setAttribute('popover', 'manual');
+        panel.setAttribute('role', 'dialog');
+        panel.setAttribute('aria-label', 'Catálogo de espesores nominales');
+        arrow.setAttribute('aria-controls', panel.id);
+        panel.addEventListener('toggle', event => {
+          arrow.setAttribute(
+            'aria-expanded',
+            String(event.newState === 'open')
+          );
         });
-        panel.addEventListener('click', e => {
-          const option = e.target.closest('[data-nominal-value]');
+        arrow.addEventListener('click', () => {
+          const opening = !panel.matches(':popover-open');
+          closeNominalMenus();
+          if (!opening) return;
+          updateNominalThickness(tr, input.value);
+          panel.showPopover();
+          positionNominalMenu(panel, wrap);
+          panel.querySelector('input')?.focus({ preventScroll: true });
+        });
+        panel.addEventListener('click', event => {
+          const option = event.target.closest('[data-nominal-value]');
           if (!option) return;
           input.value = option.dataset.nominalValue;
           input.dataset.nominalSource = 'catalog';
           tr.dataset.manualNominal = '1';
           const od = tr.querySelector('[data-key="od"]');
           if (od) od.value = option.dataset.nominalOd || od.value;
-          panel.style.display = 'none';
+          panel.hidePopover();
+          input.focus({ preventScroll: true });
           calculateB313();
+        });
+        panel.addEventListener('keydown', event => {
+          if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+          const options = [...panel.querySelectorAll('[data-nominal-value]')];
+          if (!options.length) return;
+          event.preventDefault();
+          const index = options.indexOf(document.activeElement);
+          const next =
+            index < 0
+              ? 0
+              : (index +
+                  (event.key === 'ArrowDown' ? 1 : -1) +
+                  options.length) %
+                options.length;
+          options[next].focus();
         });
         wrap.append(input, arrow, panel);
         td.appendChild(wrap);
@@ -364,8 +409,8 @@ function updateNominalThickness(tr, preferred) {
   const search = document.createElement('input');
   search.type = 'search';
   search.placeholder = 'Buscar NPS o espesor…';
-  search.style.cssText =
-    'position:sticky;top:0;display:block;width:100%;box-sizing:border-box;padding:6px;border:0;border-bottom:1px solid #d1d5db;z-index:1;';
+  search.className = 'b313-nominal-search';
+  search.setAttribute('aria-label', 'Buscar espesor nominal');
   panel.appendChild(search);
   const list = document.createElement('div');
   panel.appendChild(list);
@@ -389,32 +434,16 @@ function updateNominalThickness(tr, preferred) {
         op.dataset.nominalValue = String(r.wall_in);
         op.dataset.nominalOd = String(r.od_in);
         op.textContent = `NPS ${npsLabel(r.nps)}  —  ${r.wall_in.toFixed(3)} in${r.schedule ? ' · Sch ' + r.schedule : ''}${r.designation ? ' · ' + r.designation : ''}`;
-        op.style.cssText =
-          'display:block;width:100%;padding:6px 8px;text-align:left;border:0;border-bottom:1px solid #eee;background:#fff;color:#111827;cursor:pointer;white-space:nowrap;';
-        if (
-          String(r.wall_in) === String(prior) &&
-          String(r.nps) === String(nps)
-        )
-          op.style.background = '#e5eefb';
-        op.addEventListener(
-          'mouseenter',
-          () => (op.style.background = '#e5eefb')
-        );
-        op.addEventListener(
-          'mouseleave',
-          () =>
-            (op.style.background =
-              String(r.wall_in) === String(prior) &&
-              String(r.nps) === String(nps)
-                ? '#e5eefb'
-                : '#fff')
-        );
+        op.className = 'b313-nominal-option';
+        const selected = String(r.wall_in) === String(prior);
+        op.classList.toggle('is-selected', selected);
+        op.setAttribute('aria-pressed', String(selected));
         list.appendChild(op);
       });
     if (!list.children.length) {
       const empty = document.createElement('div');
       empty.textContent = 'No se encontraron espesores en el catálogo.';
-      empty.style.cssText = 'padding:8px;color:#6b7280;';
+      empty.className = 'b313-nominal-empty';
       list.appendChild(empty);
     }
   };
@@ -444,12 +473,20 @@ function updateNominalThickness(tr, preferred) {
   )
     od.value = String(info.od_in);
 }
-document.addEventListener('click', e => {
-  if (!e.target.closest('.b313-nominal-controls'))
-    document
-      .querySelectorAll('[data-nominal-preset]')
-      .forEach(el => (el.style.display = 'none'));
+document.addEventListener('click', event => {
+  if (!event.target.closest('.b313-nominal-controls')) closeNominalMenus();
 });
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeNominalMenus(true);
+});
+document.addEventListener(
+  'scroll',
+  event => {
+    if (!event.target.closest?.('.b313-nominal-menu')) closeNominalMenus();
+  },
+  true
+);
+window.addEventListener('resize', () => closeNominalMenus());
 function recommendNominalFromInspection(tr) {
   if (!tr || tr.dataset.manualNominal === '1') return null;
   const nps = normalizeNps(tr.querySelector('[data-key="nps"]')?.value);
@@ -498,179 +535,6 @@ function refreshNominalRecommendations() {
   $$('#b313Rows tr').forEach(tr => recommendNominalFromInspection(tr));
 }
 
-function fmtEnd(v, which) {
-  if (!Number.isFinite(v)) return '—';
-  const mode =
-    document.getElementById(which === 'ST' ? 'b313_round_st' : 'b313_round_lt')
-      ?.value || 'round';
-  return mode === 'round' ? String(Math.round(v)) : fmt(v, 4);
-}
-function auditNumber(v, n = 5) {
-  return Number.isFinite(v)
-    ? Number(v).toLocaleString('en-US', {
-        useGrouping: false,
-        maximumFractionDigits: n
-      })
-    : '—';
-}
-function renderB313FormulaDetails(rows) {
-  const host = document.getElementById('b313FormulaDetails');
-  if (!host) return;
-  if (!rows.length) {
-    host.innerHTML =
-      '<p>Captura datos para ver las fórmulas con valores numéricos.</p>';
-    return;
-  }
-  const esc = s =>
-    String(s ?? '')
-      .replaceAll('&', '&amp;')
-      .replaceAll('<', '&lt;')
-      .replaceAll('>', '&gt;')
-      .replaceAll('"', '&quot;');
-  host.innerHTML = rows
-    .map((r, i) => {
-      const v = r.v,
-        f = (x, n = 5) => auditNumber(x, n);
-      const prev = v.previous === 'NE' ? 'NE' : f(v.previous);
-      const lines = [
-        [
-          'Objetivo para recomendar nominal',
-          'Promedio actual + 0.020 in',
-          `${f(v.average)} + 0.020`,
-          Number(
-            $$('#b313Rows tr')[i]?.dataset.nominalEstimatedOriginal || NaN
-          ),
-          'Criterio interno solicitado para el proyecto; no es una tolerancia de ASME.'
-        ],
-        [
-          'Selección del espesor nominal',
-          'Espesor del catálogo más cercano que sea ≥ promedio actual + 0.020 in',
-          `${f(Number($$('#b313Rows tr')[i]?.dataset.nominalEstimatedOriginal || NaN), 5)} → catálogo por NPS ${esc(normalizeNps(v.nps) || '—')}`,
-          v.initial,
-          'ASME B36.10M-2004, Tabla 1; catálogo dimensional. Selección automática editable.'
-        ],
-        [
-          'Denominador del espesor (tb)',
-          '2 × S × E × W + Y × P',
-          `2 × ${f(v.smys, 2)} × ${f(r.e)} × ${f(r.w)} + ${f(r.y)} × ${f(r.pressure, 3)}`,
-          r.denTb,
-          'ASME B31.3, párrafo de cálculo de presión aplicable; verificar edición y condiciones de diseño.'
-        ],
-        [
-          'Espesor estructural (te)',
-          'Consulta por NPS y clase de presión en Table D.2a',
-          `NPS ${esc(normalizeNps(v.nps) || '—')} / presión ${f(num('b313_pressure_kg'), 3)} kg/cm²`,
-          r.struct,
-          'Carbon Steel Minimum Structural Thickness, Table D.2a (archivo de referencia del proyecto); verificar aplicabilidad a material, temperatura y servicio.'
-        ],
-        [
-          'Espesor calculado (tb)',
-          'P × Dext ÷ denominador tb',
-          `${f(r.pressure, 3)} × ${f(v.od)} ÷ ${f(r.denTb)}`,
-          r.tb,
-          'ASME B31.3, ecuación de espesor por presión interna (validar ecuación/edición aplicable).'
-        ],
-        [
-          'Espesor de alerta (ta)',
-          'máx(tb, te) + 0.02',
-          `máx(${f(r.tb)}, ${f(r.struct)}) + 0.02`,
-          r.tAlert,
-          'Criterio interno del proyecto INIMEC: margen fijo de 0.02 in; no atribuir a ASME.'
-        ],
-        [
-          'Espesor requerido',
-          'máx(tb, te)',
-          `máx(${f(r.tb)}, ${f(r.struct)})`,
-          r.tRequired,
-          'Criterio interno del proyecto: máximo entre espesor calculado por presión y espesor estructural de referencia.'
-        ],
-        [
-          'END (ST)',
-          'Año de última inspección − año de inspección previa',
-          `${esc(r.lastYear ?? '—')} − ${esc(v.previousYear ?? ($('#b313_prev_date')?.value || '—'))}`,
-          r.shortYears,
-          'Intervalo temporal calculado por el sistema a partir de los años capturados.'
-        ],
-        [
-          'Velocidad de corrosión ST',
-          v.previous === 'NE'
-            ? 'Si espesor anterior = NE, Vc(ST)=0.00625; si no, (anterior − actual) ÷ END(ST)'
-            : '(espesor anterior − espesor actual) ÷ END(ST)',
-          v.previous === 'NE'
-            ? 'NE → 0.00625 in/año'
-            : `(${prev} − ${f(v.current)}) ÷ ${f(r.shortYears, 6)}`,
-          r.vcS,
-          'Criterio de cálculo del proyecto / práctica de integridad; confirmar con procedimiento de inspección aprobado.'
-        ],
-        [
-          'END (LT)',
-          'Año de última inspección − año de construcción',
-          `${esc(r.lastYear ?? '—')} − ${esc($('#b313_build_date')?.value || '—')}`,
-          r.longYears,
-          'Intervalo temporal de largo plazo; depende de que el año de construcción sea confiable.'
-        ],
-        [
-          'Velocidad de corrosión LT',
-          '(espesor inicial − espesor actual) ÷ END(LT)',
-          `(${f(v.initial)} − ${f(v.current)}) ÷ ${f(r.longYears, 6)}`,
-          r.vcL,
-          'Cálculo de tendencia del proyecto; requiere espesor inicial/nominal confirmado para ser representativo.'
-        ],
-        [
-          'Velocidad usada',
-          'MAX(velocidad ST, velocidad LT)',
-          `máx(${f(r.vcS)}, ${f(r.vcL)})`,
-          r.vcUsed,
-          'Criterio conservador implementado en este proyecto; no es una fórmula universal obligatoria de ASME.'
-        ],
-        [
-          'Vida remanente (TVR)',
-          '(espesor actual − espesor requerido) ÷ velocidad usada',
-          `(${f(v.current)} − ${f(r.tRequired)}) ÷ ${f(r.vcUsed)}`,
-          r.life,
-          'Estimación de vida remanente basada en la velocidad adoptada; requiere revisión de integridad mecánica.'
-        ],
-        [
-          'Denominador PMPO',
-          'Dext − (2 × Y × tm)',
-          `${f(v.od)} − (2 × ${f(r.y)} × ${f(v.current)})`,
-          r.pdenPmpo,
-          'Ecuación implementada en el proyecto; contrastar con la ecuación/criterio aplicable de ASME B31.3 antes de uso de ingeniería.'
-        ],
-        [
-          'PMPO (psi)',
-          '(2 × tm × S × E × W) ÷ denominador PMPO',
-          `(2 × ${f(v.current)} × ${f(v.smys, 2)} × ${f(r.e)} × ${f(r.w)}) ÷ ${f(r.pdenPmpo)}`,
-          r.pmpo,
-          'Resultado preliminar del algoritmo del proyecto; confirmar la ecuación y factores con el código aplicable.'
-        ],
-        [
-          'PMPO (kg/cm²)',
-          'PMPO (psi) ÷ 14.2233',
-          `${f(r.pmpo, 2)} ÷ 14.2233`,
-          r.pmpo / 14.2233,
-          'Conversión de unidades: 1 kgf/cm² ≈ 14.2233 psi.'
-        ]
-      ];
-      return `<section class="b313-formula-card"><h4>Elemento ${esc(v.no || i + 1)} · ${esc(v.elemento || '')}</h4>
- <div class="b313-audit-inputs"><span>P = <b>${f(r.pressure, 3)} psi</b></span><span>Dext = <b>${f(v.od)} in</b></span><span>S = <b>${f(v.smys, 2)} psi</b></span><span>E = <b>${f(r.e)}</b></span><span>W = <b>${f(r.w)}</b></span><span>Y = <b>${f(r.y)}</b></span><span>Espesor inicial/nominal sugerido = <b>${f(v.initial)} in</b></span><span>Nominal estimado desde tm = <b>${esc($$('#b313Rows tr')[i]?.dataset.nominalEstimatedOriginal || '—')} in</b></span><span>Referencia nominal = <b>ASME B36.10M-2004, Tabla 1 (dimensiones; no calcula presión admisible)</b></span><span>Espesor anterior = <b>${prev} in</b></span><span>Espesor actual = <b>${f(v.current)} in</b></span><span>NPS / clase seleccionada = <b>${esc(normalizeNps(v.nps) || '—')} / ${Number.isFinite(r.struct) ? `${f(getStructuralThickness(v.nps, num('b313_pressure_kg')).pressureClass, 2)} kg/cm²` : 'sin coincidencia'}</b></span><span>Espesor estructural = <b>${f(r.struct)} in</b></span></div>
- <div class="table-wrap"><table class="b313-formula-table"><thead><tr><th>Operación</th><th>Fórmula</th><th>Sustitución numérica</th><th>Resultado interno</th><th>Referencia / criterio</th><th>Presentación</th></tr></thead><tbody>${lines.map((a, j) => `<tr><td>${a[0]}</td><td><code>${a[1]}</code></td><td><code>${a[2]}</code></td><td>${f(a[3], 8)}</td><td>${esc(a[4] || 'Referencia no documentada; verificar antes de uso de ingeniería.')}</td><td><select data-audit-round="${i}-${j}" data-audit-number="${a[3]}"><option value="decimals" selected>Decimales</option><option value="round">Redondear</option></select><span data-audit-value="${i}-${j}">${f(a[3], 8)}</span></td></tr>`).join('')}</tbody></table></div></section>`;
-    })
-    .join('');
-  host.querySelectorAll('select[data-audit-round]').forEach(select => {
-    select.addEventListener('change', () => {
-      const span = host.querySelector(
-        `[data-audit-value="${select.dataset.auditRound}"]`
-      );
-      const value = Number(select.dataset.auditNumber);
-      span.textContent = !Number.isFinite(value)
-        ? '—'
-        : select.value === 'round'
-          ? String(Math.round(value))
-          : auditNumber(value, 8);
-    });
-  });
-}
 function setResult(tr, key, value, cls = '') {
   const td = tr.querySelector(`[data-result="${key}"]`);
   if (!td) return;
@@ -682,13 +546,18 @@ function setResult(tr, key, value, cls = '') {
     updateVerdictStyle(verdict);
     td.className = `verdict-cell ${cls}`.trim();
   } else {
-    td.textContent = value;
+    const output =
+      td.querySelector('.b313-cell-value') || document.createElement('span');
+    output.className = 'b313-cell-value';
+    output.textContent = value;
+    if (!output.parentNode) td.replaceChildren(output);
     td.className = cls;
   }
 }
+// ASME B31.3, ecuación de espesor por presión interna: ver motor de dominio.
 function calculateB313() {
-  const pressure = num('b313_pressure_psi'),
-    pressureKg = num('b313_pressure_kg'),
+  const pressure = readPressurePsi(),
+    pressureKg = readPressureField('b313_pressure_kg'),
     lastDate = $('#b313_last_date').value,
     buildDate = num('b313_build_date');
   let rows = [],
@@ -809,36 +678,8 @@ function calculateB313() {
   });
   const complete = rows.filter(r => Number.isFinite(r.tb));
   $('#b313Summary').innerHTML =
-    `<div><small>Elementos calculados</small><strong>${complete.length} / ${rows.length}</strong></div><div><small>No cumplen</small><strong>${rows.filter(r => r.verdict === 'NO CUMPLE').length}</strong></div><div><small>Cumplen</small><strong>${rows.filter(r => r.verdict === 'CUMPLE').length}</strong></div><div><small>Presión de operación</small><strong>${fmt(pressure, 2)} psi</strong></div>` +
+    `<div><small>Elementos calculados</small><strong>${complete.length} / ${rows.length}</strong></div><div><small>No cumplen</small><strong>${rows.filter(r => r.verdict === 'NO CUMPLE').length}</strong></div><div><small>Cumplen</small><strong>${rows.filter(r => r.verdict === 'CUMPLE').length}</strong></div><div><small>Presión de operación</small><strong>${fmt(pressure, 0)} psi</strong></div>` +
     (issues.length ? `<p class="calc-issues">${issues.join('<br>')}</p>` : '');
-  const auditBody = $('#b313AuditRows');
-  const escAudit = x =>
-    String(x ?? '')
-      .replaceAll('&', '&amp;')
-      .replaceAll('<', '&lt;')
-      .replaceAll('>', '&gt;')
-      .replaceAll('"', '&quot;');
-  if (!rows.length) {
-    auditBody.innerHTML =
-      '<tr><td colspan="26">No hay elementos capturados.</td></tr>';
-  } else
-    auditBody.innerHTML = rows
-      .map((r, i) => {
-        const v = r.v;
-        const value = (x, n = 5) => fmt(x, n);
-        const previous = v.previous === 'NE' ? 'NE' : value(v.previous);
-        const element = tr =>
-          tr.querySelector('input[data-key="elemento"]')?.value || '';
-        const label = element($$('#b313Rows tr')[i]);
-        const rowCls =
-          r.verdict === 'NO CUMPLE'
-            ? 'calc-bad'
-            : r.verdict === 'CUMPLE'
-              ? 'calc-good'
-              : '';
-        return `<tr><td>${escAudit(v.no || '')}</td><td>${escAudit(label)}</td><td>${value(r.pressure, 3)}</td><td>${value(v.od)}</td><td>${value(v.smys, 2)}</td><td>${value(r.e)}</td><td>${value(r.w)}</td><td>${value(r.y)}</td><td>${value(v.initial)}</td><td>${escAudit(previous)}</td><td>${value(v.current)}</td><td>${escAudit(fmtEnd(r.shortYears, 'ST'))}</td><td>${escAudit(fmtEnd(r.longYears, 'LT'))}</td><td>${value(r.denTb, 8)}</td><td>${value(r.tb, 3)}</td><td>${value(r.struct, 3)}</td><td>${value(r.tAlert, 3)}</td><td>${value(r.tRequired, 3)}</td><td>${value(r.vcS, 5)}</td><td>${value(r.vcL, 5)}</td><td>${value(r.vcUsed, 4)}</td><td>${value(r.life, 2)}</td><td>${value(r.pdenPmpo, 4)}</td><td>${value(r.pmpo, 2)}</td><td>${value(r.pmpo / 14.2233, 2)}</td><td class="${rowCls}">${escAudit(r.verdict)}</td></tr>`;
-      })
-      .join('');
   return rows;
 }
 $('#b313Table').addEventListener('paste', e => {
@@ -919,7 +760,17 @@ function collectB313Draft() {
       'b313_e_default',
       'b313_w_default',
       'b313_y_default'
-    ].reduce((o, id) => ((o[id] = $('#' + id)?.value || ''), o), {}),
+    ].reduce((fields, id) => {
+      const value =
+        id === 'b313_pressure_psi' ? readPressurePsi() : $('#' + id)?.value;
+      fields[id] =
+        id === 'b313_pressure_psi'
+          ? Number.isFinite(value)
+            ? String(value)
+            : ''
+          : value || '';
+      return fields;
+    }, {}),
     rows: $$('#b313Rows tr').map(tr => ({
       ...Object.fromEntries(
         [...tr.querySelectorAll('[data-key]')].map(i => [
@@ -946,11 +797,13 @@ const b313DefaultParameters = Object.fromEntries(
   ].map(id => [id, $('#' + id)?.value ?? ''])
 );
 function resetB313Parameters() {
+  closeNominalMenus();
   b313UndoStack.length = 0; // Nunca restaurar una eliminación de otro reporte.
   clearTimeout(b313SaveTimer);
   Object.entries(b313DefaultParameters).forEach(([id, value]) => {
     if ($('#' + id)) $('#' + id).value = value;
   });
+  displayPressurePsi('');
   if ($('#b313SaveStatus')) $('#b313SaveStatus').textContent = 'Sin cambios';
 }
 function applyB313Draft(d) {
@@ -969,6 +822,7 @@ function applyB313Draft(d) {
   Object.entries(d.fields || {}).forEach(([id, v]) => {
     if ($('#' + id)) $('#' + id).value = v;
   });
+  displayPressurePsi(d.fields?.b313_pressure_psi ?? '');
   $('#b313Rows').replaceChildren();
   (d.rows || []).forEach(v => addB313Row(v));
   b313RefreshMaterials();
@@ -1215,14 +1069,26 @@ document.getElementById('b313Rows')?.addEventListener('dragend', () => {
   updateB313Visibility();
 });
 
-$('#b313SyncPressure')?.addEventListener('click', () => {
-  $('#b313_pressure_psi').value = fmt(num('b313_pressure_kg') * 14.2233, 4);
+function syncPressureFromKg() {
+  const kg = readPressureField('b313_pressure_kg');
+  displayPressurePsi(Number.isFinite(kg) ? kg * 14.2233 : '');
+  calculateB313();
+}
+$('#b313SyncPressure')?.addEventListener('click', syncPressureFromKg);
+$('#b313_pressure_kg')?.addEventListener('input', syncPressureFromKg);
+$('#b313_pressure_kg')?.addEventListener('change', syncPressureFromKg);
+$('#b313_pressure_psi')?.addEventListener('input', event => {
+  const field = event.target;
+  field.dataset.pressureValue = field.value;
+  field.dataset.pressureDisplay = field.value;
   calculateB313();
 });
-$('#b313_pressure_kg')?.addEventListener('change', () => {
-  $('#b313_pressure_psi').value = fmt(num('b313_pressure_kg') * 14.2233, 4);
+function roundPressurePsiDisplay() {
+  displayPressurePsi(readPressurePsi());
   calculateB313();
-});
+}
+$('#b313_pressure_psi')?.addEventListener('change', roundPressurePsiDisplay);
+$('#b313_pressure_psi')?.addEventListener('blur', roundPressurePsiDisplay);
 // Los parámetros generales se aplican en tiempo real. El año general solo rellena filas vinculadas; cada año de fila es la fuente de verdad para sus cálculos.
 $('#b313_prev_date')?.addEventListener('input', () => {
   $$('#b313Rows tr').forEach(tr => {
@@ -1236,7 +1102,6 @@ $('#b313_prev_date')?.addEventListener('input', () => {
   scheduleB313Save();
 });
 [
-  'b313_pressure_psi',
   'b313_last_date',
   'b313_build_date',
   'b313_struct_default',
@@ -1379,7 +1244,3 @@ $('#elementsTable')?.addEventListener('paste', e => {
 });
 
 let b313CatalogCache = [];
-
-['b313_round_st', 'b313_round_lt'].forEach(id =>
-  document.getElementById(id)?.addEventListener('change', () => calculateB313())
-);

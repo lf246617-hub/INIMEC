@@ -53,3 +53,20 @@ sesión gráfica compatible (por ejemplo, el equipo Windows de destino).
 GitHub Actions queda configurado para repetir `npm run validate`; un resultado
 local no acredita que una ejecución remota de Actions haya terminado ni que una
 publicación del entorno cloud haya sido activada.
+
+## Revisión 1.3.1
+
+`npm run validate` vuelve a pasar: 20 pruebas Node y 4 pruebas UI, sin fallos ni
+omisiones. Se conservan los 256 casos de equivalencia y los siete SQL originales.
+
+La nueva regresión de navegador comprueba autocompletado desde el catálogo,
+celdas de 38 px y texto nominal visible, selección del catálogo por encima del
+recorte de la tabla, desplazamiento real del menú con buscador visible y contraste
+legible en ambos temas. También verifica el cambio de paleta del menú lateral,
+presión vacía al iniciar un reporte nuevo y redondeo visual de PSI sin perder
+precisión al calcular, guardar o restaurar un borrador.
+
+Se retiró la sección de verificación detallada del DOM, junto con sus selectores
+y lógica de presentación. La cobertura del motor y la comparación con el original
+continúan en las pruebas Node. Los límites de validación con MySQL real y Electron
+nativo indicados arriba siguen vigentes.

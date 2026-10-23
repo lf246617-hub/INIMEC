@@ -3,7 +3,7 @@
 .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 21px 20px; padding: 24px 24px 2px; }
 .form-grid label, .settings-dialog label, .b313-order-controls label { display: flex; flex-direction: column; gap: 7px; color: var(--ink); font-size: 12px; font-weight: 600; }
 input, select, textarea { min-width: 0; color: var(--ink); }
-.form-grid input, .form-grid select, .form-grid textarea, .search-row input, .settings-dialog select, .b313-order-controls select, .audit-formula-controls select {
+.form-grid input, .form-grid select, .form-grid textarea, .search-row input, .settings-dialog select, .b313-order-controls select {
   width: 100%;
   min-height: 42px;
   padding: 10px 12px;

@@ -10,7 +10,7 @@ Para las pruebas de interfaz, instala Chromium con `node node_modules/playwright
 
 - `npm run check`: comprueba la sintaxis de JavaScript y ensambla la vista desde las secciones y el manifiesto.
 - `npm test`: ejecuta todas las pruebas Node, incluidas las once regresiones recibidas, el motor puro, la paridad contra el algoritmo original, las comprobaciones de esquema de solo lectura y la integridad de los siete SQL originales.
-- `npm run test:ui`: abre Chromium y prueba el flujo de reporte, el catálogo, cálculos, dictamen manual, vista final, separación entre reportes, tema persistente, navegación con teclado y errores de conexión.
+- `npm run test:ui`: abre Chromium y prueba el flujo de reporte, el catálogo, cálculos, dictamen manual, vista final, separación entre reportes, tema persistente, navegación con teclado y errores de conexión. También verifica el autocompletado del catálogo, la geometría de sus celdas, el selector nominal en ambos temas y la conservación de precisión de presión aunque psi se presente redondeado.
 - `npm run validate`: ejecuta los tres comandos anteriores. La misma secuencia se ejecuta en GitHub Actions.
 
 Las pruebas de interfaz usan un sustituto de IPC en memoria y un servidor estático local limitado a la prueba. **No utilizan MySQL ni escriben datos reales.** Las capturas se generan en `test-results/` y no se versionan. Las guardias SQL se prueban con un pool simulado; el SHA-256 confirma que los scripts recibidos no se editaron. Esto no acredita la conexión a una base de datos existente, su esquema ni la aceptación de resultados por ingeniería.
