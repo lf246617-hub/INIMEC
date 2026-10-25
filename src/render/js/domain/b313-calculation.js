@@ -1,6 +1,7 @@
 // Motor puro de la versión recibida: no consulta el DOM, guarda datos ni redondea
 // resultados internos. La interfaz decide cómo presentar o guardar el dictamen.
-// Las fórmulas y criterios se conservan; esta extracción no certifica ingeniería.
+// Las ecuaciones se conservan; el espesor estructural usa el catálogo o una
+// personalización explícita por elemento. Este motor no certifica ingeniería.
 // Dependencia: pipe-properties.js (getStructuralThickness).
 function calculateB313Element(values, parameters) {
   const v = { ...values };
@@ -26,7 +27,22 @@ function calculateB313Element(values, parameters) {
     rowValue('previousYear', previousYearDefault)
   );
   const buildYear = positiveNumber(rowValue('buildYear', buildDate));
-  const structural = getStructuralThickness(v.nps, pressureKg);
+  const manualStruct = v.manualStruct === true || v.manualStruct === '1';
+  // Los valores estructurales guardados antes de existir el modo manual eran
+  // resultados automáticos: no interpretarlos como una personalización.
+  const structural = manualStruct
+    ? {
+        value: positiveNumber(v.struct),
+        source: 'manual',
+        nps: normalizeNps(v.nps),
+        ...(!Number.isFinite(positiveNumber(v.struct))
+          ? {
+              reason:
+                'El espesor estructural manual debe ser un número mayor que cero.'
+            }
+          : {})
+      }
+    : { ...getStructuralThickness(v.nps, pressureKg), source: 'table' };
   const struct = structural.value;
   v.struct = struct;
 

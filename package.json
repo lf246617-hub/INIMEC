@@ -1,6 +1,6 @@
 {
   "name": "reportes-b31-3",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "description": "Sistema INIMEC con módulo de cálculo tabular B31.3",
   "main": "src/main.js",
   "scripts": {

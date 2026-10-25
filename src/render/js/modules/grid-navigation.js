@@ -56,7 +56,7 @@
       if (control) control.tabIndex = selected ? 0 : -1;
       // El catálogo nominal se abre con Alt + ↓; su propio foco lo gestiona el popup.
       current
-        .querySelector('.b313-nominal-toggle')
+        .querySelector('.b313-nominal-toggle, .b313-struct-toggle')
         ?.setAttribute('tabindex', '-1');
     }
   }
@@ -253,6 +253,14 @@
     if (!cell) return;
     if (!beginEdit(cell)) focusCell(cell, { select: false });
   });
+  table.addEventListener(
+    'click',
+    event => {
+      if (event.target.closest('.b313-struct-toggle'))
+        finishEdit({ commit: true });
+    },
+    true
+  );
   table.addEventListener('keydown', event => {
     const cell = cellFrom(event.target);
     if (
@@ -265,9 +273,17 @@
       return;
     const control = controlFor(cell);
     const key = event.key;
+    // Los botones de modo conservan su activación nativa si reciben el foco.
+    if (
+      event.target.closest('.b313-struct-toggle') &&
+      (key === 'Enter' || key === ' ')
+    )
+      return;
     if (event.altKey) {
       if (key !== 'ArrowDown') return;
-      const nominal = cell.querySelector('.b313-nominal-toggle');
+      const nominal = cell.querySelector(
+        '.b313-nominal-toggle, .b313-struct-toggle'
+      );
       if (nominal) {
         event.preventDefault();
         finishEdit();

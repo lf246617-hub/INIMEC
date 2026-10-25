@@ -63,6 +63,7 @@ function snapshotB313Row(tr) {
     ),
     manualVerdict: tr.dataset.manualVerdict === '1',
     manualS: tr.dataset.manualS === '1',
+    manualStruct: tr.dataset.manualStruct === '1',
     ...rowParameterFlags(tr)
   };
 }
@@ -110,8 +111,51 @@ function positionNominalMenu(panel, anchor) {
   const height = Math.min(panel.scrollHeight, maxHeight);
   panel.style.top = `${rect.bottom + height + 4 < window.innerHeight - 8 ? rect.bottom + 4 : Math.max(8, rect.top - height - 4)}px`;
 }
+function syncStructuralControl(tr, structural) {
+  const input = tr.querySelector('input[data-key="struct"]');
+  const toggle = tr.querySelector('.b313-struct-toggle');
+  if (!input || !toggle) return;
+  const manual = tr.dataset.manualStruct === '1';
+  const readOnly = !manual;
+  if (input.readOnly !== readOnly) input.readOnly = readOnly;
+  input.dataset.structSource = manual ? 'manual' : 'table';
+  toggle.textContent = manual ? 'Manual' : 'Auto';
+  toggle.setAttribute('aria-pressed', String(manual));
+  toggle.setAttribute(
+    'aria-label',
+    manual
+      ? 'Volver al espesor estructural de la tabla'
+      : 'Personalizar espesor estructural manualmente'
+  );
+  toggle.title = manual
+    ? 'Volver al valor automático de la tabla D.2a'
+    : 'Usar un espesor estructural manual para este elemento';
+  input.placeholder = manual ? 'Manual (in)' : 'Automático';
+  const invalid =
+    manual &&
+    (!Number.isFinite(Number(input.value)) ||
+      Number(input.value) <= 0 ||
+      input.value === '');
+  if (invalid) input.setAttribute('aria-invalid', 'true');
+  else input.removeAttribute('aria-invalid');
+  input.title = manual
+    ? invalid
+      ? 'Introduce un espesor manual mayor que cero, en pulgadas.'
+      : 'Espesor estructural manual de este elemento, en pulgadas.'
+    : structural?.reason ||
+      `Table D.2a · acero al carbono a 400 °F (205 °C).${structural?.pressureClass ? ' Clase seleccionada: ' + structural.pressureClass + ' kg/cm².' : ''}`;
+}
+function setStructuralMode(tr, manual) {
+  tr.dataset.manualStruct = manual ? '1' : '0';
+  calculateB313();
+  const input = tr.querySelector('input[data-key="struct"]');
+  input?.focus({ preventScroll: true });
+  if (manual) input?.select();
+}
 function addB313Row(values = {}) {
   const tr = document.createElement('tr');
+  if (values.manualStruct === true || values.manualStruct === '1')
+    tr.dataset.manualStruct = '1';
   for (const [key, { manual }] of Object.entries(b313RowParameters)) {
     const explicit = Object.hasOwn(values, manual)
       ? values[manual] === true || values[manual] === '1'
@@ -176,10 +220,19 @@ function addB313Row(values = {}) {
       if (type === 'number') input.step = 'any';
       if (key === 'previous') input.placeholder = '';
       if (key === 'struct') {
-        input.readOnly = true;
-        input.title =
-          'Calculado desde la tabla Carbon Steel Minimum Structural Thickness (Table D.2a) por NPS y clase de presión.';
-        input.placeholder = 'Automático';
+        input.readOnly = tr.dataset.manualStruct !== '1';
+        input.min = '0';
+        input.placeholder = input.readOnly ? 'Automático' : 'Manual (in)';
+        const wrap = document.createElement('div');
+        wrap.className = 'b313-struct-controls';
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'b313-struct-toggle';
+        toggle.addEventListener('click', () =>
+          setStructuralMode(tr, tr.dataset.manualStruct !== '1')
+        );
+        wrap.append(input, toggle);
+        td.appendChild(wrap);
       }
       if (key === 'initial') {
         input.type = 'text';
@@ -312,7 +365,7 @@ function addB313Row(values = {}) {
           scheduleB313Save();
         });
       }
-      if (key !== 'initial') td.appendChild(input);
+      if (key !== 'initial' && key !== 'struct') td.appendChild(input);
     }
     tr.appendChild(td);
   });
@@ -333,6 +386,7 @@ function addB313Row(values = {}) {
   action.appendChild(del);
   tr.insertBefore(action, tr.firstChild);
   $('#b313Rows').appendChild(tr);
+  syncStructuralControl(tr);
   if (typeof b313RefreshMaterials === 'function') b313RefreshMaterials();
   if (values.smys === undefined || values.smys === null || values.smys === '') {
     syncRowAllowableStress(tr);
@@ -550,6 +604,7 @@ function calculateB313() {
               : Number(i.value)
             : i.value;
     });
+    v.manualStruct = tr.dataset.manualStruct === '1';
     const result = calculateB313Element(v, {
       pressure,
       pressureKg,
@@ -585,15 +640,19 @@ function calculateB313() {
     } = result;
     v.struct = struct;
     const structInput = tr.querySelector('input[data-key="struct"]');
-    if (structInput)
-      structInput.value = Number.isFinite(struct) ? String(struct) : '';
-    if (!valid) {
-      if (!Number.isFinite(struct))
-        issues.push(
-          `Fila ${idx + 1}: se calcularon los resultados independientes; falta el espesor estructural para completar espesor requerido, alerta y dictamen automático. Revisa NPS y presión (máximo de tabla: 433.89 kg/cm²).`
-        );
+    if (structInput && !v.manualStruct)
+      structInput.value = Number.isFinite(struct) ? struct.toFixed(3) : '';
+    syncStructuralControl(tr, result.structural);
+    if (!Number.isFinite(struct)) {
       issues.push(
-        `Fila ${idx + 1}: faltan valores válidos de Dext., S, espesor actual o presión; los resultados que dependen de ellos quedan pendientes.`
+        v.manualStruct
+          ? `Fila ${idx + 1}: introduce un espesor estructural manual mayor que cero (in).`
+          : `Fila ${idx + 1}: no hay espesor estructural en la tabla para el NPS y la presión indicados. Puedes revisar los datos o seleccionar Manual.`
+      );
+    }
+    if (!valid) {
+      issues.push(
+        `Fila ${idx + 1}: faltan valores válidos de Dext., S, E, espesor actual o presión; los resultados que dependen de ellos quedan pendientes.`
       );
     }
     const verdictSelect = tr.querySelector('select[data-key="verdict"]');
@@ -686,7 +745,7 @@ $('#b313Table').addEventListener('paste', e => {
       const field = b313Fields[startCol + ci];
       if (!field || field[2] === 'readonly') return;
       const inp = inputs.find(x => x.dataset.key === field[0]);
-      if (inp) {
+      if (inp && !inp.readOnly) {
         inp.value = val.trim();
         if (field[0] === 'smys') tr.dataset.manualS = '1';
         if (field[0] === 'material')

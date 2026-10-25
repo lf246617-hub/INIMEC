@@ -2,7 +2,7 @@
 
 Aplicación de escritorio Electron para capturar reportes de integridad mecánica,
 organizar elementos y consultar cálculos B31.3. Interfaz en español, temas claro y
-oscuro e impresión del reporte. Versión de mantenimiento: **1.3.2**.
+oscuro e impresión del reporte. Versión de mantenimiento: **1.3.3**.
 
 ## Desarrollo
 
@@ -69,3 +69,11 @@ valor, incluso si se cambia después el dato general. Consulta
 En la tabla, las flechas mueven entre celdas; Enter baja y Shift+Enter sube en la
 misma columna. Tab y Shift+Tab avanzan entre celdas editables. F2 o doble clic
 permiten editar texto; Escape cancela la edición.
+
+## Espesor estructural automático o manual
+
+La celda **Espesor mínimo estructural te** permite alternar **Auto/Manual** por
+elemento. Auto usa la tabla D.2a de acero al carbono a 400 °F (205 °C), con 22 NPS
+y seis clases; Manual utiliza el espesor positivo que captures, sin sobrescribirlo
+cuando cambien otros datos. El modo se conserva en los borradores. Consulta
+[los cambios 1.3.3](docs/CAMBIOS_1_3_3.md) para detalles y compatibilidad.

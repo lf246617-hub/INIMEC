@@ -90,3 +90,21 @@ También se verificó que pasar por el número de elemento sin cambiarlo no vuel
 a aplicar el catálogo ni sobrescribe el material/esfuerzo editados por el usuario.
 Las pruebas usan una API simulada; no se conectó la base de datos XAMPP ni se
 modificó su esquema.
+
+## Revisión 1.3.3
+
+`npm run validate` pasa con 31 pruebas Node y 7 de interfaz: 38 pruebas sin fallos
+ni omisiones. La tabla suministrada se coteja con una transcripción independiente
+de las 132 entradas (22 NPS × 6 clases) y se verifican las fronteras de clase,
+fracciones NPS y los tamaños que antes faltaban.
+
+Se comprobó el espesor estructural automático y manual: prioridad del manual en
+espesor requerido/alerta/vida/dictamen, ausencia de fallback al catálogo ante un
+manual vacío/cero/inválido, independencia de tb y PMPO, manual fuera de tabla,
+retorno al catálogo actual, conservación ante cambios de NPS/presión, borradores,
+restauración/deshacer, compatibilidad de datos anteriores, teclado y ambos temas.
+
+La equivalencia de los casos anteriores se mantiene y los siete SQL originales
+conservan sus hashes. No se cambiaron consultas de persistencia ni esquema; el
+modo se guarda en el JSON de borrador existente. La validación funcional sigue
+usando una API simulada, sin conexión a una base XAMPP real.

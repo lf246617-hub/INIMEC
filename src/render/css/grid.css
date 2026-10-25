@@ -2,12 +2,12 @@
 .grid-help { margin: 0; padding: 0 24px 14px; color: var(--muted); font-size: 11px; line-height: 1.6; }
 #b313Table td[data-column]:focus { outline: none; }
 #b313Table.has-grid-focus td.is-grid-active > :is(input, select, .b313-cell-value),
-#b313Table.has-grid-focus td.is-grid-active > .b313-nominal-controls {
+#b313Table.has-grid-focus td.is-grid-active > :is(.b313-nominal-controls, .b313-struct-controls) {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 #b313Table td.is-cell-editing > :is(input, select),
-#b313Table td.is-cell-editing > .b313-nominal-controls {
+#b313Table td.is-cell-editing > :is(.b313-nominal-controls, .b313-struct-controls) {
   outline: 3px solid var(--focus);
   outline-offset: 1px;
   box-shadow: 0 0 0 4px var(--accent-soft);

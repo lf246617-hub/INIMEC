@@ -38,6 +38,25 @@
 #b313Table td :is(.b313-cell-value, .verdict-select).calc-bad { color: var(--red); background: var(--red-bg); border-color: var(--red); }
 #b313Table .b313-nominal-controls { display: flex; align-items: center; min-width: 135px; gap: 0; }
 #b313Table .b313-nominal-controls input { flex: 1 1 auto; min-width: 0; border-radius: 5px 0 0 5px; }
+#b313Table td[data-column='struct'] { min-width: 185px; }
+#b313Table .b313-struct-controls { display: flex; align-items: center; min-width: 165px; }
+#b313Table .b313-struct-controls input { flex: 1 1 auto; min-width: 90px; border-radius: 5px 0 0 5px; }
+.b313-struct-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 65px;
+  height: 38px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-left: 0;
+  border-radius: 0 5px 5px 0;
+  color: var(--ink);
+  background: var(--surface);
+  font-size: 11px;
+}
+.b313-struct-toggle:hover, .b313-struct-toggle[aria-pressed='true'] { color: var(--blue); background: var(--accent-soft); }
+#b313Table .b313-struct-controls input[aria-invalid='true'] { border-color: var(--red); }
 .b313-nominal-toggle {
   display: inline-flex;
   align-items: center;

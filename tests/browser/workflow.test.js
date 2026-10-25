@@ -670,3 +670,124 @@ test('Navegación de hoja: flechas y Enter recorren celdas visibles, Tab recorre
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });
+
+test('Espesor estructural D.2a completo, edición manual por elemento y recuperación del modo automático', async () => {
+  const { page, context, errors } = await openApp();
+  try {
+    await createCalculationReport(page, 'ESTRUCTURAL-MANUAL', 1);
+    const row = page.locator('#b313Rows tr').first();
+    const structural = row.locator('[data-key="struct"]');
+    const toggle = row.locator('.b313-struct-toggle');
+    await page.fill('#b313_last_date', '2026-10-23');
+    await page.fill('#b313_build_date', '2000');
+    for (const [key, value] of Object.entries({ current: '0.1', initial: '0.2', previous: 'NE', previousYear: '2020' })) {
+      await row.locator(`[data-key="${key}"]`).fill(value);
+    }
+    assert.equal(await structural.evaluate(input => input.readOnly), true);
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+    for (const [nps, pressure, expected] of [
+      ['0.25', '260.33', 0.055], ['2.5', '104.04', 0.08], ['3.5', '156.18', 0.135],
+      ['4.5', '260.33', 0.225], ['6.5', '156.18', 0.19], ['8.5', '433.89', 0.605]
+    ]) {
+      await row.locator('[data-key="nps"]').fill(nps);
+      await page.fill('#b313_pressure_kg', pressure);
+      assert.equal(Number(await structural.inputValue()), expected, `El nuevo NPS ${nps} debe usar su fila D.2a`);
+    }
+    await row.locator('[data-key="nps"]').fill('2.5');
+    await page.fill('#b313_pressure_kg', '20.04');
+    assert.equal(Number(await structural.inputValue()), 0.055);
+    await structural.scrollIntoViewIfNeeded();
+    const automatic = await page.evaluate(() => {
+      const result = calculateB313()[0];
+      return { tb: result.tb, pmpo: result.pmpo, life: result.life, verdict: result.verdict };
+    });
+    await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+    assert.equal(await structural.evaluate(input => input.readOnly), false);
+    await structural.fill('0.12');
+    let result = await page.evaluate(() => {
+      const result = calculateB313()[0];
+      return { struct: result.struct, required: result.tRequired, alert: result.tAlert, tb: result.tb, pmpo: result.pmpo, life: result.life, verdict: result.verdict };
+    });
+    assert.equal(result.struct, 0.12);
+    assert.equal(result.required, Math.max(result.tb, 0.12));
+    assert.equal(result.alert, Math.max(result.tb, 0.12) + 0.02);
+    assert.equal(result.verdict, 'NO CUMPLE');
+    assert.notEqual(result.life, automatic.life);
+    assert.equal(result.tb, automatic.tb);
+    assert.equal(result.pmpo, automatic.pmpo);
+
+    await row.locator('[data-key="nps"]').fill('5');
+    await page.fill('#b313_pressure_kg', '500');
+    assert.equal(await structural.inputValue(), '0.12', 'El espesor manual debe sobrevivir al cambio de NPS y presión');
+    assert.equal(await page.evaluate(() => calculateB313()[0].struct), 0.12);
+    await row.locator('[data-key="nps"]').fill('2.5');
+    await page.fill('#b313_pressure_kg', '20.04');
+    for (const invalid of ['', '0']) {
+      await structural.fill(invalid);
+      assert.equal(await structural.getAttribute('aria-invalid'), 'true');
+      assert.equal(await structural.inputValue(), invalid, 'Un manual vacío o inválido no debe volver silenciosamente al catálogo');
+      const missing = await page.evaluate(() => {
+        const result = calculateB313()[0];
+        return { struct: Number.isNaN(result.struct), required: Number.isNaN(result.tRequired), alert: Number.isNaN(result.tAlert), life: Number.isNaN(result.life), tbFinite: Number.isFinite(result.tb), verdict: result.verdict };
+      });
+      assert.deepEqual(missing, { struct: true, required: true, alert: true, life: true, tbFinite: true, verdict: 'PENDIENTE' });
+      assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+    }
+    await structural.fill('0.12');
+    await structural.focus();
+    await page.keyboard.press('F2');
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('0.18');
+    assert.equal(await page.evaluate(() => calculateB313()[0].struct), 0.18);
+    await page.keyboard.press('Escape');
+    assert.equal(await structural.inputValue(), '0.12');
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+    assert.equal(await structural.evaluate(input => input.readOnly), false);
+
+    await page.click('#b313Save');
+    await page.waitForFunction(() => window.__ipcCalls.some(call => call.method === 'saveDraft' && call.draft.rows[0]?.manualStruct === true && call.draft.rows[0]?.struct === '0.12'));
+    const persisted = await page.evaluate(() => window.inimec.getReportB313Draft(1));
+    assert.equal(persisted.rows[0].manualStruct, true);
+    assert.equal(persisted.rows[0].struct, '0.12');
+    await toggle.click();
+    assert.equal(await structural.evaluate(input => input.readOnly), true);
+    assert.equal(Number(await structural.inputValue()), 0.055, 'Volver a Auto debe usar el NPS y la presión actuales');
+    await page.evaluate(draft => applyB313Draft(draft), persisted);
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+    assert.equal(await structural.inputValue(), '0.12');
+    assert.equal(await structural.evaluate(input => input.readOnly), false);
+    await row.locator('.row-delete').click();
+    assert.equal(await page.locator('#b313Rows tr').count(), 0);
+    await page.locator('#section-b313 .secondary-menu summary').click();
+    await page.click('#b313Undo');
+    assert.equal(await page.locator('#b313Rows tr').count(), 1);
+    assert.equal(await structural.inputValue(), '0.12');
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.evaluate(() => collectB313Draft().rows[0].manualStruct), true);
+
+    for (const theme of ['light', 'dark']) {
+      await chooseTheme(page, theme);
+      await structural.scrollIntoViewIfNeeded();
+      const bounds = await structural.boundingBox();
+      const toggleBounds = await toggle.boundingBox();
+      assert(Math.abs(bounds.height - 38) <= 1 && Math.abs(toggleBounds.height - 38) <= 1, 'La edición estructural debe conservar la geometría de las celdas');
+      const colors = await renderedColors(structural);
+      assert(contrastRatio(colors.foreground, colors.background) >= 4.5);
+      await screenshot(page, `estructural-manual-${theme}`);
+    }
+    const legacy = structuredClone(persisted);
+    delete legacy.rows[0].manualStruct;
+    legacy.rows[0].struct = '9.99';
+    await page.evaluate(draft => applyB313Draft(draft), legacy);
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+    assert.equal(await structural.evaluate(input => input.readOnly), true);
+    assert.equal(Number(await structural.inputValue()), 0.055, 'Un borrador antiguo debe usar el catálogo y no su caché estructural');
+    await structural.focus();
+    await page.keyboard.press('Alt+ArrowDown');
+    await page.waitForFunction(() => document.querySelector('#b313Rows tr:first-child .b313-struct-toggle')?.getAttribute('aria-pressed') === 'true');
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true', 'La opción manual debe ser accesible desde la celda mediante teclado');
+    assert.equal(await structural.evaluate(input => input.readOnly), false);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
