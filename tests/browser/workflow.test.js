@@ -64,6 +64,12 @@ async function openApp({ offline = false, viewport = { width: 1440, height: 1000
         window.__ipcCalls.push({ method: 'saveDraft', id: Number(reportId), draft: copy(draft) });
         return { saved: true };
       },
+      exportReport: async payload => {
+        window.__ipcCalls.push({ method: 'exportReport', payload: copy(payload) });
+        if (window.__exportFailure) throw new Error('Falló la exportación de prueba');
+        return window.__exportResult || { canceled: false, xlsxPath: '/prueba/reporte.xlsx', pdfPath: '/prueba/reporte.pdf', pdfEngine: 'prueba' };
+      },
+      openExportedFile: async kind => { window.__ipcCalls.push({ method: 'openExportedFile', kind }); return true; },
       getB313Diameter: async nps => Number(nps) === 2 ? { diametro_exterior_pulg: 2.375 } : null
     };
   }, { offline });
@@ -151,7 +157,7 @@ test('Flujo de reporte: captura, catálogo, cálculo, dictamen manual, vista fin
     assert.equal(await page.locator('#pv_numero').innerText(), 'PRUEBA-001');
     assert.match(await page.locator('#previewCalcRows').innerText(), /Tramo de línea/);
     assert.match(await page.locator('#previewCalcRows').innerText(), /NO CUMPLE/);
-    assert.equal(await page.locator('#previewCalcRows tr').first().locator('td').nth(8).innerText(), '0.1', 'El reporte final debe mostrar el espesor actual capturado');
+    assert.equal(await page.locator('#previewCalcRows tr').first().locator('td').nth(13).innerText(), '0.100', 'El reporte final debe mostrar el espesor actual capturado');
     await screenshot(page, 'reporte');
     await page.emulateMedia({ media: 'print' });
     assert.equal(await page.locator('.topbar').isVisible(), false);
@@ -788,6 +794,136 @@ test('Espesor estructural D.2a completo, edición manual por elemento y recupera
     await page.waitForFunction(() => document.querySelector('#b313Rows tr:first-child .b313-struct-toggle')?.getAttribute('aria-pressed') === 'true');
     assert.equal(await toggle.getAttribute('aria-pressed'), 'true', 'La opción manual debe ser accesible desde la celda mediante teclado');
     assert.equal(await structural.evaluate(input => input.readOnly), false);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+async function prepareExcelReport(page, count) {
+  await page.click('#startReport');
+  await page.fill('[name="numero_reporte"]', `XLSX-${count}`);
+  await page.fill('[name="cliente"]', 'Cliente de exportación');
+  await page.fill('[name="udc"]', 'UDC-EXCEL');
+  await page.fill('[name="nombre_linea"]', 'LÍNEA-EXCEL');
+  await page.fill('[name="fecha_reporte"]', '2026-10-26');
+  await page.click('#generalesNext');
+  await page.evaluate(count => {
+    document.querySelector('#b313_pressure_kg').value = '2';
+    displayPressurePsi(28.4466);
+    document.querySelector('#b313_last_date').value = '2026-10-26';
+    document.querySelector('#b313_build_date').value = '2000';
+    document.querySelector('#b313Rows').replaceChildren();
+    for (let index = 0; index < count; index++) {
+      addB313Row({
+        no: `E-${String(index + 1).padStart(3, '0')}`, elemento: `Elemento ${index + 1}`,
+        nps: '2', od: '2.375', nivel: '1', material: 'A-106 Gr. B and A-234 Gr. WPB', smys: '20000',
+        e: '1', initial: '0.154', previous: 'NE', current: '0.1', technique: 'ME',
+        previousYear: '2020', buildYear: '2000',
+        ...(index === 0 ? { manualStruct: true, struct: '0.12' } : {})
+      });
+    }
+    calculateB313();
+    showSection('b313');
+    window.__htmlPrintCalls = 0;
+    window.print = () => { window.__htmlPrintCalls++; };
+  }, count);
+}
+
+test('La exportación envía todos los elementos y pagina la plantilla en grupos de 15, incluso con la tabla filtrada', async () => {
+  const { page, context, errors } = await openApp();
+  try {
+    await prepareExcelReport(page, 25);
+    await page.selectOption('#b313FilterVerdict', 'NO CUMPLE');
+    assert.equal(await page.locator('#b313Rows tr:visible').count(), 1);
+    await page.evaluate(() => showSection('preview'));
+    await expectSection(page, 'preview');
+    assert.equal(await page.locator('#reportPreviewPages > article').count(), 2, '25 elementos deben distribuirse en dos copias de la plantilla');
+    const pages = page.locator('#reportPreviewPages > article');
+    for (let index = 0; index < 2; index++) {
+      assert.equal(await pages.nth(index).locator('.report-elements tbody tr').count(), 15);
+      assert.equal(await pages.nth(index).locator('.report-elements thead tr').last().locator('th').count(), 23, 'La vista solo presenta columnas que existen en la plantilla Excel');
+    }
+    assert.match(await pages.nth(0).innerText(), /E-015/);
+    assert.doesNotMatch(await pages.nth(0).innerText(), /E-016/);
+    assert.match(await pages.nth(1).innerText(), /E-016/);
+    assert.match(await pages.nth(1).innerText(), /E-025/);
+    await page.locator('#templateFields').evaluate(element => {
+      const details = element.closest('details') || element.querySelector('details');
+      if (details) details.open = true;
+    });
+    await page.fill('[data-template-field="orden_compra"]', 'OC-EXCEL-01');
+    await page.fill('[data-template-field="realizo_name"]', 'Ana de prueba');
+    const draft = await page.evaluate(() => collectB313Draft());
+    assert.equal(draft.template.orden_compra, 'OC-EXCEL-01');
+    assert.equal(draft.template.realizo_name, 'Ana de prueba');
+    await page.evaluate(draft => { applyB313Draft(draft); refreshPreview(); }, draft);
+    assert.equal(await page.locator('[data-template-field="orden_compra"]').inputValue(), 'OC-EXCEL-01');
+    await page.evaluate(() => showSection('b313'));
+    await page.selectOption('#b313FilterVerdict', 'NO CUMPLE');
+    assert.equal(await page.locator('#b313Rows tr:visible').count(), 1);
+    await page.evaluate(() => showSection('preview'));
+    await page.click('#printReport');
+    await page.waitForFunction(() => window.__ipcCalls.some(call => call.method === 'exportReport'));
+    const exported = await page.evaluate(() => window.__ipcCalls.find(call => call.method === 'exportReport').payload);
+    assert.equal(exported.elements.length, 25, 'Exportar no debe limitarse a las filas visibles por filtro');
+    assert.deepEqual(exported.elements.map(element => element.no), Array.from({ length: 25 }, (_, index) => `E-${String(index + 1).padStart(3, '0')}`));
+    assert.equal(exported.report.numero_reporte, 'XLSX-25');
+    assert.equal(exported.report.cliente, 'Cliente de exportación');
+    assert.equal(exported.report.udc, 'UDC-EXCEL');
+    assert.equal(exported.report.orden_compra, 'OC-EXCEL-01');
+    assert.equal(exported.signatures.realizo.name, 'Ana de prueba');
+    assert.equal(exported.elements[0].struct, 0.12, 'El Excel recibe el espesor manual que realmente se calculó');
+    assert.equal(exported.elements[0].current, 0.1);
+    assert.equal(exported.elements[0].verdict, 'NO CUMPLE');
+    assert(Number.isFinite(exported.elements[0].pmpo));
+    assert.equal(await page.evaluate(() => window.__htmlPrintCalls), 0, 'El PDF debe solicitarse desde el XLSX, sin imprimir HTML');
+    assert.equal(await page.locator('#openExcel').isEnabled(), true);
+    assert.equal(await page.locator('#openPdf').isEnabled(), true);
+    await page.click('#openExcel');
+    await page.click('#openPdf');
+    assert.deepEqual(await page.evaluate(() => window.__ipcCalls.filter(call => call.method === 'openExportedFile').map(call => call.kind)), ['xlsx', 'pdf']);
+    await page.evaluate(() => {
+      document.querySelector('#b313Rows').replaceChildren();
+      for (let index = 0; index < 45; index++) addB313Row({ no: `E-${index + 1}`, elemento: `Elemento ${index + 1}`, nps: '2', material: 'A-106 Gr. B and A-234 Gr. WPB', current: '0.1', previous: 'NE' });
+      calculateB313();
+      refreshPreview();
+    });
+    assert.equal(await page.locator('#reportPreviewPages > article').count(), 3, '45 elementos deben distribuirse en tres hojas');
+    assert.equal(await page.locator('#reportPreviewPages > article').last().locator('.report-elements tbody tr').count(), 15);
+    await page.click('#printReport');
+    await page.waitForFunction(() => window.__ipcCalls.filter(call => call.method === 'exportReport').length === 2);
+    assert.equal(await page.evaluate(() => window.__ipcCalls.filter(call => call.method === 'exportReport').at(-1).payload.elements.length), 45);
+    await page.click('#toggleSidebar');
+    await page.click('.nav-item[data-section="inicio"]');
+    await page.click('#startReport');
+    assert.deepEqual(await page.evaluate(() => collectB313Draft().template), {}, 'Los datos extra de Excel no deben pasar a otro reporte nuevo');
+    assert.equal(await page.locator('[data-template-field="realizo_name"]').inputValue(), '');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+test('Cancelar, fallar y generar solo el Excel se informan sin anunciar un PDF inexistente', async () => {
+  const { page, context, errors } = await openApp();
+  try {
+    await prepareExcelReport(page, 1);
+    await page.evaluate(() => showSection('preview'));
+    await page.evaluate(() => { window.__exportResult = { canceled: true }; });
+    await page.click('#printReport');
+    await page.waitForFunction(() => /cancel/i.test(document.querySelector('#exportStatus').textContent));
+    assert.equal(await page.locator('#openExcel').isEnabled(), false);
+    assert.equal(await page.locator('#openPdf').isEnabled(), false);
+    await page.evaluate(() => { window.__exportFailure = true; });
+    await page.click('#printReport');
+    await page.waitForFunction(() => document.querySelector('#exportStatus').textContent.includes('Falló la exportación de prueba'));
+    assert.equal(await page.locator('#openPdf').isEnabled(), false);
+    await page.evaluate(() => {
+      window.__exportFailure = false;
+      window.__exportResult = { canceled: false, xlsxPath: '/prueba/reporte.xlsx', pdfPath: null, pdfError: 'Instala LibreOffice para generar el PDF.' };
+    });
+    await page.click('#printReport');
+    await page.waitForFunction(() => document.querySelector('#exportStatus').textContent.includes('Instala LibreOffice'));
+    assert.equal(await page.locator('#openExcel').isEnabled(), true);
+    assert.equal(await page.locator('#openPdf').isEnabled(), false);
+    assert.equal(await page.evaluate(() => window.__htmlPrintCalls), 0);
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });

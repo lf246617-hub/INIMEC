@@ -7,5 +7,6 @@
   "modules/calculos.b313.js",
   "modules/grid-navigation.js",
   "modules/catalogo.js",
-  "modules/settings.js"
+  "modules/settings.js",
+  "modules/report-export.js"
 ]

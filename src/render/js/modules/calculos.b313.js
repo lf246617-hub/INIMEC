@@ -800,7 +800,11 @@ function collectB313Draft() {
           : value || '';
       return fields;
     }, {}),
-    rows: $$('#b313Rows tr').map(snapshotB313Row)
+    rows: $$('#b313Rows tr').map(snapshotB313Row),
+    template:
+      typeof collectTemplateExportFields === 'function'
+        ? collectTemplateExportFields()
+        : {}
   };
 }
 const b313DefaultParameters = Object.fromEntries(
@@ -817,6 +821,8 @@ const b313DefaultParameters = Object.fromEntries(
   ].map(id => [id, $('#' + id)?.value ?? ''])
 );
 function resetB313Parameters() {
+  if (typeof resetTemplateExportFields === 'function')
+    resetTemplateExportFields();
   closeNominalMenus();
   b313UndoStack.length = 0; // Nunca restaurar una eliminación de otro reporte.
   clearTimeout(b313SaveTimer);
@@ -843,6 +849,8 @@ function applyB313Draft(d) {
     if ($('#' + id)) $('#' + id).value = v;
   });
   displayPressurePsi(d.fields?.b313_pressure_psi ?? '');
+  if (typeof applyTemplateExportFields === 'function')
+    applyTemplateExportFields(d.template || {});
   $('#b313Rows').replaceChildren();
   (d.rows || []).forEach(v => addB313Row(v));
   b313RefreshMaterials();

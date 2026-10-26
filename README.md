@@ -2,7 +2,7 @@
 
 Aplicación de escritorio Electron para capturar reportes de integridad mecánica,
 organizar elementos y consultar cálculos B31.3. Interfaz en español, temas claro y
-oscuro e impresión del reporte. Versión de mantenimiento: **1.3.3**.
+oscuro e impresión del reporte. Versión de mantenimiento: **1.4.0**.
 
 ## Desarrollo
 
@@ -77,3 +77,16 @@ elemento. Auto usa la tabla D.2a de acero al carbono a 400 °F (205 °C), con 22
 y seis clases; Manual utiliza el espesor positivo que captures, sin sobrescribirlo
 cuando cambien otros datos. El modo se conserva en los borradores. Consulta
 [los cambios 1.3.3](docs/CAMBIOS_1_3_3.md) para detalles y compatibilidad.
+
+## Excel editable y PDF con la plantilla original
+
+En **Reporte final**, usa **Exportar Excel y PDF**. Se rellena una copia de la
+`PLANTILLA.xlsx` proporcionada, con 15 elementos por hoja: 25 generan dos hojas
+(15 + 10) y 45 generan tres. Se mantienen logotipos y formato, y solo se colocan
+los campos que solicita la plantilla. Los datos adicionales y las firmas pueden
+completarse antes de exportar.
+
+El PDF se genera desde el Excel rellenado y requiere **Microsoft Excel en Windows
+o LibreOffice instalado**. Si no hay conversor disponible, el Excel queda guardado
+y la aplicación informa que no se generó el PDF. Consulta
+[Exportación Excel/PDF](docs/EXPORTACION_EXCEL_PDF.md) para requisitos, mapeo y uso.

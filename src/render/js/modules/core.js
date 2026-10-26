@@ -76,8 +76,7 @@ async function advanceReportFlow() {
     }
   }
   if (current === 3) {
-    refreshPreview();
-    window.print();
+    await exportCurrentReport();
     return true;
   }
   return false;
@@ -313,10 +312,7 @@ $('#addRow').addEventListener('click', () => addElementRow());
 $('#saveElements').addEventListener('click', saveElements);
 $('#loadElements').addEventListener('click', loadElements);
 $('#refreshPreview')?.addEventListener('click', refreshPreview);
-$('#printReport').addEventListener('click', () => {
-  refreshPreview();
-  window.print();
-});
+
 $('#searchButton').addEventListener('click', () =>
   loadReports($('#searchReports').value)
 );
@@ -548,133 +544,8 @@ async function openReport(id) {
     console.error(err);
   }
 }
-function pairs(items) {
-  let html = '';
-  for (let i = 0; i < items.length; i += 2) {
-    html += `<tr><td class="key">${escapeHtml(items[i][0])}</td><td>${escapeHtml(items[i][1] || '—')}</td>`;
-    if (items[i + 1])
-      html += `<td class="key">${escapeHtml(items[i + 1][0])}</td><td>${escapeHtml(items[i + 1][1] || '—')}</td>`;
-    else html += '<td class="key"></td><td>—</td>';
-    html += '</tr>';
-  }
-  return html;
-}
 function refreshPreview() {
-  const r = formObject($('#reportForm'));
-  const e = readEquipment();
-  const o = readOperation();
-  $('#pv_numero').textContent = r.numero_reporte || 'SIN NÚMERO';
-  $('#previewGeneral').innerHTML = pairs([
-    ['UDC', r.udc],
-    ['Cliente', r.cliente],
-    ['Obra / proyecto', r.obra],
-    ['Contrato', r.contrato_numero],
-    ['Orden de servicio', r.orden_servicio],
-    ['Línea', r.nombre_linea],
-    ['Isométrico', r.isometrico_numero],
-    ['TAG SAP', r.tag_sap],
-    ['Tipo de producto', r.tipo_producto],
-    ['Norma', r.norma_referencia],
-    [
-      'Presión máxima de operación',
-      $('#b313_pressure_kg')?.value
-        ? `${$('#b313_pressure_kg').value} kg/cm²`
-        : ''
-    ],
-    ['Fecha del reporte', r.fecha_reporte],
-    [
-      'Periodo de inspección',
-      [r.fecha_inspeccion_inicio, r.fecha_inspeccion_fin]
-        .filter(Boolean)
-        .join(' a ')
-    ],
-    ['Año de construcción', r.anio_construccion],
-    ['Estado', (r.estado || 'BORRADOR').replaceAll('_', ' ')]
-  ]);
-  const equipmentPreview = $('#previewEquipment');
-  if (equipmentPreview)
-    equipmentPreview.innerHTML = pairs([
-      ['Identificador', e.identificador_equipo],
-      ['Tipo de equipo', e.tipo_equipo],
-      ['NPS', e.diametro_nominal_nps],
-      ['Diámetro exterior (pulg)', e.diametro_exterior_pulg],
-      ['Material', e.especificacion_material],
-      ['Grupo de material', e.grupo_material],
-      ['Cédula', e.cedula],
-      ['Espesor nominal (pulg)', e.espesor_nominal_pulg],
-      [
-        'Presión de operación',
-        o.presion_operacion
-          ? `${o.presion_operacion} ${o.unidad_presion || ''}`
-          : ''
-      ],
-      [
-        'Temperatura de operación',
-        o.temperatura_operacion
-          ? `${o.temperatura_operacion} °${o.unidad_temperatura || 'C'}`
-          : ''
-      ],
-      ['Fluido de servicio', o.fluido_servicio],
-      [
-        'Presión de diseño',
-        o.presion_diseno
-          ? `${o.presion_diseno} ${o.unidad_presion_diseno || ''}`
-          : ''
-      ]
-    ]);
-  // Los resultados de la plantilla B31.3 se toman de la tabla actual; no se inventan datos.
-  const tbody = $('#previewCalcRows');
-  tbody.replaceChildren();
-  const fields = [
-    'no',
-    'elemento',
-    'nps',
-    'od',
-    'material',
-    'smys',
-    'e',
-    'initial',
-    'minCurrent',
-    'pressureThickness',
-    'struct',
-    'alert',
-    'st',
-    'lt',
-    'remaining',
-    'nextInspection',
-    'pmpoPsi',
-    'pmpoKg',
-    'verdict'
-  ];
-  const fieldMap = {
-    pressureThickness: 'tb',
-    minCurrent: 'current',
-    alert: 'tAlert',
-    st: 'vcShort',
-    lt: 'vcLong',
-    remaining: 'life',
-    nextInspection: 'nextDate',
-    pmpoPsi: 'pmpoPsi',
-    pmpoKg: 'pmpoKg'
-  };
-  $$('#b313Rows tr').forEach(source => {
-    const tr = document.createElement('tr');
-    fields.forEach(key => {
-      const td = document.createElement('td');
-      const actual =
-        source.querySelector(`[data-key="${fieldMap[key] || key}"]`) ||
-        source.querySelector(`[data-result="${fieldMap[key] || key}"]`);
-      td.textContent =
-        (actual?.value ?? actual?.textContent ?? '').trim() || '—';
-      tr.appendChild(td);
-    });
-    tbody.appendChild(tr);
-  });
-  if (!tbody.children.length)
-    tbody.innerHTML =
-      '<tr><td colspan="19">Sin elementos calculados.</td></tr>';
-  $('#pv_observaciones').textContent =
-    r.observaciones_generales || 'Sin observaciones registradas.';
+  renderTemplatePreview();
 }
 async function initialize() {
   try {

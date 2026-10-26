@@ -55,3 +55,20 @@ una prueba de regresión, no una certificación de su criterio técnico.
 Antes de publicar: `npm run validate`. CI ejecuta las comprobaciones sin importar
 SQL ni conectarse a una base real. Las pruebas con MySQL y el escritorio de destino
 son una aceptación adicional: consultar `tests/README.md`.
+
+## Exportación con plantilla original
+
+`src/render/js/modules/report-export.js` recoge datos y resultados actuales,
+prepara la vista de datos con 15 elementos por hoja y solicita la exportación por
+preload. `src/ipc/export-handlers.js` valida el origen, ofrece el diálogo de destino
+y guarda los artefactos sin dar al renderer acceso arbitrario al disco.
+
+`src/export/excel-template.js` copia el OOXML de `assets/templates/PLANTILLA.xlsx`
+y aplica el mapa de `template-map.js`, conservando sus estilos y logotipos.
+`pdf-converter.js` convierte el libro guardado mediante Excel COM en Windows o
+LibreOffice; la ruta Windows está en `scripts/export-excel-pdf.ps1`.
+
+Los campos exclusivos de la plantilla se añaden a `draft.template` en el JSON ya
+existente. La interfaz no ejecuta SQL para exportar y las consultas y tablas de
+persistencia no se modifican. Los conversores abren instancias propias y temporales
+que no se conservan como servicios del entorno.

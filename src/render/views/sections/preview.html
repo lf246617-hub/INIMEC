@@ -7,16 +7,30 @@
       </ol>
 
  <div class="section-intro"><div><span class="eyebrow">REPORTE FINAL</span><h2 id="heading-preview">Vista previa</h2></div><span class="step">PASO 4 DE 4</span></div>
- <div class="preview-toolbar"><div><button class="btn btn-secondary" id="previewBack">← Cálculos</button><button class="btn btn-primary" id="printReport">Imprimir / Guardar PDF</button></div></div>
- <article class="report-paper template-report" id="reportPreview">
-  <div class="template-head"><strong>INIMEC</strong><div><b>REPORTE DE MEDICIÓN DE ESPESORES POR ULTRASONIDO A LÍNEAS</b><small>INTEGRIDAD MECÁNICA · ASME B31.3</small></div><span>REPORTE<br><b id="pv_numero">—</b></span></div>
-  <div class="report-band">DATOS GENERALES Y ACTIVIDADES</div><table class="report-data"><tbody id="previewGeneral"></tbody></table>
-  <div class="template-subtitle">CÁLCULO DE ESPESOR MÍNIMO REQUERIDO Y PRESIÓN MÁXIMA PERMISIBLE DE OPERACIÓN</div>
-  <div class="template-subtitle">DETERMINACIÓN DE VELOCIDAD DE CORROSIÓN Y VIDA REMANENTE · API 570</div>
-  <div class="table-wrap template-table-wrap" tabindex="0" role="region" aria-label="Resultados del reporte, desplazamiento horizontal"><table class="report-elements" id="previewCalcTable"><thead><tr><th>No.</th><th>ELEMENTO</th><th>D (NPS, pulg.)</th><th>Dext. (pulg)</th><th>MATERIAL</th><th>S (psi)</th><th>E</th><th>ESP. NOMINAL (in)</th><th>ESP. ACTUAL (in)</th><th>tb (in)</th><th>te (in)</th><th>ta (in)</th><th>Vc ST</th><th>Vc LT</th><th>TVR (años)</th><th>PRÓX. INSPECCIÓN</th><th>PMPO (psi)</th><th>PMPO (kg/cm²)</th><th>DICTAMEN</th></tr></thead><tbody id="previewCalcRows"></tbody></table></div>
-  <div class="report-band">NOMENCLATURAS</div><div class="template-legend"><span><b>D</b> Diámetro nominal</span><span><b>Dext.</b> Diámetro exterior</span><span><b>S</b> Esfuerzo permisible</span><span><b>E</b> Eficiencia de junta</span><span><b>TVR</b> Tiempo de vida remanente</span><span><b>PMPO</b> Presión máxima permisible de operación</span></div>
-  <div class="report-band">OBSERVACIONES</div><p id="pv_observaciones" class="report-observations"></p>
-  <div class="signature-grid template-signatures"><div><span>REALIZÓ</span><div></div><small>Nombre y firma</small></div><div><span>REVISÓ</span><div></div><small>Nombre y firma</small></div><div><span>APROBÓ</span><div></div><small>Nombre y firma</small></div><div><span>RECIBE</span><div></div><small>Nombre y firma</small></div></div>
-  <footer class="report-footer"><span>INIMEC S.A. DE C.V.</span><span>REPORTE DE INTEGRIDAD MECÁNICA</span></footer>
- </article>
+ <div class="preview-toolbar"><div><button class="btn btn-secondary" id="previewBack">← Cálculos</button><button class="btn btn-primary" id="printReport" type="button">Exportar Excel y PDF</button></div><label class="export-open-option"><input type="checkbox" id="openExcelAfterExport" checked> Abrir Excel al terminar</label></div>
+ <div class="panel export-result"><p id="exportStatus" role="status" aria-live="polite">Se usará PLANTILLA.xlsx: 15 elementos por hoja.</p><div><button type="button" class="btn btn-secondary" id="openExcel" disabled>Abrir Excel generado</button><button type="button" class="btn btn-secondary" id="openPdf" disabled>Abrir PDF generado</button></div></div>
+ <details class="panel export-fields" id="templateFields"><summary>Completar datos de la plantilla</summary><div class="form-grid">
+  <label>Orden de trabajo<input data-template-field="orden_trabajo" type="text"></label>
+  <label>Orden de compra<input data-template-field="orden_compra" type="text"></label>
+  <label>Instalación<input data-template-field="instalacion" type="text"></label>
+  <label>Localización<input data-template-field="localizacion" type="text"></label>
+  <label>Área contractual<input data-template-field="area_contractual" type="text"></label>
+  <label>Servicio<input data-template-field="fluido_servicio" type="text"></label>
+  <label>Diámetro nominal de la línea (NPS)<input data-template-field="diametro_nominal_nps" type="text"></label>
+  <label>Temperatura máxima de operación<input data-template-field="temperatura_operacion" type="number" step="any"></label>
+  <label>Unidad de temperatura<select data-template-field="unidad_temperatura"><option value="C">°C</option><option value="F">°F</option></select></label>
+  <label>Realizó · Nombre<input data-template-field="realizo_name" type="text"></label>
+  <label>Realizó · Cargo<input data-template-field="realizo_role" type="text"></label>
+  <label>Realizó · Calificación / nivel<input data-template-field="realizo_qualification" type="text"></label>
+  <label>Revisó · Nombre<input data-template-field="reviso_name" type="text"></label>
+  <label>Revisó · Cargo<input data-template-field="reviso_role" type="text"></label>
+  <label>Revisó · Calificación / nivel<input data-template-field="reviso_qualification" type="text"></label>
+  <label>Aprobó · Nombre<input data-template-field="aprobo_name" type="text"></label>
+  <label>Aprobó · Cargo<input data-template-field="aprobo_role" type="text"></label>
+  <label>Aprobó · Calificación / nivel<input data-template-field="aprobo_qualification" type="text"></label>
+  <label>Recibe · Nombre<input data-template-field="recibe_name" type="text"></label>
+  <label>Recibe · Cargo<input data-template-field="recibe_role" type="text"></label>
+  <label>Recibe · Calificación / nivel<input data-template-field="recibe_qualification" type="text"></label>
+ </div><p class="export-fields-note">Los campos sin información quedarán vacíos. El Excel y el PDF conservan el formato de la plantilla proporcionada.</p></details>
+ <div id="reportPreviewPages" aria-label="Datos por hoja de la plantilla"></div>
 </section>

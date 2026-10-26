@@ -108,3 +108,44 @@ La equivalencia de los casos anteriores se mantiene y los siete SQL originales
 conservan sus hashes. No se cambiaron consultas de persistencia ni esquema; el
 modo se guarda en el JSON de borrador existente. La validación funcional sigue
 usando una API simulada, sin conexión a una base XAMPP real.
+
+## Revisión 1.4.0 · Excel editable y PDF original
+
+Pasaron `npm run check`, 56 pruebas Node y 9 pruebas de interfaz: **65 pruebas sin
+fallos ni omisiones**. Se validó el libro XLSX para 1/15/16/25/45/46 elementos,
+15 filas por hoja, mapeo de encabezados y resultados, tipos numéricos/fechas,
+campos vacíos, firmas, texto literal, retiro de referencias rotas/vínculos y
+conservación de estilos, imágenes, combinaciones y márgenes.
+
+También se probaron los diálogos y archivos: cancelación sin escribir,
+confirmación de reemplazo, escritura atómica, bloqueo de exportaciones simultáneas,
+validación del origen IPC y apertura limitada a archivos generados. Un fallo de
+PDF conserva el XLSX y no expone un PDF anterior como nuevo. Se comprobó la
+limpieza de instancias y la ausencia de acumulación de listeners por ventana.
+
+Las pruebas UI cubren 25 elementos en dos vistas y 45 en tres, exportación de
+filas ocultas por filtros, preservación de presión precisa y resultados, datos
+exclusivos de plantilla y firmantes dentro del borrador, restauración y reinicio
+sin mezclar reportes, éxito/cancelación/error y resultado parcial sin PDF.
+
+Además de los procesos simulados en las pruebas, se realizaron conversiones
+**reales con LibreOffice** desde libros generados con la plantilla:
+
+- 25 elementos: 2 páginas, elementos 1–15 y 16–25.
+- 45 elementos: 3 páginas, elementos 1–15, 16–30 y 31–45.
+
+Se revisaron texto y raster de los PDF: numeración, encabezados, 15 filas por
+página y los logotipos originales. El XLSX conserva su SHA-256 después de
+convertirse. La plantilla fuente también permanece idéntica a la adjunta.
+El formato de fecha conserva la plantilla y puede mostrar los nombres de mes
+según el idioma del motor local.
+
+Excel COM se comprobó mediante pruebas de comandos/procesos; no se pudo ejecutar
+Microsoft Excel en este host Linux. La ventana nativa de Electron y una conexión
+XAMPP real siguen requiriendo aceptación en el escritorio de destino. No se
+modificaron SQL, esquema, catálogos de base de datos ni consultas de persistencia.
+
+Se añadieron JSZip y xmldom para conservar el paquete OOXML. El lock actualiza
+Electron a 44.9.3 y undici dentro de sus rangos compatibles para corregir avisos
+del registro; `npm audit` terminó sin vulnerabilidades reportadas. El binario de
+Electron se reinstaló con la verificación de integridad oficial activa.
