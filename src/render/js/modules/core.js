@@ -1,6 +1,7 @@
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 let currentReportId = null;
+let reportRecord = {}; // Conserva campos de reportes anteriores que ya no se capturan.
 let editorRevision = 0; // Descarta respuestas de una pantalla que ya se cerró.
 let cachedReports = [];
 let toastTimer;
@@ -222,10 +223,10 @@ function setForm(form, values = {}) {
   });
 }
 function readEquipment() {
-  return formObject($('#equipmentForm'));
+  return { ...formObject($('#equipmentForm')), ...headerEquipmentValues() };
 }
 function readOperation() {
-  return formObject($('#operationForm'));
+  return { ...formObject($('#operationForm')), ...headerOperationValues() };
 }
 function resetEditor() {
   editorRevision++;
@@ -238,6 +239,7 @@ function resetEditor() {
     clearTimeout(b313SaveTimer);
   }
   currentReportId = null;
+  reportRecord = {};
   b313CatalogCache = [];
   $('#catalogTable tbody')?.replaceChildren();
   $('#b313Rows')?.replaceChildren();
@@ -277,7 +279,7 @@ async function saveReportData() {
   try {
     const data = {
       report: {
-        ...formObject($('#reportForm')),
+        ...readGeneralReport(),
         id_reporte: currentReportId || ''
       },
       equipment: readEquipment(),
@@ -286,8 +288,12 @@ async function saveReportData() {
     const result = await window.inimec.saveReport(data);
     if (revision !== editorRevision) return false;
     currentReportId = result.id;
+    reportRecord = { ...data.report, id_reporte: result.id };
     $('#id_reporte').value = currentReportId;
     $('#reportBadge').textContent = `Reporte: ${result.numero_reporte}`;
+    // Los campos sin columna propia (p. ej. orden de compra) usan el JSON existente.
+    await saveB313DraftToDatabase();
+    if (revision !== editorRevision) return false;
     $('#saveHint').textContent =
       `Guardado correctamente · ID ${currentReportId}`;
     toast(`Reporte ${result.numero_reporte} guardado.`);
@@ -516,6 +522,7 @@ async function openReport(id) {
       return;
     }
     currentReportId = Number(data.report.id_reporte);
+    reportRecord = { ...data.report };
     resetFields($('#reportForm'));
     resetFields($('#equipmentForm'));
     resetFields($('#operationForm'));
@@ -528,6 +535,11 @@ async function openReport(id) {
     setForm($('#reportForm'), data.report);
     setForm($('#equipmentForm'), data.equipment);
     setForm($('#operationForm'), data.operation);
+    hydrateTemplateHeaderFromRecord(
+      data.report,
+      data.equipment,
+      data.operation
+    );
     $('#reportBadge').textContent = `Reporte: ${data.report.numero_reporte}`;
     $('#saveHint').textContent =
       'Reporte cargado. Puedes editarlo y guardar los cambios.';

@@ -43,7 +43,7 @@ async function openApp({ offline = false, viewport = { width: 1440, height: 1000
         connected();
         const id = Number(data.report.id_reporte) || nextId++;
         reports.set(id, copy({ ...data, report: { ...data.report, id_reporte: id } }));
-        window.__ipcCalls.push({ method: 'saveReport', id });
+        window.__ipcCalls.push({ method: 'saveReport', id, data: copy(data) });
         return { id, numero_reporte: data.report.numero_reporte };
       },
       getReport: async id => copy(reports.get(Number(id)) || null),
@@ -67,7 +67,7 @@ async function openApp({ offline = false, viewport = { width: 1440, height: 1000
       exportReport: async payload => {
         window.__ipcCalls.push({ method: 'exportReport', payload: copy(payload) });
         if (window.__exportFailure) throw new Error('Falló la exportación de prueba');
-        return window.__exportResult || { canceled: false, xlsxPath: '/prueba/reporte.xlsx', pdfPath: '/prueba/reporte.pdf', pdfEngine: 'prueba' };
+        return window.__exportResult || { canceled: false, xlsxPath: '/prueba/reporte.xlsx' };
       },
       openExportedFile: async kind => { window.__ipcCalls.push({ method: 'openExportedFile', kind }); return true; },
       getB313Diameter: async nps => Number(nps) === 2 ? { diametro_exterior_pulg: 2.375 } : null
@@ -157,7 +157,7 @@ test('Flujo de reporte: captura, catálogo, cálculo, dictamen manual, vista fin
     assert.equal(await page.locator('#pv_numero').innerText(), 'PRUEBA-001');
     assert.match(await page.locator('#previewCalcRows').innerText(), /Tramo de línea/);
     assert.match(await page.locator('#previewCalcRows').innerText(), /NO CUMPLE/);
-    assert.equal(await page.locator('#previewCalcRows tr').first().locator('td').nth(13).innerText(), '0.100', 'El reporte final debe mostrar el espesor actual capturado');
+    assert.equal(await page.locator('#reportPreview [data-excel-cell="O28"]').innerText(), '0.100', 'El reporte final debe mostrar el espesor actual en la celda original de Excel');
     await screenshot(page, 'reporte');
     await page.emulateMedia({ media: 'print' });
     assert.equal(await page.locator('.topbar').isVisible(), false);
@@ -839,8 +839,9 @@ test('La exportación envía todos los elementos y pagina la plantilla en grupos
     assert.equal(await page.locator('#reportPreviewPages > article').count(), 2, '25 elementos deben distribuirse en dos copias de la plantilla');
     const pages = page.locator('#reportPreviewPages > article');
     for (let index = 0; index < 2; index++) {
-      assert.equal(await pages.nth(index).locator('.report-elements tbody tr').count(), 15);
-      assert.equal(await pages.nth(index).locator('.report-elements thead tr').last().locator('th').count(), 23, 'La vista solo presenta columnas que existen en la plantilla Excel');
+      assert.equal(await pages.nth(index).locator('tr[data-element-row]').count(), 15);
+      assert.equal(await pages.nth(index).locator('[data-excel-cell="O28"]').count(), 1, 'La vista conserva las direcciones de la plantilla original');
+      assert.equal(await pages.nth(index).locator('[data-excel-cell="X28"]').getAttribute('colspan'), '2', 'El dictamen conserva la combinación X:Y de Excel');
     }
     assert.match(await pages.nth(0).innerText(), /E-015/);
     assert.doesNotMatch(await pages.nth(0).innerText(), /E-016/);
@@ -851,6 +852,7 @@ test('La exportación envía todos los elementos y pagina la plantilla en grupos
       if (details) details.open = true;
     });
     await page.fill('[data-template-field="orden_compra"]', 'OC-EXCEL-01');
+    await page.locator('#templateFooterFields').evaluate(element => { element.open = true; });
     await page.fill('[data-template-field="realizo_name"]', 'Ana de prueba');
     const draft = await page.evaluate(() => collectB313Draft());
     assert.equal(draft.template.orden_compra, 'OC-EXCEL-01');
@@ -875,12 +877,12 @@ test('La exportación envía todos los elementos y pagina la plantilla en grupos
     assert.equal(exported.elements[0].current, 0.1);
     assert.equal(exported.elements[0].verdict, 'NO CUMPLE');
     assert(Number.isFinite(exported.elements[0].pmpo));
-    assert.equal(await page.evaluate(() => window.__htmlPrintCalls), 0, 'El PDF debe solicitarse desde el XLSX, sin imprimir HTML');
+    assert.equal(Number(await page.locator('#reportPreview [data-excel-cell="J46"]').innerText()), Number(exported.elements[0].pmpoKg.toFixed(2)), 'La observación enlazada a W28 también debe verse en la celda J46 original');
+    assert.equal(await page.evaluate(() => window.__htmlPrintCalls), 0, 'Guardar el Excel no debe imprimir ni generar PDF');
     assert.equal(await page.locator('#openExcel').isEnabled(), true);
-    assert.equal(await page.locator('#openPdf').isEnabled(), true);
+    assert.equal(await page.locator('#openPdf').count(), 0);
     await page.click('#openExcel');
-    await page.click('#openPdf');
-    assert.deepEqual(await page.evaluate(() => window.__ipcCalls.filter(call => call.method === 'openExportedFile').map(call => call.kind)), ['xlsx', 'pdf']);
+    assert.deepEqual(await page.evaluate(() => window.__ipcCalls.filter(call => call.method === 'openExportedFile').map(call => call.kind)), ['xlsx']);
     await page.evaluate(() => {
       document.querySelector('#b313Rows').replaceChildren();
       for (let index = 0; index < 45; index++) addB313Row({ no: `E-${index + 1}`, elemento: `Elemento ${index + 1}`, nps: '2', material: 'A-106 Gr. B and A-234 Gr. WPB', current: '0.1', previous: 'NE' });
@@ -888,20 +890,20 @@ test('La exportación envía todos los elementos y pagina la plantilla en grupos
       refreshPreview();
     });
     assert.equal(await page.locator('#reportPreviewPages > article').count(), 3, '45 elementos deben distribuirse en tres hojas');
-    assert.equal(await page.locator('#reportPreviewPages > article').last().locator('.report-elements tbody tr').count(), 15);
+    assert.equal(await page.locator('#reportPreviewPages > article').last().locator('tr[data-element-row]').count(), 15);
     await page.click('#printReport');
     await page.waitForFunction(() => window.__ipcCalls.filter(call => call.method === 'exportReport').length === 2);
     assert.equal(await page.evaluate(() => window.__ipcCalls.filter(call => call.method === 'exportReport').at(-1).payload.elements.length), 45);
     await page.click('#toggleSidebar');
     await page.click('.nav-item[data-section="inicio"]');
     await page.click('#startReport');
-    assert.deepEqual(await page.evaluate(() => collectB313Draft().template), {}, 'Los datos extra de Excel no deben pasar a otro reporte nuevo');
+    assert.equal(await page.locator('[data-template-field="orden_compra"]').inputValue(), '', 'Los datos de Excel no deben pasar a otro reporte nuevo');
     assert.equal(await page.locator('[data-template-field="realizo_name"]').inputValue(), '');
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });
 
-test('Cancelar, fallar y generar solo el Excel se informan sin anunciar un PDF inexistente', async () => {
+test('Cancelar, fallar y guardar el Excel se informan sin ofrecer PDF ni pedir conversores', async () => {
   const { page, context, errors } = await openApp();
   try {
     await prepareExcelReport(page, 1);
@@ -910,20 +912,173 @@ test('Cancelar, fallar y generar solo el Excel se informan sin anunciar un PDF i
     await page.click('#printReport');
     await page.waitForFunction(() => /cancel/i.test(document.querySelector('#exportStatus').textContent));
     assert.equal(await page.locator('#openExcel').isEnabled(), false);
-    assert.equal(await page.locator('#openPdf').isEnabled(), false);
+    assert.equal(await page.locator('#openPdf').count(), 0);
     await page.evaluate(() => { window.__exportFailure = true; });
     await page.click('#printReport');
     await page.waitForFunction(() => document.querySelector('#exportStatus').textContent.includes('Falló la exportación de prueba'));
-    assert.equal(await page.locator('#openPdf').isEnabled(), false);
+    assert.equal(await page.locator('#openExcel').isEnabled(), false);
     await page.evaluate(() => {
       window.__exportFailure = false;
-      window.__exportResult = { canceled: false, xlsxPath: '/prueba/reporte.xlsx', pdfPath: null, pdfError: 'Instala LibreOffice para generar el PDF.' };
+      window.__exportResult = { canceled: false, xlsxPath: '/prueba/reporte.xlsx' };
     });
     await page.click('#printReport');
-    await page.waitForFunction(() => document.querySelector('#exportStatus').textContent.includes('Instala LibreOffice'));
+    await page.waitForFunction(() => document.querySelector('#exportStatus').textContent.includes('/prueba/reporte.xlsx'));
     assert.equal(await page.locator('#openExcel').isEnabled(), true);
-    assert.equal(await page.locator('#openPdf').isEnabled(), false);
+    assert.doesNotMatch(await page.locator('#exportStatus').innerText(), /PDF|LibreOffice|conversor/i);
     assert.equal(await page.evaluate(() => window.__htmlPrintCalls), 0);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+const templateHeaderKeys = [
+  'numero_reporte', 'fecha_reporte', 'cliente', 'orden_trabajo', 'udc',
+  'norma_referencia', 'nombre_linea', 'orden_compra', 'instalacion',
+  'localizacion', 'fluido_servicio', 'descripcion_obra', 'area_contractual',
+  'diametro_nominal_nps', 'pressureKg', 'pressurePsi', 'temperatureC',
+  'temperatureF', 'anio_construccion'
+];
+
+test('Datos generales y Completar datos de la plantilla comparten solo los campos del encabezado y se sincronizan', async () => {
+  const { page, context, errors } = await openApp();
+  try {
+    await page.click('#startReport');
+    const generalKeys = await page.locator('#reportForm [data-header-field]').evaluateAll(fields => fields.map(field => field.dataset.headerField));
+    const correctionKeys = await page.locator('#templateFields [data-template-field]').evaluateAll(fields => fields.map(field => field.dataset.templateField));
+    assert.deepEqual(generalKeys.slice().sort(), templateHeaderKeys.slice().sort());
+    assert.deepEqual(correctionKeys.slice().sort(), generalKeys.slice().sort(), 'El desplegable debe permitir corregir todos los datos del encabezado');
+    const captureNames = await page.locator('#reportForm input[name], #reportForm textarea[name], #reportForm select[name]').evaluateAll(fields => fields.filter(field => field.type !== 'hidden').map(field => field.name));
+    assert.deepEqual(captureNames.slice().sort(), templateHeaderKeys.slice().sort(), 'No deben pedirse obra, contrato, TAG, fechas ajenas al encabezado ni firmas en Datos generales');
+    const values = {
+      numero_reporte: 'CABECERA-001', fecha_reporte: '2026-10-26', cliente: 'Cliente cabecera',
+      orden_trabajo: 'OT-111', udc: 'UDC-111', norma_referencia: 'ASME B31.3',
+      nombre_linea: 'LÍNEA DE ENSAYO', orden_compra: 'OC-222', instalacion: 'Instalación norte',
+      localizacion: 'Área 2', fluido_servicio: 'Agua', descripcion_obra: 'Descripción del encabezado',
+      area_contractual: 'AC-3', diametro_nominal_nps: '2', pressureKg: '2', temperatureC: '100',
+      anio_construccion: '2000'
+    };
+    for (const [key, value] of Object.entries(values)) await page.fill(`#reportForm [data-header-field="${key}"]`, value);
+    await page.locator('#reportForm [data-header-field="pressureKg"]').press('Tab');
+    assert.equal(await page.locator('#reportForm [data-header-field="pressurePsi"]').inputValue(), '28.45');
+    assert.equal(Number(await page.locator('#reportForm [data-header-field="temperatureF"]').inputValue()), 212);
+    assert.equal(await page.locator('#b313_pressure_kg').inputValue(), '2');
+    assert.equal(await page.locator('#b313_build_date').inputValue(), '2000');
+    await page.click('#generalesNext');
+    await expectSection(page, 'catalogo');
+    await page.evaluate(() => showSection('preview'));
+    await page.locator('#templateFields').evaluate(element => { element.open = true; });
+    for (const key of templateHeaderKeys) {
+      assert.equal(
+        await page.locator(`#templateFields [data-template-field="${key}"]`).inputValue(),
+        await page.locator(`#reportForm [data-header-field="${key}"]`).inputValue(),
+        `El campo ${key} debe tener el mismo valor en ambas pantallas`
+      );
+    }
+    assert.equal(await page.locator('#reportPreview [data-excel-cell="E8"]').innerText(), 'CABECERA-001');
+    assert.equal(await page.locator('#reportPreview [data-excel-cell="D9"]').innerText(), 'Cliente cabecera');
+    assert.equal(await page.locator('#reportPreview [data-excel-cell="T10"]').innerText(), 'OC-222');
+    await page.fill('#templateFields [data-template-field="cliente"]', 'Cliente corregido');
+    await page.fill('#templateFields [data-template-field="numero_reporte"]', 'CABECERA-EDITADA');
+    await page.fill('#templateFields [data-template-field="orden_compra"]', '');
+    await page.fill('#templateFields [data-template-field="pressurePsi"]', '100.12');
+    await page.locator('#templateFields [data-template-field="pressurePsi"]').press('Tab');
+    await page.fill('#templateFields [data-template-field="temperatureF"]', '176');
+    await page.locator('#templateFields [data-template-field="temperatureF"]').press('Tab');
+    assert.equal(await page.locator('#reportForm [data-header-field="cliente"]').inputValue(), 'Cliente corregido');
+    assert.equal(await page.locator('#reportForm [data-header-field="numero_reporte"]').inputValue(), 'CABECERA-EDITADA');
+    assert.equal(await page.locator('#reportForm [data-header-field="orden_compra"]').inputValue(), '');
+    assert.equal(Number(await page.locator('#reportForm [data-header-field="temperatureC"]').inputValue()), 80);
+    assert(Math.abs(Number(await page.locator('#reportForm [data-header-field="pressureKg"]').inputValue()) - 100.12 / 14.2233) < 1e-8);
+    assert.equal(await page.locator('#reportPreview [data-excel-cell="D9"]').innerText(), 'Cliente corregido');
+    assert.equal(await page.locator('#reportPreview [data-excel-cell="T10"]').innerText(), '');
+    const payload = await page.evaluate(() => buildReportExportPayload());
+    assert.equal(payload.report.numero_reporte, 'CABECERA-EDITADA');
+    assert.equal(payload.report.orden_compra, '');
+    assert.equal(payload.operation.fluido_servicio, 'Agua');
+    assert.equal(payload.parameters.pressurePsi, 100.12);
+    assert.equal(Number(payload.equipment.diametro_nominal_nps), 2);
+    await screenshot(page, 'plantilla-excel-encabezado');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+test('Las correcciones del encabezado se recuperan del borrador sin borrar datos heredados del reporte', async () => {
+  const { page, context, errors } = await openApp();
+  try {
+    const id = await page.evaluate(async () => {
+      const result = await window.inimec.saveReport({
+        report: {
+          numero_reporte: 'HEREDADO-001', cliente: 'Cliente anterior', orden_servicio: 'OT-ANTIGUA',
+          obra: 'Obra histórica', contrato_numero: 'CONTRATO-ANTERIOR', tag_sap: 'TAG-LEGADO',
+          fecha_inspeccion_previa: '2020-01-01', estado: 'APROBADO',
+          fecha_reporte: '2026-10-26', anio_construccion: '1990'
+        },
+        equipment: { identificador_equipo: 'EQ-LEGADO', especificacion_material: 'Material conservado' },
+        operation: { notas: 'Notas conservadas', unidad_temperatura: 'C', temperatura_operacion: '25' }
+      });
+      await openReport(result.id);
+      return result.id;
+    });
+    await expectSection(page, 'generales');
+    assert.equal(await page.locator('#reportForm [data-header-field="orden_trabajo"]').inputValue(), 'OT-ANTIGUA');
+    await page.fill('#reportForm [data-header-field="orden_compra"]', 'OC-NUEVA');
+    await page.fill('#reportForm [data-header-field="instalacion"]', 'Instalación nueva');
+    await page.fill('#reportForm [data-header-field="pressureKg"]', '3.5');
+    await page.fill('#reportForm [data-header-field="anio_construccion"]', '2005');
+    await page.click('#generalesNext');
+    const firstSavedHeader = await page.evaluate(() => window.__ipcCalls.filter(call => call.method === 'saveDraft').at(-1).draft.template);
+    assert.equal(firstSavedHeader.orden_compra, 'OC-NUEVA', 'Guardar Datos generales debe conservar inmediatamente los campos sin columna propia');
+    await page.evaluate(() => showSection('preview'));
+    await page.locator('#templateFields').evaluate(element => { element.open = true; });
+    await page.fill('#templateFields [data-template-field="cliente"]', 'Cliente actualizado al final');
+    await page.fill('#templateFields [data-template-field="orden_trabajo"]', '');
+    await page.fill('#templateFields [data-template-field="localizacion"]', 'Localización final');
+    await page.evaluate(async () => {
+      const assertSaved = await saveReportData();
+      if (!assertSaved) throw new Error('No se pudo guardar el reporte de prueba');
+      await saveB313DraftToDatabase();
+    });
+    const saved = await page.evaluate(() => window.__ipcCalls.filter(call => call.method === 'saveReport').at(-1).data);
+    assert.equal(saved.report.obra, 'Obra histórica');
+    assert.equal(saved.report.contrato_numero, 'CONTRATO-ANTERIOR');
+    assert.equal(saved.report.tag_sap, 'TAG-LEGADO');
+    assert.equal(saved.report.fecha_inspeccion_previa, '2020-01-01');
+    assert.equal(saved.report.estado, 'APROBADO');
+    assert.equal(saved.equipment.especificacion_material, 'Material conservado');
+    assert.equal(saved.operation.notas, 'Notas conservadas');
+    // Simula columnas históricas: orden_compra y las claves de interfaz solo están en el JSON del borrador.
+    await page.evaluate(() => {
+      const originalGet = window.inimec.getReport;
+      window.inimec.getReport = async reportId => {
+        const data = await originalGet(reportId);
+        for (const key of ['orden_compra', 'pressureKg', 'pressurePsi', 'temperatureC', 'temperatureF']) delete data.report[key];
+        return data;
+      };
+    });
+    await page.evaluate(async id => { await openReport(id); }, id);
+    assert.equal(await page.locator('#reportForm [data-header-field="cliente"]').inputValue(), 'Cliente actualizado al final');
+    assert.equal(await page.locator('#reportForm [data-header-field="orden_compra"]').inputValue(), 'OC-NUEVA');
+    assert.equal(await page.locator('#reportForm [data-header-field="orden_trabajo"]').inputValue(), '', 'Un dato borrado no debe reaparecer desde el alias anterior');
+    assert.equal(await page.locator('#reportForm [data-header-field="instalacion"]').inputValue(), 'Instalación nueva');
+    assert.equal(await page.locator('#reportForm [data-header-field="localizacion"]').inputValue(), 'Localización final');
+    assert.equal(await page.locator('#reportForm [data-header-field="pressureKg"]').inputValue(), '3.5');
+    assert.equal(await page.locator('#reportForm [data-header-field="anio_construccion"]').inputValue(), '2005');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+test('Un reporte anterior sin borrador conserva la precisión de PSI al mostrar el encabezado', async () => {
+  const { page, context, errors } = await openApp();
+  try {
+    await page.click('#startReport');
+    await page.evaluate(() => {
+      hydrateTemplateHeaderFromRecord({ numero_reporte: 'ANTERIOR-PSI' }, {}, { presion_operacion: '2', unidad_presion: 'kg/cm2', presion_operacion_psi: '28.4466' });
+      applyB313Draft(null);
+    });
+    assert.equal(await page.locator('#reportForm [data-header-field="pressurePsi"]').inputValue(), '28.45');
+    assert.equal(await page.evaluate(() => readPressurePsi()), 28.4466);
+    assert.equal(await page.evaluate(() => buildReportExportPayload().parameters.pressurePsi), 28.4466);
+    await page.fill('#reportForm [data-header-field="diametro_nominal_nps"]', '1 1/2');
+    assert.equal(await page.evaluate(() => readEquipment().diametro_nominal_nps), 1.5, 'Las fracciones de NPS deben llegar como número al guardado existente');
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });

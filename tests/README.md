@@ -24,5 +24,5 @@ Estas comprobaciones requieren una base de pruebas respaldada y expresamente aut
 2. Crear, guardar y volver a abrir un reporte, su equipo y sus condiciones de operación.
 3. Añadir, editar y eliminar elementos; comprobar el guardado y la separación de datos entre dos reportes.
 4. Pegar una tabla desde Excel, comprobar el borrador y deshacer una eliminación.
-5. Imprimir el reporte a PDF y revisar su paginación con un reporte representativo.
+5. Corregir el encabezado desde Reporte final, reabrir el reporte y guardar el Excel; revisar formato y distribución de 15 elementos por hoja con un caso representativo.
 6. Contrastar fórmulas, fechas de inspección y retiro con casos aprobados por ingeniería.

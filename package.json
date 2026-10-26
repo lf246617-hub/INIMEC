@@ -1,7 +1,7 @@
 {
   "name": "reportes-b31-3",
-  "version": "1.4.0",
-  "description": "Sistema INIMEC con módulo de cálculo tabular B31.3",
+  "version": "1.5.0",
+  "description": "Sistema INIMEC con m\u00f3dulo de c\u00e1lculo tabular B31.3",
   "main": "src/main.js",
   "scripts": {
     "start": "npm run build:view && electron .",
@@ -21,7 +21,8 @@
     "test:ui": "npm run build:view && node --test tests/browser/*.test.js",
     "validate": "npm run check && npm test && npm run test:ui",
     "test:independence": "node tests/report-independence.test.js",
-    "install:electron": "node node_modules/electron/install.js"
+    "install:electron": "node node_modules/electron/install.js",
+    "build:template-preview": "node scripts/build-template-preview.js"
   },
   "dependencies": {
     "@xmldom/xmldom": "0.9.12",

@@ -5,7 +5,6 @@ const { fileURLToPath } = require('node:url');
 const {
   createReportWorkbook: workbookDefault
 } = require('../export/excel-template');
-const { convertWorkbookToPdf: pdfDefault } = require('../export/pdf-converter');
 
 function safeFileName(value) {
   let name = String(value || 'INIMEC-B31-3')
@@ -25,7 +24,6 @@ function registerExportHandlers({
   app,
   shell,
   createReportWorkbook = workbookDefault,
-  convertWorkbookToPdf = pdfDefault,
   fs = fsDefault
 }) {
   const lastFiles = new Map();
@@ -78,7 +76,7 @@ function registerExportHandlers({
       const buffer = await createReportWorkbook(payload);
       const owner = BrowserWindow.fromWebContents(event.sender);
       const choice = await dialog.showSaveDialog(owner, {
-        title: 'Guardar Excel editable y PDF',
+        title: 'Guardar Excel editable',
         defaultPath: path.join(
           app.getPath('documents'),
           safeFileName(payload.report?.numero_reporte) + '.xlsx'
@@ -94,40 +92,14 @@ function registerExportHandlers({
         path.extname(xlsxPath).toLowerCase() !== '.xlsx'
       )
         throw new Error('Selecciona una ruta de archivo con extensión .xlsx.');
-      const pdfPath = xlsxPath.slice(0, -5) + '.pdf';
-      if (await exists(pdfPath)) {
-        const confirmation = await dialog.showMessageBox(owner, {
-          type: 'question',
-          title: 'Reemplazar PDF existente',
-          message: 'También existe un PDF con este nombre.',
-          detail: pdfPath,
-          buttons: ['Reemplazar PDF', 'Cancelar'],
-          defaultId: 1,
-          cancelId: 1,
-          noLink: true
-        });
-        if (confirmation.response !== 0) return { canceled: true };
-      }
       await atomicWrite(xlsxPath, buffer);
-      const files = { xlsxPath, pdfPath: null };
+      const files = { xlsxPath };
       lastFiles.set(id, files);
       if (!observedSenders.has(event.sender)) {
         observedSenders.add(event.sender);
         event.sender.once('destroyed', () => lastFiles.delete(id));
       }
       const result = { canceled: false, ...files };
-      try {
-        const converted = await convertWorkbookToPdf(xlsxPath, pdfPath, {
-          overwrite: true
-        });
-        files.pdfPath = converted.pdfPath || pdfPath;
-        result.pdfPath = files.pdfPath;
-        result.pdfEngine = converted.engine;
-      } catch (error) {
-        result.pdfError =
-          error.message ||
-          'No se pudo generar el PDF. El Excel editable está guardado.';
-      }
       if (payload.openAfterExport === true) {
         try {
           const error = await shell.openPath(xlsxPath);
@@ -143,9 +115,8 @@ function registerExportHandlers({
   }
   async function openExportedFile(event, kind) {
     const id = senderId(event);
-    if (!['xlsx', 'pdf'].includes(kind))
-      throw new Error('Tipo de archivo inválido.');
-    const file = lastFiles.get(id)?.[kind === 'xlsx' ? 'xlsxPath' : 'pdfPath'];
+    if (kind !== 'xlsx') throw new Error('Tipo de archivo inválido.');
+    const file = lastFiles.get(id)?.xlsxPath;
     if (!file || !(await exists(file)))
       throw new Error('No hay un archivo generado disponible.');
     const error = await shell.openPath(file);

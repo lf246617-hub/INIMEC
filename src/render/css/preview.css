@@ -1,59 +1,6 @@
-/* Documento independiente del tema de la aplicación. */
+/* La vista conserva el papel blanco y el formato de la plantilla en ambos temas. */
 .preview-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 20px; }
 .preview-toolbar > div { display: flex; flex-wrap: wrap; gap: 10px; }
-.report-paper {
-  color-scheme: light;
-  --green: #16704f;
-  --green-bg: #e8f5ed;
-  --amber: #885b12;
-  --amber-bg: #fff3d9;
-  --red: #ad342b;
-  --red-bg: #ffefec;
-  background: #fff;
-  color: #172d3c;
-  border: 1px solid #ced9e0;
-  box-shadow: 0 8px 30px rgb(17 45 60 / 8%);
-  max-width: 1500px;
-  margin: 0 auto;
-  padding: 32px;
-  min-height: 800px;
-  font: 11px/1.45 var(--font);
-}
-.report-paper td { color: #172d3c; }
-.report-paper th { color: #415665; background: #eef3f5; }
-.report-paper tbody tr:hover { background: transparent; }
-.template-head { display: grid; grid-template-columns: 130px 1fr 150px; align-items: center; gap: 18px; padding-bottom: 18px; border-bottom: 3px solid #123d48; }
-.template-head > strong { color: #123d48; font-size: 26px; letter-spacing: 1px; }
-.template-head > div { text-align: center; }
-.template-head > div b { display: block; font-size: 12px; }
-.template-head small { display: block; margin-top: 6px; font-size: 9px; letter-spacing: .6px; color: #536a78; }
-.template-head > span { padding: 10px; border: 1px solid #ced9e0; color: #536a78; font-size: 9px; }
-.template-head > span b { display: block; margin-top: 4px; color: #172d3c; font-size: 11px; overflow-wrap: anywhere; }
-.report-band { margin-top: 22px; background: #eaf0f3; color: #123d48; padding: 9px 11px; font-size: 10px; font-weight: 750; letter-spacing: .5px; }
-.report-data { table-layout: fixed; font-size: 10px; }
-.report-data td { border: 1px solid #d7e0e5; padding: 9px; overflow-wrap: anywhere; }
-.report-data td.key { color: #526673; background: #f7f9fa; font-weight: 650; width: 19%; }
-.template-subtitle { padding: 12px 10px; text-align: center; font-size: 10px; font-weight: 700; color: #123d48; }
-.template-subtitle + .template-subtitle { padding-top: 0; }
-.template-table-wrap { border: 1px solid #d7e0e5; }
-.report-elements { min-width: 1150px; font-size: 9px; }
-.report-elements th, .report-elements td { padding: 8px 5px; border: 1px solid #d7e0e5; white-space: normal; overflow-wrap: anywhere; font-size: 9px; letter-spacing: 0; text-align: center; }
-.template-legend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 18px; padding: 14px 10px; font-size: 9px; }
-.template-legend b { color: #123d48; margin-right: 3px; }
-.report-observations { padding: 8px 10px; font-size: 10px; white-space: pre-wrap; min-height: 42px; line-height: 1.7; }
-.signature-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin-top: 48px; text-align: center; }
-.signature-grid span { font-size: 9px; font-weight: 700; }
-.signature-grid > div > div { height: 42px; border-bottom: 1px solid #667f8c; }
-.signature-grid small { display: block; font-size: 8px; color: #536a78; margin-top: 6px; }
-.report-footer { display: flex; justify-content: space-between; gap: 16px; margin-top: 30px; padding-top: 12px; border-top: 1px solid #d7e0e5; color: #536a78; font-size: 8px; }
-@media (max-width: 700px) {
-  .report-paper { padding: 20px; }
-  .template-head { grid-template-columns: 1fr; gap: 10px; }
-  .template-head > div { text-align: left; }
-  .template-legend { grid-template-columns: repeat(2, 1fr); }
-  .signature-grid { gap: 12px; }
-}
-/* Exportación basada en la plantilla original: vista de los datos por hoja. */
 .export-open-option { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
 .export-result { padding: 18px 22px; }
 .export-result p { margin: 0 0 12px; overflow-wrap: anywhere; }
@@ -61,16 +8,16 @@
 .export-fields { padding-bottom: 20px; }
 .export-fields > summary { padding: 18px 22px; cursor: pointer; font-weight: 650; }
 .export-fields-note { margin: 18px 22px 0; color: var(--muted); font-size: 12px; }
-#reportPreviewPages .report-paper { margin-bottom: 28px; }
-.template-head img { width: 100%; max-width: 130px; max-height: 84px; object-fit: contain; }
-.template-head strong { display: block; margin-top: 8px; font-size: 12px; }
-#reportPreviewPages .report-data td.key { width: 28%; }
-#reportPreviewPages .report-data td { padding: 5px 9px; }
-#reportPreviewPages .report-elements { min-width: 1500px; }
-#reportPreviewPages .report-elements tbody tr { height: 28px; }
-@media print {
-  .export-fields, .export-result, .export-open-option { display: none !important; }
-  #reportPreviewPages .report-paper { break-after: page; }
-  #reportPreviewPages .report-paper:last-child { break-after: auto; }
-  #reportPreviewPages .report-elements { min-width: 0; }
-}
+.report-paper { color-scheme: light; background: #fff; color: #000; border: 1px solid #ced9e0; box-shadow: 0 8px 30px rgb(17 45 60 / 8%); max-width: 1500px; margin: 0 auto 28px; padding: 18px; }
+.excel-sheet-viewport { width: 100%; position: relative; overflow: hidden; }
+.excel-sheet { position: relative; transform-origin: top left; background: #fff; color: #000; }
+.excel-grid { display: block; width: 100%; height: 100%; position: absolute; inset: 0; border: 0; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+.excel-grid > tbody, .excel-grid tr { display: contents; }
+.excel-grid .excel-cell { display: flex; position: absolute; box-sizing: border-box; padding: 0 2px; line-height: 1.1; letter-spacing: normal; overflow: hidden; }
+.excel-cell-content { display: block; width: 100%; max-height: 100%; overflow: hidden; overflow-wrap: normal; }
+.excel-grid tr:hover, .excel-grid tr:nth-child(even) { background: transparent; }
+.excel-art { position: absolute; display: block; object-fit: contain; }
+.excel-equation { color: #000; display: flex; align-items: center; overflow: hidden; font-family: 'Cambria Math', 'Times New Roman', serif; }
+.excel-equation math { font-size: inherit; }
+@media (max-width: 700px) { .preview-toolbar { align-items: flex-start; flex-direction: column; } .report-paper { padding: 8px; } }
+@media print { .export-fields, .export-result, .export-open-option { display: none !important; } #reportPreviewPages .report-paper { break-after: page; } #reportPreviewPages .report-paper:last-child { break-after: auto; } }

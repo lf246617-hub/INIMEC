@@ -58,17 +58,29 @@ son una aceptación adicional: consultar `tests/README.md`.
 
 ## Exportación con plantilla original
 
-`src/render/js/modules/report-export.js` recoge datos y resultados actuales,
-prepara la vista de datos con 15 elementos por hoja y solicita la exportación por
-preload. `src/ipc/export-handlers.js` valida el origen, ofrece el diálogo de destino
-y guarda los artefactos sin dar al renderer acceso arbitrario al disco.
+`src/render/js/data/template-header-fields.js` declara los 19 campos editables
+del encabezado original y sus celdas. `modules/template-header.js` genera los
+controles de Datos generales y su copia en Completar datos de la plantilla,
+sincroniza sus valores y convierte las parejas de presión y temperatura. Los
+campos antiguos que dejan de mostrarse se conservan al editar reportes existentes.
+
+`src/render/js/modules/report-export.js` recoge datos y resultados actuales y
+solicita la exportación por preload. `modules/template-preview.js` proyecta en el
+navegador el área original `A1:Z59`, usando el modelo local extraído del OOXML:
+medidas, combinaciones, estilos e imágenes. La vista repite el formato para cada
+grupo de 15 elementos; no necesita abrir una suite de Office.
+
+`src/ipc/export-handlers.js` valida el origen, ofrece el diálogo de destino y
+guarda únicamente el Excel sin dar al renderer acceso arbitrario al disco. La
+apertura posterior se limita al `.xlsx` que se acaba de generar.
 
 `src/export/excel-template.js` copia el OOXML de `assets/templates/PLANTILLA.xlsx`
 y aplica el mapa de `template-map.js`, conservando sus estilos y logotipos.
-`pdf-converter.js` convierte el libro guardado mediante Excel COM en Windows o
-LibreOffice; la ruta Windows está en `scripts/export-excel-pdf.ps1`.
+El original permanece intacto. `pdf-converter.js` y el script de automatización
+de Windows se conservan como componentes de la versión anterior, pero el flujo
+actual de exportación no los invoca ni genera PDF.
 
-Los campos exclusivos de la plantilla se añaden a `draft.template` en el JSON ya
-existente. La interfaz no ejecuta SQL para exportar y las consultas y tablas de
-persistencia no se modifican. Los conversores abren instancias propias y temporales
-que no se conservan como servicios del entorno.
+Los valores de plantilla se añaden a `draft.template` en el JSON ya existente,
+con recuperación de los borradores anteriores. Las observaciones y las firmas
+permanecen separadas de la captura del encabezado. La exportación no ejecuta SQL;
+no cambian las consultas ni el esquema de persistencia.

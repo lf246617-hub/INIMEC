@@ -292,6 +292,17 @@ function addB313Row(values = {}) {
           calculateB313();
         });
         panel.addEventListener('keydown', event => {
+          if (event.key === 'Tab') {
+            const controls = [...panel.querySelectorAll('input, button')];
+            if (!controls.length) return;
+            event.preventDefault();
+            const current = controls.indexOf(document.activeElement);
+            const next =
+              (current + (event.shiftKey ? -1 : 1) + controls.length) %
+              controls.length;
+            controls[next].focus();
+            return;
+          }
           if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
           const options = [...panel.querySelectorAll('[data-nominal-value]')];
           if (!options.length) return;
@@ -840,6 +851,7 @@ function applyB313Draft(d) {
     document.getElementById('b313FilterVerdict').value = '';
   if (typeof b313ManualSort === 'function') b313ManualSort();
   if (!d) {
+    if (typeof syncHeaderCalculation === 'function') syncHeaderCalculation();
     $('#b313Rows').replaceChildren();
     b313RefreshMaterials();
     updateB313Count();
@@ -850,7 +862,7 @@ function applyB313Draft(d) {
   });
   displayPressurePsi(d.fields?.b313_pressure_psi ?? '');
   if (typeof applyTemplateExportFields === 'function')
-    applyTemplateExportFields(d.template || {});
+    applyTemplateExportFields(d.template || {}, d.fields || {});
   $('#b313Rows').replaceChildren();
   (d.rows || []).forEach(v => addB313Row(v));
   b313RefreshMaterials();

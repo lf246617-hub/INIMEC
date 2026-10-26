@@ -44,22 +44,23 @@ async function fixture(run, changes = {}) {
   finally { await fs.rm(directory, { recursive: true, force: true }); }
 }
 
-test('La exportación guarda un XLSX y convierte exactamente ese archivo antes de habilitar su apertura', async () => {
+test('La exportación guarda únicamente el XLSX editable y permite abrir ese archivo', async () => {
   await fixture(async ({ service, event, xlsxPath, pdfPath, calls, handlers }) => {
     assert.equal(typeof handlers.get('report:export'), 'function');
     assert.equal(typeof handlers.get('report:open-export'), 'function');
     const result = await service.exportReport(event, { ...request, openAfterExport: true });
     assert.equal(result.canceled, false);
     assert.equal(result.xlsxPath, xlsxPath);
-    assert.equal(result.pdfPath, pdfPath);
-    assert.equal(result.pdfEngine, 'test-office');
-    assert.equal(calls.converted.length, 1);
-    assert.equal(calls.converted[0].source, xlsxPath);
-    assert.equal(calls.converted[0].destination, pdfPath);
+    assert.deepEqual(result, { canceled: false, xlsxPath });
+    assert.equal(await fs.readFile(xlsxPath, 'utf8'), 'Excel editable de prueba');
+    await assert.rejects(() => fs.access(pdfPath), { code: 'ENOENT' });
+    assert.equal(calls.converted.length, 0);
     assert.deepEqual(calls.opened, [xlsxPath]);
-    assert.equal(await service.openExportedFile(event, 'pdf'), true);
-    assert.deepEqual(calls.opened, [xlsxPath, pdfPath]);
+    await assert.rejects(() => service.openExportedFile(event, 'pdf'), /Tipo de archivo/);
+    assert.equal(await service.openExportedFile(event, 'xlsx'), true);
+    assert.deepEqual(calls.opened, [xlsxPath, xlsxPath]);
     assert.equal(path.extname(calls.dialogs[0].defaultPath), '.xlsx');
+    assert.equal(calls.dialogs[0].title, 'Guardar Excel editable');
   });
 });
 
@@ -73,31 +74,31 @@ test('Cancelar el destino no escribe archivos ni inicia una conversión PDF', as
   });
 });
 
-test('Rechazar el reemplazo de PDF conserva ambos archivos anteriores', async () => {
+test('Un PDF existente no solicita confirmación ni se modifica al exportar Excel', async () => {
   await fixture(async ({ service, event, choices, xlsxPath, pdfPath, calls }) => {
     await fs.writeFile(xlsxPath, 'Excel anterior');
     await fs.writeFile(pdfPath, 'PDF anterior');
     choices.response = 1;
-    assert.deepEqual(await service.exportReport(event, request), { canceled: true });
-    assert.equal(await fs.readFile(xlsxPath, 'utf8'), 'Excel anterior');
+    assert.deepEqual(await service.exportReport(event, request), { canceled: false, xlsxPath });
+    assert.equal(await fs.readFile(xlsxPath, 'utf8'), 'Excel editable de prueba');
     assert.equal(await fs.readFile(pdfPath, 'utf8'), 'PDF anterior');
     assert.equal(calls.converted.length, 0);
-    assert.equal(calls.confirmations.length, 1);
+    assert.equal(calls.confirmations.length, 0);
   });
 });
 
-test('Si falla Office se conserva el Excel editable y jamás se presenta un PDF previo como resultado nuevo', async () => {
+test('Guardar Excel no requiere Office y no habilita un PDF anterior', async () => {
   await fixture(async ({ service, event, xlsxPath, pdfPath, calls }) => {
     await fs.writeFile(pdfPath, 'PDF anterior');
     const result = await service.exportReport(event, request);
     assert.equal(result.canceled, false);
     assert.equal(result.xlsxPath, xlsxPath);
-    assert.equal(result.pdfPath, null);
-    assert.match(result.pdfError, /Office no disponible/);
+    assert.equal(Object.hasOwn(result, 'pdfPath'), false);
+    assert.equal(Object.hasOwn(result, 'pdfError'), false);
     assert.equal(await fs.readFile(xlsxPath, 'utf8'), 'Excel editable de prueba');
     assert.equal(await fs.readFile(pdfPath, 'utf8'), 'PDF anterior');
     assert.equal(calls.opened.length, 0);
-    await assert.rejects(() => service.openExportedFile(event, 'pdf'), /No hay un archivo/);
+    await assert.rejects(() => service.openExportedFile(event, 'pdf'), /Tipo de archivo/);
     assert.equal(await service.openExportedFile(event, 'xlsx'), true);
   }, { convertWorkbookToPdf: async () => { throw new Error('Office no disponible'); } });
 });

@@ -1,17 +1,24 @@
-# Exportación con PLANTILLA.xlsx · 1.4.0
+# Exportación con PLANTILLA.xlsx · 1.5.0
 
 ## Uso
 
-1. Capturar o abrir el reporte y sus elementos, y revisar los cálculos.
-2. En **Reporte final**, completar los datos disponibles en **Completar datos de
-   la plantilla**. Estos campos incluyen orden de compra, instalación, localización,
-   servicio, área contractual, diámetro general, temperatura y nombres/cargos de
-   los cuatro firmantes. Los campos sin información quedan vacíos.
-3. Pulsar **Exportar Excel y PDF** y elegir dónde guardar el `.xlsx`. El PDF usa
-   la misma carpeta y nombre. Si ya existe un PDF, se solicita confirmación antes
-   de reemplazarlo.
-4. Abrir los archivos con los botones de resultado. **Abrir Excel al terminar**
-   abre la copia rellenada con la aplicación asociada al archivo.
+1. En **Datos generales**, capturar los 19 campos del encabezado original. El
+   número de hoja y el total son automáticos. No se solicitan contrato, TAG,
+   isométrico ni otras fechas que no aparezcan en ese encabezado.
+2. Capturar los elementos y revisar los cálculos.
+3. En **Reporte final**, revisar la vista de la plantilla. **Completar datos de
+   la plantilla** presenta exactamente los mismos campos de Datos generales;
+   permite corregirlos sin regresar y mantiene ambas pantallas sincronizadas.
+   Las observaciones y los cuatro firmantes están en **Observaciones y firmas**.
+4. Pulsar **Guardar Excel** y elegir el destino `.xlsx`. Esta versión genera
+   únicamente el Excel editable. **Abrir Excel al terminar** abre la copia con
+   la aplicación asociada; también puede usarse **Abrir Excel generado**.
+
+Las presiones kg/cm²/PSI y las temperaturas °C/°F se convierten al editar cualquiera
+de las dos unidades. PSI se muestra con dos decimales y conserva la precisión para
+los cálculos. Un dato que se borra permanece vacío, sin recuperar un alias antiguo.
+Los valores generales de presión y construcción se comparten con el panel de
+cálculo; las ediciones independientes por elemento conservan su prioridad.
 
 La plantilla original está en `assets/templates/PLANTILLA.xlsx` y no se modifica.
 SHA-256: `14c959cf5c43d7d818625cc9f9710f7ce761bdfac314788d9b378f08461ffa97`.
@@ -41,8 +48,10 @@ para calcular los resultados, pero no se introducen en zonas nuevas del document
 Se conserva el paquete OOXML de la plantilla: estilos, imágenes, dibujos,
 combinaciones y márgenes. Se duplican las hojas y sus relaciones. El área de
 impresión de cada hoja es la original `A1:Z59`, con ajuste a una página de ancho
-y alto. El PDF procede de ese libro rellenado; no se imprime la vista HTML de la
-aplicación como sustituto del Excel.
+y alto. La vista previa local proyecta la misma cuadrícula, tamaños, estilos,
+combinaciones, logotipos y expresiones gráficas del área original. El navegador
+puede variar ligeramente la tipografía respecto de Office según las fuentes
+instaladas. El libro generado conserva los estilos originales de Excel.
 
 El mapeo está en `src/export/template-map.js`. Encabezados principales:
 
@@ -73,36 +82,34 @@ Los datos numéricos y fechas siguen siendo editables en Excel; los resultados
 son los valores calculados por INIMEC en el momento de exportar. No se añaden
 fórmulas de ingeniería nuevas al libro.
 
-## Requisito para PDF
+## Requisitos
 
-Para el Excel editable bastan las dependencias instaladas por `npm install`.
-Para convertir ese Excel a PDF se necesita uno de estos programas locales:
+Para generar el Excel y visualizar la plantilla bastan las dependencias de
+`npm install`; no es necesario instalar Excel ni LibreOffice. Para abrir el libro
+editable se necesita una aplicación asociada a `.xlsx`.
 
-- **Microsoft Excel en Windows**, mediante una instancia propia de automatización.
-- **LibreOffice**, con su conversor a PDF. También sirve si Excel no está disponible.
+La conversión PDF de 1.4.0 queda desactivada en el flujo de exportación. Los módulos
+anteriores se conservan para una posible reactivación, pero no se invocan ni se
+ofrece un botón PDF. Guardar Excel tampoco reemplaza un PDF existente.
 
-La aplicación detecta las rutas habituales de LibreOffice. Para una instalación
-personalizada se puede definir `INIMEC_LIBREOFFICE_PATH` en `.env`, apuntando al
-`soffice.exe`/`soffice` instalado. No se instalan suites de Office desde npm.
+## Actualizar la proyección de la plantilla
 
-La automatización Windows respeta la política de ejecución de PowerShell y no la
-modifica. Si esa política impide ejecutar el script de integración, se intenta
-LibreOffice. En este host se validó LibreOffice; Excel COM queda pendiente de una
-prueba en el equipo Windows de destino.
-
-La conversión usa un temporal limpio y valida que haya un PDF nuevo antes de
-publicarlo. Si falla, el Excel editable permanece guardado, se indica el motivo
-y el botón de PDF queda deshabilitado. No se presenta un PDF anterior como nuevo.
-El proceso no cierra instancias de Excel o LibreOffice del usuario.
+`src/render/js/data/excel-template-preview.js` es un modelo local generado mediante
+`npm run build:template-preview`. Extrae el área original `A1:Z59` y las funciones
+del mapa de exportación, sin escribir en la plantilla. `npm run check` comprueba
+que el modelo coincide con el archivo original y con su mapa.
 
 ## Persistencia y comprobaciones
 
-Los campos adicionales de plantilla se guardan en `draft.template`, dentro del
-JSON de borrador existente. No cambia el esquema ni se ejecuta SQL. La exportación
-usa los valores de la interfaz actual y no necesita nuevas consultas a MySQL.
+Los campos del encabezado y del pie se guardan en `draft.template`, dentro del
+JSON de borrador existente. Guardar Datos generales también guarda ese borrador,
+incluida la orden de compra que no tiene columna propia en el esquema recibido.
+Se recuperan los borradores de 1.4.0 y los parámetros de versiones anteriores.
+Los datos heredados que dejaron de mostrarse se conservan al guardar el reporte.
+No cambia el esquema ni se ejecutan migraciones.
 
-`npm run validate` comprueba el generador XLSX, los diálogos/archivos y sus errores,
-la conversión con procesos simulados y la interfaz. Además, en este entorno se
-convirtieron libros reales de 25 y 45 elementos con LibreOffice: se verificaron
-2 y 3 páginas, la distribución 15/10 y 15/15/15, los logotipos, los encabezados y
-que el XLSX quedara idéntico después de convertirlo.
+Las pruebas de interfaz verifican captura, corrección final, sincronización,
+conversión, recuperación y separación entre reportes con una API simulada. Las
+pruebas Node comprueban el libro, su mapa, el modelo de vista previa y el guardado
+exclusivo de Excel. La comprobación real con MySQL y el escritorio Windows queda
+como aceptación en el equipo de destino.

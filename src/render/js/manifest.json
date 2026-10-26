@@ -1,6 +1,8 @@
 [
   "data/nominal-pipe-catalog.js",
   "data/structural-thickness.js",
+  "data/template-header-fields.js",
+  "data/excel-template-preview.js",
   "domain/pipe-properties.js",
   "domain/b313-calculation.js",
   "modules/core.js",
@@ -8,5 +10,7 @@
   "modules/grid-navigation.js",
   "modules/catalogo.js",
   "modules/settings.js",
+  "modules/template-header.js",
+  "modules/template-preview.js",
   "modules/report-export.js"
 ]

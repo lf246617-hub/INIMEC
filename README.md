@@ -2,7 +2,7 @@
 
 Aplicación de escritorio Electron para capturar reportes de integridad mecánica,
 organizar elementos y consultar cálculos B31.3. Interfaz en español, temas claro y
-oscuro e impresión del reporte. Versión de mantenimiento: **1.4.0**.
+oscuro y exportación del reporte. Versión de mantenimiento: **1.5.0**.
 
 ## Desarrollo
 
@@ -78,15 +78,40 @@ y seis clases; Manual utiliza el espesor positivo que captures, sin sobrescribir
 cuando cambien otros datos. El modo se conserva en los borradores. Consulta
 [los cambios 1.3.3](docs/CAMBIOS_1_3_3.md) para detalles y compatibilidad.
 
-## Excel editable y PDF con la plantilla original
+## Datos generales y Excel editable con la plantilla original
 
-En **Reporte final**, usa **Exportar Excel y PDF**. Se rellena una copia de la
-`PLANTILLA.xlsx` proporcionada, con 15 elementos por hoja: 25 generan dos hojas
-(15 + 10) y 45 generan tres. Se mantienen logotipos y formato, y solo se colocan
-los campos que solicita la plantilla. Los datos adicionales y las firmas pueden
-completarse antes de exportar.
+**Datos generales** contiene los 19 campos editables del encabezado de
+`PLANTILLA.xlsx`. En **Reporte final**, **Completar datos de la plantilla** muestra
+los mismos campos y valores: los cambios se reflejan en ambas pantallas. Las
+presiones kg/cm²/PSI y las temperaturas °C/°F se convierten entre sí; el número de
+hoja y el total se calculan automáticamente. Las observaciones y firmas tienen
+su propio apartado al final.
 
-El PDF se genera desde el Excel rellenado y requiere **Microsoft Excel en Windows
-o LibreOffice instalado**. Si no hay conversor disponible, el Excel queda guardado
-y la aplicación informa que no se generó el PDF. Consulta
-[Exportación Excel/PDF](docs/EXPORTACION_EXCEL_PDF.md) para requisitos, mapeo y uso.
+La vista previa reproduce la cuadrícula, las combinaciones, los estilos y las
+imágenes extraídos de la plantilla. **Guardar Excel** rellena una copia editable,
+con 15 elementos por hoja: 25 generan dos hojas (15 + 10) y 45 generan tres.
+El original se conserva intacto y esta versión guarda únicamente el `.xlsx`.
+
+La generación y la vista previa no requieren instalar Excel o LibreOffice.
+Para abrir el archivo generado se necesita una aplicación asociada a `.xlsx`.
+Consulta [Exportación con la plantilla](docs/EXPORTACION_EXCEL_PDF.md) para el
+mapeo, la captura y los detalles de compatibilidad.
+
+## Si npm indica que falta package.json en Windows
+
+Ejecuta los comandos dentro de la carpeta que contiene `package.json`, `src` y
+`package-lock.json`. XAMPP mantiene MySQL, pero la aplicación se inicia desde su
+propia carpeta; no necesita estar en `htdocs`.
+
+En PowerShell puedes localizarla con:
+
+```powershell
+Get-ChildItem C:\xampp\htdocs -Filter package.json -Recurse -File |
+  Where-Object FullName -NotMatch '\\node_modules\\' |
+  Select-Object FullName
+```
+
+Entra en la carpeta correspondiente a INIMEC y ejecuta `npm install` y `npm start`.
+Si no aparece, descarga el repositorio completo de GitHub mediante **Code →
+Download ZIP** y descomprímelo. Entra en la carpeta extraída que contiene ese
+archivo. No crees otro `package.json` con `npm init` para resolver el error.
