@@ -2,7 +2,7 @@
 
 Aplicación de escritorio Electron para capturar reportes de integridad mecánica,
 organizar elementos y consultar cálculos B31.3. Interfaz en español, temas claro y
-oscuro y exportación del reporte. Versión de mantenimiento: **1.5.0**.
+oscuro y exportación del reporte. Versión de mantenimiento: **1.6.0**.
 
 ## Desarrollo
 
@@ -115,3 +115,9 @@ Entra en la carpeta correspondiente a INIMEC y ejecuta `npm install` y `npm star
 Si no aparece, descarga el repositorio completo de GitHub mediante **Code →
 Download ZIP** y descomprímelo. Entra en la carpeta extraída que contiene ese
 archivo. No crees otro `package.json` con `npm init` para resolver el error.
+
+## Actualización 1.6.0
+
+Consulta [Menú, firmantes y filtros](docs/CAMBIOS_1_6_0.md). Antes de guardar
+reportes con esta versión, aplica la migración de las doce columnas de firmantes
+sobre la base respaldada. La aplicación no la ejecuta automáticamente.

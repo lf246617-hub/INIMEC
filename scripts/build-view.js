@@ -4,7 +4,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const viewDir = path.join(root, 'src/render/views');
 const sectionsDir = path.join(viewDir, 'sections');
-const sectionNames = ['inicio', 'generales', 'equipo', 'elementos', 'catalogo', 'b313', 'preview', 'consultar'];
+const sectionNames = ['inicio', 'generales', 'equipo', 'elementos', 'catalogo', 'b313', 'preview', 'consultar', 'configuracion', 'firmantes'];
 const marker = '<!-- SECTIONS_INJECT_HERE -->';
 let html = fs.readFileSync(path.join(viewDir, 'shell.html'), 'utf8');
 if (html.split(marker).length !== 2) throw new Error('La plantilla debe contener un único marcador de secciones.');

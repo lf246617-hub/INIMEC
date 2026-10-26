@@ -332,9 +332,11 @@ test('Autocompletado visible, tamaños uniformes, nominal seleccionable y presi�
       sidebarBackgrounds.push(await sidebar.evaluate(element => getComputedStyle(element).backgroundColor));
       const navColors = await renderedColors(sidebar.locator('.nav-item').first());
       assert(contrastRatio(navColors.foreground, navColors.background) >= 4.5, `El menú ${theme} debe tener contraste legible`);
+      await page.evaluate(() => { showSection('configuracion'); setSidebarOpen(true); });
       const activeColors = await renderedColors(sidebar.locator('.nav-item.active'));
       assert(contrastRatio(activeColors.foreground, activeColors.background) >= 4.5, `La sección activa del menú ${theme} debe ser legible`);
       await screenshot(page, `menu-${theme}`);
+      await page.evaluate(() => { showSection('b313'); setSidebarOpen(true); });
       await page.keyboard.press('Escape');
 
       const initial = row.locator('[data-key="initial"]');
@@ -853,10 +855,12 @@ test('La exportación envía todos los elementos y pagina la plantilla en grupos
     });
     await page.fill('[data-template-field="orden_compra"]', 'OC-EXCEL-01');
     await page.locator('#templateFooterFields').evaluate(element => { element.open = true; });
-    await page.fill('[data-template-field="realizo_name"]', 'Ana de prueba');
+    await page.evaluate(() => showSection('firmantes'));
+    await page.fill('[name="firmante_realizo_nombre"]', 'Ana de prueba');
+    await page.evaluate(async () => { await saveReportData(); showSection('preview'); });
     const draft = await page.evaluate(() => collectB313Draft());
     assert.equal(draft.template.orden_compra, 'OC-EXCEL-01');
-    assert.equal(draft.template.realizo_name, 'Ana de prueba');
+    assert.equal(await page.locator('[name="firmante_realizo_nombre"]').inputValue(), 'Ana de prueba');
     await page.evaluate(draft => { applyB313Draft(draft); refreshPreview(); }, draft);
     assert.equal(await page.locator('[data-template-field="orden_compra"]').inputValue(), 'OC-EXCEL-01');
     await page.evaluate(() => showSection('b313'));
@@ -898,7 +902,7 @@ test('La exportación envía todos los elementos y pagina la plantilla en grupos
     await page.click('.nav-item[data-section="inicio"]');
     await page.click('#startReport');
     assert.equal(await page.locator('[data-template-field="orden_compra"]').inputValue(), '', 'Los datos de Excel no deben pasar a otro reporte nuevo');
-    assert.equal(await page.locator('[data-template-field="realizo_name"]').inputValue(), '');
+    assert.equal(await page.locator('[name="firmante_realizo_nombre"]').inputValue(), '');
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });
@@ -1079,6 +1083,44 @@ test('Un reporte anterior sin borrador conserva la precisión de PSI al mostrar 
     assert.equal(await page.evaluate(() => buildReportExportPayload().parameters.pressurePsi), 28.4466);
     await page.fill('#reportForm [data-header-field="diametro_nominal_nps"]', '1 1/2');
     assert.equal(await page.evaluate(() => readEquipment().diametro_nominal_nps), 1.5, 'Las fracciones de NPS deben llegar como número al guardado existente');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+test('Menú de tres entradas, pasos directos, firmantes por reporte y filtros combinados sin modificar datos', async () => {
+  const { page, context, errors } = await openApp();
+  try {
+    assert.deepEqual(await page.locator('#appSidebar .nav-item').allTextContents(), ['⌂ Inicio', 'Configuración', 'Firmantes']);
+    await prepareExcelReport(page, 3);
+    await page.locator('#section-b313 [data-report-step="generales"]').click();
+    await expectSection(page, 'generales');
+    await page.locator('#section-generales [data-report-step="b313"]').click();
+    await expectSection(page, 'b313');
+    assert.equal(await page.locator('#section-b313 [data-report-step="b313"]').getAttribute('aria-current'), 'step');
+    const before = await page.evaluate(() => ({ rows: collectB313Draft().rows, results: baseCalculateB313().map(r => [r.tb,r.vcS,r.vcL,r.life,r.nextDate,r.retireDate,r.pmpo,r.verdict]) }));
+    const labels = ['No.', 'ELEMENTO', 'D (NPS, pulg.)'];
+    const queries = ['E-00', 'eLeMeNtO 2', '2'];
+    for(let i=0;i<labels.length;i++) await page.getByRole('textbox', { name: `Filtrar ${labels[i]}`, exact:true }).fill(queries[i]);
+    assert.equal(await page.locator('#b313Rows tr:visible').count(), 1);
+    assert.equal(await page.locator('#b313Rows tr:visible [data-key="no"]').inputValue(), 'E-002');
+    const after = await page.evaluate(() => ({ rows: collectB313Draft().rows, results: baseCalculateB313().map(r => [r.tb,r.vcS,r.vcL,r.life,r.nextDate,r.retireDate,r.pmpo,r.verdict]) }));
+    assert.deepEqual(after, before);
+    await page.click('#b313ResetFilters');
+    assert.equal(await page.locator('#b313Rows tr:visible').count(), 3);
+    await page.click('#toggleSidebar'); await page.click('[data-section="firmantes"]');
+    for(const role of ['realizo','reviso','aprobo','recibe']) for(const part of ['nombre','puesto','empresa']) await page.fill(`[name="firmante_${role}_${part}"]`, `${role} ${part}`);
+    await page.click('#signersForm button[type="submit"]');
+    await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('Firmantes guardados'));
+    await page.evaluate(async () => { await openReport(currentReportId); showSection('preview'); });
+    for(const [col,role] of [['C','realizo'],['J','reviso'],['P','aprobo'],['U','recibe']]) {
+      for(const [row,part] of [[54,'nombre'],[55,'puesto'],[56,'empresa']]) assert.equal(await page.locator(`#reportPreview [data-excel-cell="${col}${row}"]`).innerText(), `${role} ${part}`);
+    }
+    assert.equal(await page.locator('#reportPreview [data-excel-cell="P51"]').innerText(), 'APROBÓ:');
+    await page.emulateMedia({media:'print'});
+    assert.equal(await page.locator('#reportPreview [data-excel-cell="U56"]').isVisible(), true);
+    await page.emulateMedia({media:'screen'});
+    await page.evaluate(() => resetEditor());
+    assert.equal(await page.locator('[name="firmante_realizo_nombre"]').inputValue(), '');
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });

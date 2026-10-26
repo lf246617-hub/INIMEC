@@ -99,9 +99,10 @@ function renderWorkbookTemplatePreview(payload) {
           .map(([address, r, c, rowspan, colspan, styleId, original]) => {
             const style = model.styles[styleId];
             const dynamic = values.get(address);
-            const value = dynamic
+            let value = dynamic
               ? workbookPreviewValue(dynamic.value, dynamic.type, style.format)
               : original;
+            if (address === 'P51') value = 'APROBÓ:';
             const align =
               style.textAlign === 'general'
                 ? dynamic && dynamic.type !== 'text'

@@ -32,17 +32,7 @@ function buildReportExportPayload() {
     pmpoKg: row.pmpo / 14.2233,
     verdict: row.verdict
   }));
-  const signatures = Object.fromEntries(
-    templateSignerKeys.map(key => [
-      key,
-      Object.fromEntries(
-        ['name', 'role', 'qualification'].map(part => [
-          part,
-          fields[`${key}_${part}`] || ''
-        ])
-      )
-    ])
-  );
+  const signatures = reportSignatures();
   return {
     report,
     equipment,

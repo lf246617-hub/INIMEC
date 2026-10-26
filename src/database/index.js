@@ -45,7 +45,8 @@ async function saveReport(data) {
       'ubicacion_tecnica','area_contractual','localizacion','campo',
       'descripcion_obra','tipo_producto','norma_referencia','fecha_reporte',
       'fecha_inspeccion_inicio','fecha_inspeccion_fin','fecha_inspeccion_previa',
-      'anio_construccion','numero_hojas_isometrico','estado','observaciones_generales'
+      'anio_construccion','numero_hojas_isometrico','estado','observaciones_generales',
+      'firmante_realizo_nombre','firmante_realizo_puesto','firmante_realizo_empresa','firmante_reviso_nombre','firmante_reviso_puesto','firmante_reviso_empresa','firmante_aprobo_nombre','firmante_aprobo_puesto','firmante_aprobo_empresa','firmante_recibe_nombre','firmante_recibe_puesto','firmante_recibe_empresa'
     ];
     if (!r.numero_reporte || !String(r.numero_reporte).trim()) throw new Error('El número de reporte es obligatorio.');
     const vals = reportFields.map(k => (r[k] === '' || r[k] === undefined) ? null : r[k]);

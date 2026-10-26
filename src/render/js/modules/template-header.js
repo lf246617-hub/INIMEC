@@ -103,6 +103,7 @@ function collectTemplateExportFields() {
 }
 function resetTemplateExportFields() {
   templateExportValues = {};
+  if (typeof resetSigners === 'function') resetSigners();
   $$('[data-template-field]').forEach(field => {
     field.value = '';
   });
@@ -204,12 +205,14 @@ function applyTemplateExportFields(values = {}, calculationFields = {}) {
       field.value = templateExportValues[field.dataset.templateField] ?? '';
   }
   syncHeaderCalculation();
+  hydrateSigners();
 }
 function readGeneralReport() {
   const values = readTemplateHeader();
   return {
     estado: 'BORRADOR',
     ...reportRecord,
+    ...collectSigners(),
     ...formObject($('#reportForm')),
     orden_servicio: values.orden_trabajo,
     ubicacion_tecnica: values.instalacion,

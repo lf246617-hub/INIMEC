@@ -1,6 +1,7 @@
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 let currentReportId = null;
+let settingsReturnSection = 'inicio';
 let reportRecord = {}; // Conserva campos de reportes anteriores que ya no se capturan.
 let editorRevision = 0; // Descarta respuestas de una pantalla que ya se cerró.
 let cachedReports = [];
@@ -121,6 +122,7 @@ $('#contextBack')?.addEventListener('click', () => {
   showSection(backTargets[current] || 'inicio');
 });
 function showSection(name) {
+  if (name === 'configuracion' && document.body.dataset.activeSection !== name) settingsReturnSection = document.body.dataset.activeSection || 'inicio';
   syncReportFlowNav(name);
   setSidebarOpen(false);
   const back = $('#contextBack');
@@ -136,6 +138,8 @@ function showSection(name) {
     b.classList.toggle('active', b.dataset.section === name)
   );
   const titles = {
+    configuracion: 'Configuración',
+    firmantes: 'Firmantes',
     inicio: 'Panel principal',
     catalogo: 'Catálogo de elementos B31.3',
     generales: 'Datos generales',
@@ -156,7 +160,7 @@ $$('[data-section]').forEach(b =>
   b.addEventListener('click', () => {
     const destination = b.dataset.section;
     if (
-      ['catalogo', 'b313', 'preview'].includes(destination) &&
+      ['catalogo', 'b313', 'preview', 'firmantes'].includes(destination) &&
       !currentReportId
     ) {
       toast('Primero crea o abre un reporte para continuar.', true);
@@ -549,6 +553,7 @@ async function openReport(id) {
       loadB313DraftForReport(currentReportId)
     ]);
     if (revision !== editorRevision) return;
+    hydrateSigners();
     showSection('generales');
     toast(`Reporte ${data.report.numero_reporte} abierto.`);
   } catch (err) {

@@ -9,7 +9,8 @@
 3. En **Reporte final**, revisar la vista de la plantilla. **Completar datos de
    la plantilla** presenta exactamente los mismos campos de Datos generales;
    permite corregirlos sin regresar y mantiene ambas pantallas sincronizadas.
-   Las observaciones y los cuatro firmantes están en **Observaciones y firmas**.
+   Las observaciones están en su desplegable y los cuatro firmantes se editan
+   en la sección **Firmantes** del menú.
 4. Pulsar **Guardar Excel** y elegir el destino `.xlsx`. Esta versión genera
    únicamente el Excel editable. **Abrir Excel al terminar** abre la copia con
    la aplicación asociada; también puede usarse **Abrir Excel generado**.
@@ -65,7 +66,7 @@ El mapeo está en `src/export/template-map.js`. Encabezados principales:
 | D13 / J13 / L13 | NPS general / presión kg/cm² / presión PSI |
 | Q13 / R13 / V13 | Temperatura °C / temperatura °F / construcción general |
 | C48 | Observaciones |
-| C/J/P/U54–56 | Nombre, cargo y calificación de realizó/revisó/aprobó/recibe |
+| C/J/P/U54–56 | Nombre, puesto y empresa de realizó/revisó/aprobó/recibe |
 
 Las columnas `B:Y` contienen únicamente los datos solicitados por la tabla:
 número, elemento, NPS, diámetro exterior, nivel, material, S, E, espesor nominal,
@@ -106,7 +107,8 @@ JSON de borrador existente. Guardar Datos generales también guarda ese borrador
 incluida la orden de compra que no tiene columna propia en el esquema recibido.
 Se recuperan los borradores de 1.4.0 y los parámetros de versiones anteriores.
 Los datos heredados que dejaron de mostrarse se conservan al guardar el reporte.
-No cambia el esquema ni se ejecutan migraciones.
+La versión 1.6.0 añade doce columnas de firmantes mediante una migración
+explícita; consulta [los cambios](CAMBIOS_1_6_0.md).
 
 Las pruebas de interfaz verifican captura, corrección final, sincronización,
 conversión, recuperación y separación entre reportes con una API simulada. Las

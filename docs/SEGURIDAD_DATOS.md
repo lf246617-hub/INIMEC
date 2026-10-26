@@ -48,3 +48,10 @@ pendiente de una revisión de la base concreta.
 solo valores de ejemplo. No introducir contraseñas en código, documentación,
 capturas ni pruebas. Las pruebas automáticas del renderer usan una API en memoria
 que está únicamente en `tests/`; no se activa en la aplicación de escritorio.
+
+## Columnas de firmantes autorizadas en 1.6.0
+
+La migración nueva añade doce columnas opcionales a reportes. Está preparada,
+pero no fue ejecutada sobre una base real. El esquema actualizado para nuevas
+instalaciones se conserva en instalacion_v1_6_0.sql, separado de los siete SQL
+históricos. Consulta [instrucciones y alcance](CAMBIOS_1_6_0.md).

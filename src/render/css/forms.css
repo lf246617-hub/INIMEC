@@ -48,3 +48,8 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .85; }
   .search-row { padding: 18px; flex-wrap: wrap; }
   .search-row input { flex: 1 1 220px; }
 }
+.workflow-steps button { background: transparent; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; padding: 8px 0; width: 100%; }
+.workflow-steps button[aria-current="step"] { font-weight: 700; }
+#signersForm fieldset { min-width: 0; margin: 0 0 20px; }
+#signersForm legend { margin-left: 24px; padding: 0 8px; font-weight: 700; color: var(--ink); }
+.b313-column-filters input { width: 100%; min-width: 70px; padding: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 5px; }

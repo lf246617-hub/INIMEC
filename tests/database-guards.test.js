@@ -51,3 +51,26 @@ test('Los errores de autenticación mantienen el diagnóstico original', async (
   const db = databaseWithPool({ query: async () => { throw cause; } });
   await assert.rejects(db.listB313Catalog(), error => error === cause);
 });
+
+test('Guardar y abrir firmantes conserva las doce columnas por reporte con parámetros SQL', async () => {
+  const columns = ['realizo','reviso','aprobo','recibe'].flatMap(role => ['nombre','puesto','empresa'].map(part => `firmante_${role}_${part}`));
+  const record = { id_reporte: 42, numero_reporte: 'FIRMAS-42', ...Object.fromEntries(columns.map(key => [key, `dato ${key}`])) };
+  const calls = [];
+  const execute = async (sql, values) => {
+    calls.push({sql,values});
+    if (/SELECT \* FROM reportes/.test(sql)) return [[record]];
+    return [[]];
+  };
+  const connection = { execute, beginTransaction: async()=>{}, commit:async()=>{}, rollback:async()=>{}, release:()=>{} };
+  const db = databaseWithPool({ getConnection: async()=>connection, execute });
+  await db.saveReport({ report: record });
+  const update = calls.find(call => call.sql.startsWith('UPDATE reportes'));
+  assert(update);
+  for (const column of columns) { assert(update.sql.includes('`'+column+'` = ?')); assert(update.values.includes(record[column])); }
+  const opened = await db.getReport(42);
+  for(const column of columns) assert.equal(opened.report[column],record[column]);
+  const migration = fs.readFileSync(path.join(__dirname,'../database/migracion_v1_6_0_firmantes.sql'),'utf8');
+  const schema = fs.readFileSync(path.join(__dirname,'../database/instalacion_v1_6_0.sql'),'utf8');
+  assert.doesNotMatch(migration, /\b(DROP|DELETE|UPDATE)\b/i);
+  for(const column of columns) { assert(migration.includes(`ADD COLUMN ${column} VARCHAR(200) NULL`)); assert(schema.includes(`${column} VARCHAR(200) NULL`)); }
+});

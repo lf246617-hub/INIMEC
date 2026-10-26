@@ -832,6 +832,7 @@ const b313DefaultParameters = Object.fromEntries(
   ].map(id => [id, $('#' + id)?.value ?? ''])
 );
 function resetB313Parameters() {
+  if (typeof resetColumnFilters === 'function') resetColumnFilters();
   if (typeof resetTemplateExportFields === 'function')
     resetTemplateExportFields();
   closeNominalMenus();
@@ -1005,7 +1006,8 @@ function updateB313Visibility() {
   b313VisibleRows().forEach(tr => {
     const ok =
       (!material || b313CellValue(tr, 'material') === material) &&
-      (!verdict || b313CellValue(tr, 'verdict') === verdict);
+      (!verdict || b313CellValue(tr, 'verdict') === verdict) &&
+      (typeof matchesB313ColumnFilters !== 'function' || matchesB313ColumnFilters(tr));
     tr.hidden = !ok;
     if (ok) visible++;
   });
