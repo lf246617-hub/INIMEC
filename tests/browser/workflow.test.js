@@ -93,6 +93,25 @@ async function screenshot(page, name, fullPage = true) {
   await page.screenshot({ path: path.join(root, 'test-results', name + '.png'), fullPage, animations: 'disabled' });
 }
 
+async function openColumnFilter(page, table, label) {
+  const buttons = page.locator(`#${table} .column-filter-button`);
+  const index = await buttons.evaluateAll((buttons, label) => buttons.findIndex(b => b.dataset.columnLabel === label), label);
+  assert(index >= 0, 'Columna disponible: ' + label);
+  await buttons.nth(index).click();
+  return page.getByRole('dialog', {name:`Filtro: ${label}`, exact:true});
+}
+async function filterColumnText(page, table, label, query) {
+  const popup = await openColumnFilter(page, table, label);
+  await popup.getByRole('searchbox').fill(query);
+  await popup.getByRole('button', {name:'Aplicar',exact:true}).click();
+}
+async function filterColumnValue(page, table, label, value) {
+  const popup = await openColumnFilter(page, table, label);
+  await popup.getByLabel('Seleccionar todos los resultados', {exact:true}).uncheck();
+  await popup.getByLabel(value, {exact:true}).check();
+  await popup.getByRole('button', {name:'Aplicar',exact:true}).click();
+}
+
 test('Flujo de reporte: captura, catálogo, cálculo, dictamen manual, vista final y reporte independiente', async () => {
   const { page, context, errors } = await openApp();
   try {
@@ -617,7 +636,7 @@ test('Navegación de hoja: flechas y Enter recorren celdas visibles, Tab recorre
     assert.equal(await activeGridCell(page), null, 'Shift+Tab en el borde inicial debe salir de la tabla');
     assert.equal(await rows.count(), 3);
 
-    await page.selectOption('#b313FilterMaterial', 'A-106 Gr. B and A-234 Gr. WPB');
+    await filterColumnValue(page, 'b313Table', 'Espec. De Material', 'A-106 Gr. B and A-234 Gr. WPB');
     assert.equal(await rows.nth(1).isVisible(), false);
     await firstNo.focus();
     await page.keyboard.press('ArrowDown');
@@ -842,7 +861,7 @@ test('La exportación envía todos los elementos y pagina la plantilla en grupos
   const { page, context, errors } = await openApp();
   try {
     await prepareExcelReport(page, 25);
-    await page.selectOption('#b313FilterVerdict', 'NO CUMPLE');
+    await filterColumnValue(page, 'b313Table', 'DICTAMEN', 'NO CUMPLE');
     assert.equal(await page.locator('#b313Rows tr:visible').count(), 1);
     await page.evaluate(() => showSection('preview'));
     await expectSection(page, 'preview');
@@ -872,7 +891,7 @@ test('La exportación envía todos los elementos y pagina la plantilla en grupos
     await page.evaluate(draft => { applyB313Draft(draft); refreshPreview(); }, draft);
     assert.equal(await page.locator('[data-template-field="orden_compra"]').inputValue(), 'OC-EXCEL-01');
     await page.evaluate(() => showSection('b313'));
-    await page.selectOption('#b313FilterVerdict', 'NO CUMPLE');
+    await filterColumnValue(page, 'b313Table', 'DICTAMEN', 'NO CUMPLE');
     assert.equal(await page.locator('#b313Rows tr:visible').count(), 1);
     await page.evaluate(() => showSection('preview'));
     await page.click('#printReport');
@@ -1106,7 +1125,7 @@ test('Menú de tres entradas, pasos directos, firmantes por reporte y filtros co
     const before = await page.evaluate(() => ({ rows: collectB313Draft().rows, results: baseCalculateB313().map(r => [r.tb,r.vcS,r.vcL,r.life,r.nextDate,r.retireDate,r.pmpo,r.verdict]) }));
     const labels = ['No.', 'ELEMENTO', 'D (NPS, pulg.)'];
     const queries = ['E-00', 'eLeMeNtO 2', '2'];
-    for(let i=0;i<labels.length;i++) await page.getByRole('textbox', { name: `Filtrar ${labels[i]}`, exact:true }).fill(queries[i]);
+    for(let i=0;i<labels.length;i++) await filterColumnText(page, 'b313Table', labels[i], queries[i]);
     assert.equal(await page.locator('#b313Rows tr:visible').count(), 1);
     assert.equal(await page.locator('#b313Rows tr:visible [data-key="no"]').inputValue(), 'E-002');
     const after = await page.evaluate(() => ({ rows: collectB313Draft().rows, results: baseCalculateB313().map(r => [r.tb,r.vcS,r.vcL,r.life,r.nextDate,r.retireDate,r.pmpo,r.verdict]) }));
@@ -1204,6 +1223,71 @@ test('Ediciones de años recalculan solamente su fila, equivalen al cálculo com
     await page.locator('#b313Rows tr').nth(4).evaluate(row=>{row.dataset.testRow='renumber';});
     await page.locator('[data-test-row="renumber"] [data-key="no"]').fill('E-2');
     assert.deepEqual(await numbers(),['E-001','E-002','E-2','E-003','E-4','E-9','E-10']);
+    assert.deepEqual(errors,[]);
+  } finally {await context.close();}
+});
+
+test('Autofiltros de encabezado en ambas tablas: selección múltiple, vacíos, cancelar y guardado completo', async () => {
+  const {page,context,errors}=await openApp({viewport:{width:900,height:760}});
+  try {
+    await prepareExcelReport(page,3);
+    assert.equal(await page.locator('#b313FilterMaterial, #b313FilterVerdict, .b313-column-filters').count(),0);
+    assert.equal(await page.locator('#b313Table .column-filter-button').count(),26);
+    assert.equal(await page.locator('#catalogTable .column-filter-button').count(),4);
+    const original=await page.evaluate(()=>({draft:collectB313Draft(),results:baseCalculateB313().map(r=>[r.tb,r.vcS,r.vcL,r.life,r.pmpo,r.verdict])}));
+    let popup=await openColumnFilter(page,'b313Table','No.');
+    await popup.getByLabel('Seleccionar todos los resultados',{exact:true}).uncheck();
+    await popup.getByLabel('E-001',{exact:true}).check();
+    await popup.getByLabel('E-003',{exact:true}).check();
+    await popup.getByRole('button',{name:'Aplicar',exact:true}).click();
+    assert.equal(await page.locator('#b313Rows tr:visible').count(),2);
+    assert.equal(await page.locator('#b313Table .is-filtered').count(),1);
+    popup=await openColumnFilter(page,'b313Table','No.');
+    await popup.getByRole('searchbox').fill('inexistente');
+    await popup.getByRole('button',{name:'Cancelar',exact:true}).click();
+    assert.equal(await page.locator('#b313Rows tr:visible').count(),2);
+    popup=await openColumnFilter(page,'b313Table','No.');
+    assert.equal(await popup.getByLabel('E-001',{exact:true}).isChecked(),true);
+    assert.equal(await popup.getByLabel('E-002',{exact:true}).isChecked(),false);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.column-filter-popup').count(),0);
+    assert.equal(await page.locator('#b313Table .column-filter-button').first().evaluate(b=>b===document.activeElement),true);
+    await page.click('#b313ResetFilters');
+    for (const theme of ['light','dark']) {
+      await chooseTheme(page,theme);
+      popup=await openColumnFilter(page,'b313Table','Año de construcción');
+      const rect=await popup.boundingBox();
+      assert(rect.x>=0 && rect.y>=0 && rect.x+rect.width<=900 && rect.y+rect.height<=760);
+      const colors=await renderedColors(popup.locator('.column-filter-title'));
+      assert(contrastRatio(colors.foreground,colors.background)>=4.5);
+      await screenshot(page,`filtro-columna-${theme}`,false);
+      await page.keyboard.press('Escape');
+    }
+    const after=await page.evaluate(()=>({draft:collectB313Draft(),results:baseCalculateB313().map(r=>[r.tb,r.vcS,r.vcL,r.life,r.pmpo,r.verdict])}));
+    assert.deepEqual(after,original);
+    await page.evaluate(async()=>{
+      showSection('catalogo'); await loadB313Catalog();
+      const body=document.querySelector('#catalogTable tbody'); body.replaceChildren();
+      for(const [no,name,nps,material] of [['E-1','Tubo',2,'Acero'],['E-2','tubo',2,''],['E-3','Codo',4,'Acero'],['E-4','Tubo',2,'Acero']]) body.append(catalogRow({no_elemento:no,elemento:name,diametro_nominal_pulg:nps,especificacion_material:material}));
+      updateCatalogCount();
+    });
+    await filterColumnValue(page,'catalogTable','Espec. de Material','(Vacías)');
+    assert.equal(await page.locator('#catalogTable tbody tr:visible [data-field="no_elemento"]').inputValue(),'E-2');
+    await page.click('#catalogResetFilters');
+    for(const [label,query] of [['No.','e-'],['Elemento','TuBo'],['D (Pulg.)','2'],['Espec. de Material','acer']]) await filterColumnText(page,'catalogTable',label,query);
+    assert.equal(await page.locator('#catalogTable tbody tr:visible').count(),2);
+    assert.equal(await page.locator('#catalogTable .is-filtered').count(),4);
+    await page.locator('#catalogTable tbody tr:visible [data-field="elemento"]').first().focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(()=>document.activeElement.closest('tr').querySelector('[data-field="no_elemento"]').value),'E-4','Enter salta filas ocultas');
+    popup=await openColumnFilter(page,'catalogTable','Espec. de Material');
+    await popup.getByRole('button',{name:'Borrar filtro de esta columna',exact:true}).click();
+    assert.equal(await page.locator('#catalogTable tbody tr:visible').count(),3);
+    await page.click('#continueB313'); await expectSection(page,'b313');
+    const stored=await page.evaluate(()=>window.inimec.listReportB313Catalog(currentReportId));
+    assert.equal(stored.length,4,'Guardar incluye también las filas ocultas');
+    await page.evaluate(()=>resetEditor());
+    assert.equal(await page.locator('.column-filter-button.is-filtered').count(),0);
     assert.deepEqual(errors,[]);
   } finally {await context.close();}
 });

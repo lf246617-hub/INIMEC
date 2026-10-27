@@ -173,3 +173,25 @@ Las pruebas de base comprueban SQL parametrizado, firma histórica, transacción
 conjunta de JSON y años normalizados y rollback ante fallos. **Usan conexiones
 simuladas:** no se ejecutaron migraciones ni se comprobó MySQL/XAMPP real.
 La aceptación con la base y el escritorio Windows del usuario queda pendiente.
+
+## Revisión 1.7.1 · Filtros en encabezados
+
+`npm ci` y `INIMEC_CHROMIUM_PATH=/usr/bin/chromium npm run validate` terminaron
+correctamente: sintaxis y ensamblado válidos, **63 pruebas Node y 16 pruebas de
+interfaz**, sin fallos ni omisiones. No se añadieron dependencias.
+
+Se probaron filtros por encabezado en cálculos y en Elementos (paso 2), búsqueda
+parcial sin distinguir mayúsculas, selección múltiple, valores vacíos, combinación
+de cuatro columnas, indicador activo, borrado individual/global, cancelación y
+Escape con devolución del foco. Enter en el paso 2 salta filas ocultas. Se verificó
+que los valores, resultados, borradores, guardado y exportación conservan todas
+las filas. Los filtros se limpian al iniciar otro reporte.
+
+Se revisaron capturas de ambos temas y se verificaron contraste y límites del
+panel desplegable en una ventana de 900 × 760. El panel no queda recortado por
+el desplazamiento de la tabla. Las capturas locales están en `test-results/`.
+
+El motor, la línea base de cálculo, los SQL y la plantilla original no tienen
+cambios. Las pruebas usan IPC simulado y Chromium; no se ejecutó MySQL real ni
+se probó la ventana nativa de Electron en Windows. No hay cambios de esquema ni
+migraciones que ejecutar para pasar de 1.7.0 a 1.7.1.

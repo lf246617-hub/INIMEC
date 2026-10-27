@@ -401,7 +401,6 @@ function addB313Row(values = {}) {
   $('#b313Rows').appendChild(tr);
   sortElementsNumerically();
   syncStructuralControl(tr);
-  if (typeof b313RefreshMaterials === 'function') b313RefreshMaterials();
   if (values.smys === undefined || values.smys === null || values.smys === '') {
     syncRowAllowableStress(tr);
   }
@@ -861,15 +860,10 @@ function resetB313Parameters() {
 }
 function applyB313Draft(d) {
   resetB313Parameters();
-  if (document.getElementById('b313FilterMaterial'))
-    document.getElementById('b313FilterMaterial').value = '';
-  if (document.getElementById('b313FilterVerdict'))
-    document.getElementById('b313FilterVerdict').value = '';
   if (typeof b313ManualSort === 'function') b313ManualSort();
   if (!d) {
     if (typeof syncHeaderCalculation === 'function') syncHeaderCalculation();
     $('#b313Rows').replaceChildren();
-    b313RefreshMaterials();
     updateB313Count();
     return;
   }
@@ -881,7 +875,6 @@ function applyB313Draft(d) {
     applyTemplateExportFields(d.template || {}, d.fields || {});
   $('#b313Rows').replaceChildren();
   (d.rows || []).forEach(v => addB313Row(v));
-  b313RefreshMaterials();
   updateB313Count();
   if (d.rows?.length) baseCalculateB313(); // sin provocar guardado durante la recuperación
 }
@@ -994,34 +987,10 @@ function b313CellValue(tr, key) {
 function b313VisibleRows() {
   return [...document.querySelectorAll('#b313Rows tr')];
 }
-function b313NaturalCompare(a, b) {
-  return a.localeCompare(b, 'es', { numeric: true, sensitivity: 'base' });
-}
-function b313RefreshMaterials() {
-  const sel = document.getElementById('b313FilterMaterial');
-  if (!sel) return;
-  const previous = sel.value;
-  const materials = [
-    ...new Set(
-      b313VisibleRows()
-        .map(tr => b313CellValue(tr, 'material'))
-        .filter(Boolean)
-    )
-  ].sort(b313NaturalCompare);
-  sel.replaceChildren(
-    new Option('Todos los materiales', ''),
-    ...materials.map(m => new Option(m, m))
-  );
-  sel.value = materials.includes(previous) ? previous : '';
-}
 function updateB313Visibility() {
-  const material = document.getElementById('b313FilterMaterial')?.value || '';
-  const verdict = document.getElementById('b313FilterVerdict')?.value || '';
   let visible = 0;
   b313VisibleRows().forEach(tr => {
     const ok =
-      (!material || b313CellValue(tr, 'material') === material) &&
-      (!verdict || b313CellValue(tr, 'verdict') === verdict) &&
       (typeof matchesB313ColumnFilters !== 'function' || matchesB313ColumnFilters(tr));
     tr.hidden = !ok;
     if (ok) visible++;
@@ -1061,27 +1030,17 @@ document.getElementById('b313SortDirection')?.addEventListener('click', e => {
   e.currentTarget.textContent = descending ? '↓ Descendente' : '↑ Ascendente';
   b313SortRows();
 });
-for (const id of ['b313FilterMaterial', 'b313FilterVerdict'])
-  document.getElementById(id)?.addEventListener('change', updateB313Visibility);
-document.getElementById('b313ResetFilters')?.addEventListener('click', () => {
-  document.getElementById('b313FilterMaterial').value = '';
-  document.getElementById('b313FilterVerdict').value = '';
-  updateB313Visibility();
-});
 document.getElementById('b313Rows')?.addEventListener('input', e => {
-  if (e.target.matches('[data-key="material"]')) b313RefreshMaterials();
   updateB313Visibility();
 });
 document.getElementById('b313Rows')?.addEventListener('change', e => {
-  if (e.target.matches('[data-key="material"]')) b313RefreshMaterials();
   updateB313Visibility();
 });
 let b313Dragging = null;
 document.getElementById('b313Rows')?.addEventListener('dragstart', e => {
   if (!e.target.closest('.b313-drag-handle')) return;
   if (
-    document.getElementById('b313FilterMaterial')?.value ||
-    document.getElementById('b313FilterVerdict')?.value
+    b313VisibleRows().some(row => row.hidden)
   ) {
     e.preventDefault();
     toast('Muestra todos los elementos antes de arrastrar.', true);

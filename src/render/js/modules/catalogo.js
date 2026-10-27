@@ -57,7 +57,7 @@ $('#catalogTable')?.addEventListener('keydown', e => {
   if (!input || e.key !== 'Enter') return;
   e.preventDefault();
   const tr = input.closest('tr');
-  const rows = [...$('#catalogTable tbody').children];
+  const rows = [...$('#catalogTable tbody').children].filter(row => !row.hidden);
   const idx = rows.indexOf(tr);
   if (idx === rows.length - 1) {
     const fresh = catalogRow();

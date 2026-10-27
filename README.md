@@ -2,7 +2,7 @@
 
 Aplicación de escritorio Electron para capturar reportes de integridad mecánica,
 organizar elementos y consultar cálculos B31.3. Interfaz en español, temas claro y
-oscuro y exportación del reporte. Versión de mantenimiento: **1.7.0**.
+oscuro y exportación del reporte. Versión de mantenimiento: **1.7.1**.
 
 ## Desarrollo
 
@@ -125,3 +125,14 @@ Consulta [Catálogo global, años por elemento y orden numérico](docs/CAMBIOS_1
 Antes de usar esta versión, respalda la base y aplica la migración 1.7.0 después
 de la 1.6.0 si esta última aún no está instalada. La aplicación no ejecuta SQL de
 migración automáticamente. El documento incluye las rutas y el orden de instalación.
+
+## Actualización 1.7.1: filtros en encabezados
+
+En Elementos (paso 2) y Elementos y resultados, cada encabezado de datos tiene
+un botón de filtro. Permite buscar, seleccionar varios valores o celdas vacías,
+aplicar o cancelar, y borrar el filtro de esa columna. Los filtros se combinan;
+**Limpiar todos los filtros** recupera todas las filas. El guardado y el Excel
+incluyen las filas ocultas. Consulta [Cambios 1.7.1](docs/CAMBIOS_1_7_1.md).
+
+Si ya instalaste 1.7.0, esta actualización no requiere ejecutar SQL ni migraciones.
+Actualiza los archivos y ejecuta `npm ci` y `npm start` desde la carpeta del proyecto.
