@@ -138,7 +138,7 @@
     }
     // No emitir input/change: dispararían autocompletados asíncronos al cancelar.
     // El cálculo actualiza resultados y programa el guardado del estado restaurado.
-    if (typeof window.calculateB313 === 'function') window.calculateB313();
+    if (typeof window.calculateB313 === 'function') window.calculateB313(['previousYear','buildYear'].includes(controlFor(cell)?.dataset.key) ? snapshot.row : null);
     focusCell(cell);
   }
   function verticalCell(cell, direction) {

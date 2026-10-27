@@ -2,7 +2,7 @@
 
 Aplicación de escritorio Electron para capturar reportes de integridad mecánica,
 organizar elementos y consultar cálculos B31.3. Interfaz en español, temas claro y
-oscuro y exportación del reporte. Versión de mantenimiento: **1.6.0**.
+oscuro y exportación del reporte. Versión de mantenimiento: **1.7.0**.
 
 ## Desarrollo
 
@@ -63,7 +63,9 @@ técnicas del ZIP se conservan; las notas anteriores están en `docs/historial/`
 
 E y los años de inspección previa y construcción pueden modificarse por fila.
 Los datos generales sirven como valores iniciales; una celda editada conserva su
-valor, incluso si se cambia después el dato general. Consulta
+valor, incluso si se cambia después el dato general. Desde 1.7.0, los años vacíos
+usan el valor general correspondiente; editar un año recalcula solo esa fila.
+Los elementos se ordenan automáticamente por su número (E-9 antes de E-10). Consulta
 [los cambios 1.3.2](docs/CAMBIOS_1_3_2.md) para compatibilidad con borradores anteriores.
 
 En la tabla, las flechas mueven entre celdas; Enter baja y Shift+Enter sube en la
@@ -80,12 +82,13 @@ cuando cambien otros datos. El modo se conserva en los borradores. Consulta
 
 ## Datos generales y Excel editable con la plantilla original
 
-**Datos generales** contiene los 19 campos editables del encabezado de
-`PLANTILLA.xlsx`. En **Reporte final**, **Completar datos de la plantilla** muestra
+**Datos generales** contiene únicamente los 16 campos solicitados, en su orden.
+En **Reporte final**, **Completar datos de la plantilla** muestra
 los mismos campos y valores: los cambios se reflejan en ambas pantallas. Las
-presiones kg/cm²/PSI y las temperaturas °C/°F se convierten entre sí; el número de
-hoja y el total se calculan automáticamente. Las observaciones y firmas tienen
-su propio apartado al final.
+presiones kg/cm²/PSI y las temperaturas °C/°F conservan sus conversiones internas;
+los valores de HOJA / DE quedan vacíos. El catálogo global se administra en
+**Firmantes**; cada reporte escoge una persona por rol en el paso situado debajo
+de **Elementos y resultados**. Las observaciones tienen su apartado al final.
 
 La vista previa reproduce la cuadrícula, las combinaciones, los estilos y las
 imágenes extraídos de la plantilla. **Guardar Excel** rellena una copia editable,
@@ -116,8 +119,9 @@ Si no aparece, descarga el repositorio completo de GitHub mediante **Code →
 Download ZIP** y descomprímelo. Entra en la carpeta extraída que contiene ese
 archivo. No crees otro `package.json` con `npm init` para resolver el error.
 
-## Actualización 1.6.0
+## Actualización 1.7.0
 
-Consulta [Menú, firmantes y filtros](docs/CAMBIOS_1_6_0.md). Antes de guardar
-reportes con esta versión, aplica la migración de las doce columnas de firmantes
-sobre la base respaldada. La aplicación no la ejecuta automáticamente.
+Consulta [Catálogo global, años por elemento y orden numérico](docs/CAMBIOS_1_7_0.md).
+Antes de usar esta versión, respalda la base y aplica la migración 1.7.0 después
+de la 1.6.0 si esta última aún no está instalada. La aplicación no ejecuta SQL de
+migración automáticamente. El documento incluye las rutas y el orden de instalación.

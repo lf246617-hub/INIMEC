@@ -41,9 +41,10 @@ Pantallas → preload → IPC → consultas parametrizadas → MySQL
 Motor de cálculo puro → resultados → previsualización / borrador por reporte
 ```
 
-El renderer no dispone de Node ni accede directamente a MySQL. Los datos de
-catálogo y borrador se identifican por reporte; se conservan los contratos de
-persistencia anteriores. La API simulada existe exclusivamente en las pruebas.
+El renderer no dispone de Node ni accede directamente a MySQL. El catálogo de
+elementos y el borrador se identifican por reporte; el catálogo de firmantes es
+global. Cada reporte guarda cuatro IDs y una copia histórica de sus firmas.
+La API simulada existe exclusivamente en las pruebas.
 
 ## Criterios de mantenimiento
 
@@ -58,8 +59,9 @@ son una aceptación adicional: consultar `tests/README.md`.
 
 ## Exportación con plantilla original
 
-`src/render/js/data/template-header-fields.js` declara los 19 campos editables
-del encabezado original y sus celdas. `modules/template-header.js` genera los
+`src/render/js/data/template-header-fields.js` declara los campos del encabezado
+y sus celdas: 16 visibles y tres fuentes ocultas conservadas por compatibilidad
+(servicio, PSI y °F). `modules/template-header.js` genera los
 controles de Datos generales y su copia en Completar datos de la plantilla,
 sincroniza sus valores y convierte las parejas de presión y temperatura. Los
 campos antiguos que dejan de mostrarse se conservan al editar reportes existentes.
@@ -82,5 +84,7 @@ actual de exportación no los invoca ni genera PDF.
 
 Los valores de plantilla se añaden a `draft.template` en el JSON ya existente,
 con recuperación de los borradores anteriores. Las observaciones y las firmas
-permanecen separadas de la captura del encabezado. La exportación no ejecuta SQL;
-no cambian las consultas ni el esquema de persistencia.
+permanecen separadas de la captura del encabezado. La exportación no ejecuta SQL.
+La migración 1.7.0 agrega el catálogo global y los años por elemento. El guardado
+del borrador escribe JSON y años normalizados en una misma transacción; el JSON
+sigue siendo la fuente de recuperación, compatible con borradores anteriores.

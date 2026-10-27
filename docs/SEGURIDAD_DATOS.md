@@ -1,7 +1,7 @@
 # Protección de la base de datos
 
 Esta entrega no conecta ni modifica una base de datos real. Los siete archivos
-`database/*.sql` se conservan byte por byte respecto del ZIP recibido. Sus hashes
+SQL originales de `database/` se conservan byte por byte respecto del ZIP recibido. Sus hashes
 están en `sql-original-sha256.json` para poder comprobarlo.
 
 ## Cambio en el código de acceso a datos
@@ -16,8 +16,8 @@ reintentarse tras corregirlos.
 
 Las consultas normales de guardado siguen escribiendo los datos que el usuario
 edita. Esta protección evita migraciones automáticas; no convierte la aplicación
-en una herramienta de solo lectura. No se cambiaron los nombres de tablas,
-columnas, formatos de borrador ni el esquema de datos.
+en una herramienta de solo lectura. Las migraciones explícitas de 1.6.0 y 1.7.0
+se describen abajo; no se renombraron las tablas ni las columnas existentes.
 
 ## Antes de conectar una base existente
 
@@ -55,3 +55,15 @@ La migración nueva añade doce columnas opcionales a reportes. Está preparada,
 pero no fue ejecutada sobre una base real. El esquema actualizado para nuevas
 instalaciones se conserva en instalacion_v1_6_0.sql, separado de los siete SQL
 históricos. Consulta [instrucciones y alcance](CAMBIOS_1_6_0.md).
+
+## Catálogo y años autorizados en 1.7.0
+
+Se prepara `migracion_v1_7_0_catalogo_firmantes_anios.sql` para instalaciones que
+ya tengan 1.6.0. Añade `firmantes_catalogo`, `reporte_elemento_anios` y cuatro IDs
+opcionales en `reportes`. Migra los firmantes antiguos al catálogo sin eliminar
+sus nombres, puestos ni empresas del reporte. Eliminar una persona desde la
+aplicación la desactiva para nuevas selecciones y conserva los reportes previos.
+
+Los años por fila se guardan junto con el borrador en una transacción. El esquema
+para instalaciones nuevas es `instalacion_v1_7_0.sql`. No se ejecutó ninguna de
+estas migraciones sobre una base real. Véanse los pasos en [Cambios 1.7.0](CAMBIOS_1_7_0.md).

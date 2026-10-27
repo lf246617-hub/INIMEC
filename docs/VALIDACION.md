@@ -149,3 +149,27 @@ Se añadieron JSZip y xmldom para conservar el paquete OOXML. El lock actualiza
 Electron a 44.9.3 y undici dentro de sus rangos compatibles para corregir avisos
 del registro; `npm audit` terminó sin vulnerabilidades reportadas. El binario de
 Electron se reinstaló con la verificación de integridad oficial activa.
+
+## Revisión 1.7.0 · 26 de octubre de 2026
+
+`npm ci` y `INIMEC_CHROMIUM_PATH=/usr/bin/chromium npm run validate` terminaron
+correctamente: sintaxis y ensamblado válidos, **63 pruebas Node y 15 pruebas de
+interfaz**, sin fallos ni omisiones. No se añadieron dependencias.
+
+La regresión mantiene los 256 casos × 2 modos × 21 resultados sin modificar la
+línea base ni los archivos del motor de dominio. Los siete SQL originales y
+`assets/templates/PLANTILLA.xlsx` conservan sus bytes.
+
+La cobertura nueva comprueba CRUD del catálogo global, varios candidatos por rol,
+selección individual, recuperación del reporte, independencia entre reportes,
+conservación histórica al eliminar una persona y validación del rol en el servidor.
+Comprueba además las 16 etiquetas visibles en su orden, HOJA / DE vacío en Excel
+y vista previa, orden numérico al insertar y renumerar, prioridad de años por fila
+y uso del general ante celdas vacías. Una prueba instrumenta el motor para verificar
+que editar un año solo lo invoca para esa fila y compara su resultado con el del
+cálculo completo. Se mantienen las pruebas de filtros combinados y navegación.
+
+Las pruebas de base comprueban SQL parametrizado, firma histórica, transacción
+conjunta de JSON y años normalizados y rollback ante fallos. **Usan conexiones
+simuladas:** no se ejecutaron migraciones ni se comprobó MySQL/XAMPP real.
+La aceptación con la base y el escritorio Windows del usuario queda pendiente.

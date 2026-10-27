@@ -93,8 +93,8 @@ test('Exportación de 1, 15, 16, 25, 45 y 46 elementos mantiene 15 por hoja y li
       assert.equal(data.cell(sheet, 'E8').value, request.report.numero_reporte);
       assert.equal(data.cell(sheet, 'D9').value, request.report.cliente);
       assert.equal(data.cell(sheet, 'O9').value, request.report.udc);
-      assert.equal(data.cell(sheet, 'V8').value, pageIndex + 1);
-      assert.equal(data.cell(sheet, 'Y8').value, data.sheets.length);
+      assert.equal(data.cell(sheet, 'V8').value, '');
+      assert.equal(data.cell(sheet, 'Y8').value, '');
       for (let offset = 0; offset < 15; offset++) {
         const index = pageIndex * 15 + offset;
         const row = 28 + offset;

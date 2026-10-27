@@ -1,22 +1,23 @@
-# Exportación con PLANTILLA.xlsx · 1.5.0
+# Exportación con PLANTILLA.xlsx · 1.7.0
 
 ## Uso
 
-1. En **Datos generales**, capturar los 19 campos del encabezado original. El
-   número de hoja y el total son automáticos. No se solicitan contrato, TAG,
+1. En **Datos generales**, capturar los 16 campos solicitados del encabezado. El
+   número de hoja y el total quedan vacíos. No se solicitan contrato, TAG,
    isométrico ni otras fechas que no aparezcan en ese encabezado.
-2. Capturar los elementos y revisar los cálculos.
+2. Capturar los elementos y revisar los cálculos. Debajo de **Elementos y
+   resultados**, escoger una persona por rol en **Firmantes del reporte**.
 3. En **Reporte final**, revisar la vista de la plantilla. **Completar datos de
    la plantilla** presenta exactamente los mismos campos de Datos generales;
    permite corregirlos sin regresar y mantiene ambas pantallas sincronizadas.
-   Las observaciones están en su desplegable y los cuatro firmantes se editan
-   en la sección **Firmantes** del menú.
+   Las observaciones están en su desplegable. La sección **Firmantes** del menú
+   administra el catálogo global de personas, común a todos los reportes.
 4. Pulsar **Guardar Excel** y elegir el destino `.xlsx`. Esta versión genera
    únicamente el Excel editable. **Abrir Excel al terminar** abre la copia con
    la aplicación asociada; también puede usarse **Abrir Excel generado**.
 
-Las presiones kg/cm²/PSI y las temperaturas °C/°F se convierten al editar cualquiera
-de las dos unidades. PSI se muestra con dos decimales y conserva la precisión para
+El encabezado captura presión en kg/cm² y temperatura en °C; conserva las
+conversiones internas a PSI y °F. PSI se muestra con dos decimales y conserva la precisión para
 los cálculos. Un dato que se borra permanece vacío, sin recuperar un alias antiguo.
 Los valores generales de presión y construcción se comparten con el panel de
 cálculo; las ediciones independientes por elemento conservan su prioridad.
@@ -28,7 +29,7 @@ Los logotipos de la vista de datos también se extraen de ese archivo original.
 ## Quince elementos por hoja
 
 Cada hoja conserva las 15 filas de captura originales, de la 28 a la 42. Los
-encabezados se repiten y se rellenan los indicadores **HOJA / DE**:
+encabezados se repiten; los valores **HOJA / DE** quedan vacíos en todas las hojas:
 
 | Elementos | Hojas | Distribución |
 | --- | --- | --- |
@@ -58,7 +59,7 @@ El mapeo está en `src/export/template-map.js`. Encabezados principales:
 
 | Celda | Dato |
 | --- | --- |
-| E8 / S8 / V8 / Y8 | Reporte / fecha / hoja actual / total |
+| E8 / S8 / V8 / Y8 | Reporte / fecha / vacío / vacío |
 | D9 / K9 / O9 / U9 | Cliente / orden de trabajo / UDC / norma |
 | E10 / T10 | Línea / orden de compra |
 | E11 / M11 / R11 | Instalación / localización / servicio |
@@ -107,8 +108,10 @@ JSON de borrador existente. Guardar Datos generales también guarda ese borrador
 incluida la orden de compra que no tiene columna propia en el esquema recibido.
 Se recuperan los borradores de 1.4.0 y los parámetros de versiones anteriores.
 Los datos heredados que dejaron de mostrarse se conservan al guardar el reporte.
-La versión 1.6.0 añade doce columnas de firmantes mediante una migración
-explícita; consulta [los cambios](CAMBIOS_1_6_0.md).
+Los firmantes se guardan en el reporte con su ID y copia de nombre, puesto y
+empresa; editar o eliminar personas del catálogo no cambia firmas de reportes
+ya guardados. Un rol sin selección conserva su etiqueta y los espacios vacíos.
+Consulta la [migración 1.7.0](CAMBIOS_1_7_0.md).
 
 Las pruebas de interfaz verifican captura, corrección final, sincronización,
 conversión, recuperación y separación entre reportes con una API simulada. Las

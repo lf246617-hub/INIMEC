@@ -357,7 +357,8 @@ function addB313Row(values = {}) {
             tr.dataset.manualNominal = '';
             recommendNominalFromInspection(tr);
           }
-          calculateB313();
+          if (key === 'no') sortElementsNumerically();
+          calculateB313(['previousYear', 'buildYear'].includes(key) ? tr : null);
           scheduleB313Save();
         });
         input.addEventListener('change', () => {
@@ -372,7 +373,8 @@ function addB313Row(values = {}) {
             tr.dataset.manualNominal = '';
             recommendNominalFromInspection(tr);
           }
-          calculateB313();
+          if (key === 'no') sortElementsNumerically();
+          calculateB313(['previousYear', 'buildYear'].includes(key) ? tr : null);
           scheduleB313Save();
         });
       }
@@ -388,15 +390,16 @@ function addB313Row(values = {}) {
   del.addEventListener('click', () => deleteB313Row(tr));
   const grip = document.createElement('span');
   grip.className = 'b313-drag-handle';
-  grip.draggable = true;
+  grip.draggable = false;
   grip.tabIndex = 0;
-  grip.textContent = '⠿';
-  grip.title = 'Arrastrar para cambiar el orden de esta fila';
-  grip.setAttribute('aria-label', 'Arrastrar elemento para ordenar');
+  grip.textContent = '↕';
+  grip.title = 'Orden automático por número de elemento';
+  grip.setAttribute('aria-label', 'Orden automático por número');
   action.appendChild(grip);
   action.appendChild(del);
   tr.insertBefore(action, tr.firstChild);
   $('#b313Rows').appendChild(tr);
+  sortElementsNumerically();
   syncStructuralControl(tr);
   if (typeof b313RefreshMaterials === 'function') b313RefreshMaterials();
   if (values.smys === undefined || values.smys === null || values.smys === '') {
@@ -593,7 +596,9 @@ function setResult(tr, key, value, cls = '') {
   td.classList.add(...focusClasses);
 }
 // ASME B31.3, ecuación de espesor por presión interna: ver motor de dominio.
-function calculateB313() {
+const b313ResultCache = new WeakMap();
+function calculateB313(targetRow = null) {
+  if (!targetRow) sortElementsNumerically();
   const pressure = readPressurePsi(),
     pressureKg = readPressureField('b313_pressure_kg'),
     lastDate = $('#b313_last_date').value,
@@ -601,6 +606,12 @@ function calculateB313() {
   let rows = [],
     issues = [];
   $$('#b313Rows tr').forEach((tr, idx) => {
+    if (targetRow && tr !== targetRow) {
+      const cached = b313ResultCache.get(tr);
+      if (cached) { rows.push(cached.result); issues.push(...cached.issues); }
+      return;
+    }
+    const issueStart = issues.length;
     const v = {};
     tr.querySelectorAll('input[data-key],select[data-key]').forEach(i => {
       if (i.dataset.key === 'previous') {
@@ -615,6 +626,9 @@ function calculateB313() {
               : Number(i.value)
             : i.value;
     });
+    for (const key of ['previousYear', 'buildYear']) {
+      if (tr.querySelector(`[data-key="${key}"]`).value.trim() === '') delete v[key];
+    }
     v.manualStruct = tr.dataset.manualStruct === '1';
     const result = calculateB313Element(v, {
       pressure,
@@ -719,6 +733,7 @@ function calculateB313() {
       retireDate,
       verdict
     });
+    b313ResultCache.set(tr, { result: rows.at(-1), issues: issues.slice(issueStart) });
   });
   const complete = rows.filter(r => Number.isFinite(r.tb));
   $('#b313Summary').innerHTML =
@@ -965,8 +980,8 @@ $('#b313Save')?.addEventListener('click', async () => {
   }
 });
 const baseCalculateB313 = calculateB313;
-calculateB313 = function () {
-  const result = baseCalculateB313();
+calculateB313 = function (targetRow = null) {
+  const result = baseCalculateB313(targetRow);
   updateB313Visibility();
   scheduleB313Save();
   return result;
@@ -1015,31 +1030,20 @@ function updateB313Visibility() {
   if (counter)
     counter.textContent = `${visible} de ${b313VisibleRows().length} visibles`;
 }
-function b313SortRows() {
-  const key = document.getElementById('b313Sort')?.value;
-  if (!key || key === 'manual') return;
-  const direction =
-    document.getElementById('b313SortDirection')?.dataset.direction === 'desc'
-      ? -1
-      : 1;
+function sortElementsNumerically() {
   const body = document.getElementById('b313Rows');
-  const rows = b313VisibleRows();
-  rows.sort((a, b) => {
-    const av = b313CellValue(a, key),
-      bv = b313CellValue(b, key);
-    if (key === 'nps') {
-      const na = Number(av.replace(',', '.')),
-        nb = Number(bv.replace(',', '.'));
-      if (!av || !bv) return !av ? (!bv ? 0 : 1) : -1;
-      if (Number.isFinite(na) && Number.isFinite(nb))
-        return direction * (na - nb);
-    }
-    return direction * b313NaturalCompare(av, bv);
+  const rows = [...body.children];
+  const numeric = row => { const match = b313CellValue(row,'no').match(/\d+/g); return match ? Number(match.at(-1)) : Infinity; };
+  const active = document.activeElement;
+  const sorted = rows.slice().sort((a,b) => {
+    const left = numeric(a), right = numeric(b);
+    if (left !== right) return left - right;
+    return 0;
   });
-  body.append(...rows);
-  calculateB313();
-  updateB313Visibility();
+  sorted.forEach((row,index) => { if (body.children[index] !== row) { if (body.moveBefore) body.moveBefore(row, body.children[index] || null); else body.insertBefore(row, body.children[index] || null); } });
+  if (active && body.contains(active) && document.activeElement !== active) active.focus({preventScroll:true});
 }
+function b313SortRows() { sortElementsNumerically(); updateB313Visibility(); }
 function b313ManualSort() {
   const sort = document.getElementById('b313Sort');
   if (sort) sort.value = 'manual';

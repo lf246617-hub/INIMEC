@@ -1,50 +1,100 @@
-// Únicos campos de captura del encabezado original (A8:Z13).
-// HOJA / DE se calculan al distribuir los elementos.
 const templateHeaderFields = Object.freeze([
   {
     key: 'numero_reporte',
-    label: 'Número de reporte',
+    label: 'REPORTE No.:',
     cell: 'E8',
     required: true
   },
   {
-    key: 'fecha_reporte',
-    label: 'Fecha del reporte',
-    cell: 'S8',
-    type: 'date'
+    key: 'cliente',
+    label: 'CLIENTE:',
+    cell: 'D9'
   },
-  { key: 'cliente', label: 'Cliente', cell: 'D9' },
-  { key: 'orden_trabajo', label: 'Orden de trabajo', cell: 'K9' },
-  { key: 'udc', label: 'UDC', cell: 'O9' },
   {
-    key: 'norma_referencia',
-    label: 'Norma de referencia',
-    cell: 'U9',
-    initial: 'ASME B31.3'
+    key: 'nombre_linea',
+    label: 'NOMBRE DE LA LÍNEA:',
+    cell: 'E10'
   },
-  { key: 'nombre_linea', label: 'Nombre de la línea', cell: 'E10' },
-  { key: 'orden_compra', label: 'Orden de compra', cell: 'T10' },
-  { key: 'instalacion', label: 'Instalación', cell: 'E11' },
-  { key: 'localizacion', label: 'Localización', cell: 'M11' },
-  { key: 'fluido_servicio', label: 'Servicio', cell: 'R11' },
+  {
+    key: 'instalacion',
+    label: 'INSTALACIÓN:',
+    cell: 'E11'
+  },
   {
     key: 'descripcion_obra',
-    label: 'Descripción de la obra',
+    label: 'DESCRIPCIÓN DE LA OBRA:',
     cell: 'E12',
     type: 'textarea'
   },
-  { key: 'area_contractual', label: 'Área contractual', cell: 'X12' },
   {
     key: 'diametro_nominal_nps',
-    label: 'Diámetro nominal (NPS, pulg.)',
+    label: 'DIÁMETRO NOMINAL:',
     cell: 'D13'
   },
   {
+    key: 'orden_trabajo',
+    label: 'ORDEN DE TRABAJO:',
+    cell: 'K9'
+  },
+  {
     key: 'pressureKg',
-    label: 'Presión máxima de operación (kg/cm²)',
+    label: 'PRESIÓN MAX. DE OPERACIÓN:',
     cell: 'J13',
     type: 'number',
     min: '0'
+  },
+  {
+    key: 'localizacion',
+    label: 'LOCALIZACIÓN:',
+    cell: 'M11'
+  },
+  {
+    key: 'udc',
+    label: 'UDC:',
+    cell: 'O9'
+  },
+  {
+    key: 'temperatureC',
+    label: 'TEMP. MAX. DE OPERACIÓN:',
+    cell: 'Q13',
+    type: 'number'
+  },
+  {
+    key: 'fecha_reporte',
+    label: 'FECHA:',
+    cell: 'S8',
+    type: 'date'
+  },
+  {
+    key: 'norma_referencia',
+    label: 'NORMA DE REFERENCIA:',
+    cell: 'U9',
+    initial: 'ASME B31.3'
+  },
+  {
+    key: 'orden_compra',
+    label: 'ORDEN DE COMPRA:',
+    cell: 'T10'
+  },
+  {
+    key: 'anio_construccion',
+    label: 'AÑO DE CONSTRUCCIÓN:',
+    cell: 'V13',
+    type: 'number',
+    min: '1900',
+    max: '2100',
+    step: '1'
+  },
+  {
+    key: 'area_contractual',
+    label: 'ÁREA CONTRACTUAL:',
+    cell: 'X12'
+  },
+  {
+    key: 'fluido_servicio',
+    label: 'Servicio',
+    cell: 'R11',
+    hidden: true
   },
   {
     key: 'pressurePsi',
@@ -52,27 +102,14 @@ const templateHeaderFields = Object.freeze([
     cell: 'L13',
     type: 'number',
     min: '0',
-    step: '0.01'
-  },
-  {
-    key: 'temperatureC',
-    label: 'Temperatura máxima de operación (°C)',
-    cell: 'Q13',
-    type: 'number'
+    step: '0.01',
+    hidden: true
   },
   {
     key: 'temperatureF',
     label: 'Temperatura máxima de operación (°F)',
     cell: 'R13',
-    type: 'number'
-  },
-  {
-    key: 'anio_construccion',
-    label: 'Año de construcción',
-    cell: 'V13',
     type: 'number',
-    min: '1900',
-    max: '2100',
-    step: '1'
+    hidden: true
   }
 ]);

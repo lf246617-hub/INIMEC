@@ -33,10 +33,14 @@ async function openApp({ offline = false, viewport = { width: 1440, height: 1000
   await context.addInitScript(({ offline }) => {
     let nextId = 1;
     const reports = new Map(), catalogs = new Map(), drafts = new Map();
+    const people = new Map(); let nextPerson = 1;
     const copy = value => JSON.parse(JSON.stringify(value));
     const connected = () => { if (offline) throw new Error('MySQL no disponible (prueba simulada)'); };
     window.__ipcCalls = [];
     window.inimec = {
+      listSignerCatalog: async () => copy([...people.values()]),
+      saveSignerPerson: async person => { const id = Number(person.id) || nextPerson++; people.set(id, {...copy(person),id}); return {id}; },
+      deleteSignerPerson: async id => { people.delete(Number(id)); return {deleted:true}; },
       testConnection: async () => { connected(); return { connected: true, database: 'prueba_simulada' }; },
       listReports: async () => { connected(); return [...reports.values()].map(data => data.report); },
       saveReport: async data => {
@@ -153,6 +157,7 @@ test('Flujo de reporte: captura, catálogo, cálculo, dictamen manual, vista fin
     assert.match(await page.locator('#toast').innerText(), /Falló el guardado simulado/);
     await page.evaluate(() => { window.__failDraft = false; });
     await page.click('#b313Finish');
+    await page.click('#signersNext');
     await expectSection(page, 'preview');
     assert.equal(await page.locator('#pv_numero').innerText(), 'PRUEBA-001');
     assert.match(await page.locator('#previewCalcRows').innerText(), /Tramo de línea/);
@@ -454,10 +459,10 @@ test('Parámetros por fila: años independientes, prioridad sobre generales, vac
     assert.equal(await rows.nth(1).locator('[data-key="buildYear"]').inputValue(), '');
     const blankResults = await page.evaluate(() => calculateB313().map(result => ({ tbMissing: Number.isNaN(result.tb), ltMissing: Number.isNaN(result.vcL), stMissing: Number.isNaN(result.vcS), lifeMissing: Number.isNaN(result.life), longYears: result.longYears })));
     assert.equal(blankResults[0].tbMissing, true, 'E borrado no debe sustituirse silenciosamente');
-    assert.equal(blankResults[1].ltMissing, true);
-    assert.equal(blankResults[1].stMissing, true);
-    assert.equal(blankResults[1].lifeMissing, true);
-    assert.equal(blankResults[1].longYears, 0);
+    assert.equal(blankResults[1].ltMissing, false);
+    assert.equal(blankResults[1].stMissing, false);
+    assert.equal(blankResults[1].lifeMissing, false);
+    assert.equal(blankResults[1].longYears, 14);
     const snapshot = await page.evaluate(() => collectB313Draft());
     assert.equal(snapshot.rows[0].manualE, true);
     assert.equal(snapshot.rows[1].manualPreviousYear, true);
@@ -535,7 +540,8 @@ test('Navegación de hoja: flechas y Enter recorren celdas visibles, Tab recorre
   try {
     await createCalculationReport(page, 'TECLADO-HOJA', 3);
     const rows = page.locator('#b313Rows tr');
-    const firstNo = rows.nth(0).locator('[data-key="no"]');
+    await rows.nth(0).evaluate(row => { row.dataset.testRow = 'edited'; });
+    const firstNo = page.locator('[data-test-row="edited"] [data-key="no"]');
     const manualDescription = 'Descripción manual conservada';
     await rows.nth(0).locator('[data-key="smys"]').fill('23000');
     await rows.nth(0).locator('[data-key="elemento"]').fill(manualDescription);
@@ -561,8 +567,10 @@ test('Navegación de hoja: flechas y Enter recorren celdas visibles, Tab recorre
     await page.keyboard.press('ControlOrMeta+A');
     await page.keyboard.type('003');
     await page.keyboard.press('Enter');
-    await page.waitForFunction(() => document.querySelector('#b313Rows tr [data-key="elemento"]')?.value === 'Tramo 3');
+    await page.waitForFunction(() => document.querySelector('[data-test-row="edited"] [data-key="elemento"]')?.value === 'Tramo 3');
     assert.equal(await firstNo.inputValue(), 'E-003', 'Cambiar No. realmente debe seguir autocompletando');
+    await firstNo.fill('E-001');
+    await firstNo.press('Tab');
     assert.equal(await rows.nth(0).locator('[data-key="smys"]').inputValue(), '20000');
     await firstNo.focus();
     await page.keyboard.press('ArrowDown');
@@ -856,11 +864,11 @@ test('La exportación envía todos los elementos y pagina la plantilla en grupos
     await page.fill('[data-template-field="orden_compra"]', 'OC-EXCEL-01');
     await page.locator('#templateFooterFields').evaluate(element => { element.open = true; });
     await page.evaluate(() => showSection('firmantes'));
-    await page.fill('[name="firmante_realizo_nombre"]', 'Ana de prueba');
+    await page.evaluate(async () => { const {id} = await window.inimec.saveSignerPerson({nombre:'Ana de prueba',puesto:'Inspectora',empresa:'INIMEC',rol:'realizo'}); await loadSignerCatalog(); selectedSigners.realizo=id; renderSignerSelectors(); });
     await page.evaluate(async () => { await saveReportData(); showSection('preview'); });
     const draft = await page.evaluate(() => collectB313Draft());
     assert.equal(draft.template.orden_compra, 'OC-EXCEL-01');
-    assert.equal(await page.locator('[name="firmante_realizo_nombre"]').inputValue(), 'Ana de prueba');
+    assert.equal(await page.evaluate(() => reportSignatures().realizo.name), 'Ana de prueba');
     await page.evaluate(draft => { applyB313Draft(draft); refreshPreview(); }, draft);
     assert.equal(await page.locator('[data-template-field="orden_compra"]').inputValue(), 'OC-EXCEL-01');
     await page.evaluate(() => showSection('b313'));
@@ -902,7 +910,7 @@ test('La exportación envía todos los elementos y pagina la plantilla en grupos
     await page.click('.nav-item[data-section="inicio"]');
     await page.click('#startReport');
     assert.equal(await page.locator('[data-template-field="orden_compra"]').inputValue(), '', 'Los datos de Excel no deben pasar a otro reporte nuevo');
-    assert.equal(await page.locator('[name="firmante_realizo_nombre"]').inputValue(), '');
+    assert.equal(await page.evaluate(() => reportSignatures().realizo.name), '');
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });
@@ -956,7 +964,7 @@ test('Datos generales y Completar datos de la plantilla comparten solo los campo
       numero_reporte: 'CABECERA-001', fecha_reporte: '2026-10-26', cliente: 'Cliente cabecera',
       orden_trabajo: 'OT-111', udc: 'UDC-111', norma_referencia: 'ASME B31.3',
       nombre_linea: 'LÍNEA DE ENSAYO', orden_compra: 'OC-222', instalacion: 'Instalación norte',
-      localizacion: 'Área 2', fluido_servicio: 'Agua', descripcion_obra: 'Descripción del encabezado',
+      localizacion: 'Área 2', descripcion_obra: 'Descripción del encabezado',
       area_contractual: 'AC-3', diametro_nominal_nps: '2', pressureKg: '2', temperatureC: '100',
       anio_construccion: '2000'
     };
@@ -983,10 +991,8 @@ test('Datos generales y Completar datos de la plantilla comparten solo los campo
     await page.fill('#templateFields [data-template-field="cliente"]', 'Cliente corregido');
     await page.fill('#templateFields [data-template-field="numero_reporte"]', 'CABECERA-EDITADA');
     await page.fill('#templateFields [data-template-field="orden_compra"]', '');
-    await page.fill('#templateFields [data-template-field="pressurePsi"]', '100.12');
-    await page.locator('#templateFields [data-template-field="pressurePsi"]').press('Tab');
-    await page.fill('#templateFields [data-template-field="temperatureF"]', '176');
-    await page.locator('#templateFields [data-template-field="temperatureF"]').press('Tab');
+    await page.fill('#templateFields [data-template-field="pressureKg"]', String(100.12 / 14.2233));
+    await page.fill('#templateFields [data-template-field="temperatureC"]', '80');
     assert.equal(await page.locator('#reportForm [data-header-field="cliente"]').inputValue(), 'Cliente corregido');
     assert.equal(await page.locator('#reportForm [data-header-field="numero_reporte"]').inputValue(), 'CABECERA-EDITADA');
     assert.equal(await page.locator('#reportForm [data-header-field="orden_compra"]').inputValue(), '');
@@ -997,8 +1003,8 @@ test('Datos generales y Completar datos de la plantilla comparten solo los campo
     const payload = await page.evaluate(() => buildReportExportPayload());
     assert.equal(payload.report.numero_reporte, 'CABECERA-EDITADA');
     assert.equal(payload.report.orden_compra, '');
-    assert.equal(payload.operation.fluido_servicio, 'Agua');
-    assert.equal(payload.parameters.pressurePsi, 100.12);
+    assert.equal(payload.operation.fluido_servicio, '');
+    assert(Math.abs(payload.parameters.pressurePsi - 100.12) < 1e-10);
     assert.equal(Number(payload.equipment.diametro_nominal_nps), 2);
     await screenshot(page, 'plantilla-excel-encabezado');
     assert.deepEqual(errors, []);
@@ -1108,9 +1114,10 @@ test('Menú de tres entradas, pasos directos, firmantes por reporte y filtros co
     await page.click('#b313ResetFilters');
     assert.equal(await page.locator('#b313Rows tr:visible').count(), 3);
     await page.click('#toggleSidebar'); await page.click('[data-section="firmantes"]');
-    for(const role of ['realizo','reviso','aprobo','recibe']) for(const part of ['nombre','puesto','empresa']) await page.fill(`[name="firmante_${role}_${part}"]`, `${role} ${part}`);
-    await page.click('#signersForm button[type="submit"]');
-    await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('Firmantes guardados'));
+    await page.evaluate(async () => {
+      for (const role of signerRoles) { const {id}=await window.inimec.saveSignerPerson({nombre:`${role} nombre`,puesto:`${role} puesto`,empresa:`${role} empresa`,rol:role}); selectedSigners[role]=id; }
+      await loadSignerCatalog(); await saveReportData();
+    });
     await page.evaluate(async () => { await openReport(currentReportId); showSection('preview'); });
     for(const [col,role] of [['C','realizo'],['J','reviso'],['P','aprobo'],['U','recibe']]) {
       for(const [row,part] of [[54,'nombre'],[55,'puesto'],[56,'empresa']]) assert.equal(await page.locator(`#reportPreview [data-excel-cell="${col}${row}"]`).innerText(), `${role} ${part}`);
@@ -1120,7 +1127,83 @@ test('Menú de tres entradas, pasos directos, firmantes por reporte y filtros co
     assert.equal(await page.locator('#reportPreview [data-excel-cell="U56"]').isVisible(), true);
     await page.emulateMedia({media:'screen'});
     await page.evaluate(() => resetEditor());
-    assert.equal(await page.locator('[name="firmante_realizo_nombre"]').inputValue(), '');
+    assert.equal(await page.evaluate(() => reportSignatures().realizo.name), '');
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
+});
+
+test('Catálogo global CRUD, selección por rol y reporte independiente con HOJA en blanco', async () => {
+  const {page,context,errors}=await openApp();
+  try {
+    await page.click('#toggleSidebar'); await page.click('[data-section="firmantes"]');
+    assert.equal(await page.evaluate(()=>currentReportId), null);
+    for (const [nombre,rol] of [['Ana','realizo'],['Beto','realizo'],['Celia','reviso']]) {
+      await page.fill('#signerCatalogForm [name="nombre"]', nombre);
+      await page.fill('#signerCatalogForm [name="puesto"]', 'Inspector');
+      await page.fill('#signerCatalogForm [name="empresa"]', 'INIMEC');
+      await page.selectOption('#signerCatalogForm [name="rol"]', rol);
+      await page.click('#signerCatalogForm button[type="submit"]');
+      await page.waitForFunction(n=>[...document.querySelectorAll('#signerCatalogRows td')].some(c=>c.textContent===n),nombre);
+    }
+    await page.click('[data-edit-person="1"]');
+    await page.fill('#signerCatalogForm [name="nombre"]','Ana editada');
+    await page.click('#signerCatalogForm button[type="submit"]');
+    await page.waitForFunction(()=>document.querySelector('#signerCatalogRows').textContent.includes('Ana editada'));
+    await page.evaluate(()=>showSection('inicio')); await prepareExcelReport(page,1);
+    await page.click('#section-b313 [data-report-step="seleccion-firmantes"]');
+    assert.equal(await page.locator('#section-b313 [data-report-step="seleccion-firmantes"]').getAttribute('aria-current'),'step');
+    assert.equal(await page.locator('[data-signer-role="realizo"] option').count(),3);
+    assert.equal(await page.locator('[data-signer-role="reviso"] option').count(),2);
+    await page.selectOption('[data-signer-role="realizo"]','1');
+    await page.evaluate(()=>signatureSaveQueue);
+    await page.click('#signersNext'); await expectSection(page,'preview');
+    assert.equal(await page.locator('#reportPreview [data-excel-cell="C54"]').innerText(),'Ana editada');
+    assert.equal(await page.locator('#reportPreview [data-excel-cell="J54"]').innerText(),'');
+    for(const cell of ['V8','Y8']) assert.equal(await page.locator(`#reportPreview [data-excel-cell="${cell}"]`).innerText(),'');
+    await page.evaluate(async()=>{ await openReport(currentReportId); showSection('b313'); });
+    assert.equal(await page.locator('[data-signer-role="realizo"]').inputValue(),'1');
+    await page.evaluate(()=>showSection('firmantes'));
+    page.once('dialog', dialog=>dialog.accept()); await page.click('[data-delete-person="1"]');
+    await page.waitForFunction(()=>!document.querySelector('[data-delete-person="1"]'));
+    await page.evaluate(()=>showSection('preview'));
+    assert.equal(await page.locator('#reportPreview [data-excel-cell="C54"]').innerText(),'Ana editada');
+    await page.evaluate(()=>resetEditor());
+    assert.equal(await page.locator('[data-signer-role="realizo"]').inputValue(),'');
+    const labels=await page.locator('#generalHeaderFields label:visible').evaluateAll(nodes=>nodes.map(n=>n.firstChild.textContent.trim()));
+    assert.deepEqual(labels,['REPORTE No.:','CLIENTE:','NOMBRE DE LA LÍNEA:','INSTALACIÓN:','DESCRIPCIÓN DE LA OBRA:','DIÁMETRO NOMINAL:','ORDEN DE TRABAJO:','PRESIÓN MAX. DE OPERACIÓN:','LOCALIZACIÓN:','UDC:','TEMP. MAX. DE OPERACIÓN:','FECHA:','NORMA DE REFERENCIA:','ORDEN DE COMPRA:','AÑO DE CONSTRUCCIÓN:','ÁREA CONTRACTUAL:']);
+    assert.deepEqual(errors,[]);
+  } finally {await context.close();}
+});
+
+test('Ediciones de años recalculan solamente su fila, equivalen al cálculo completo y el orden es numérico',async()=>{
+  const {page,context,errors}=await openApp();
+  try {
+    await prepareExcelReport(page,3);
+    await page.fill('#b313_prev_date','2020');
+    await page.locator('#b313_prev_date').press('Tab');
+    await page.evaluate(()=>{ baseCalculateB313(); window.__originalEngine=calculateB313Element; window.__engineCalls=[]; calculateB313Element=(v,p)=>{window.__engineCalls.push(v.no);return window.__originalEngine(v,p);}; });
+    const row=page.locator('#b313Rows tr').nth(1);
+    const others=await page.evaluate(()=>[...document.querySelectorAll('#b313Rows tr')].filter((_,i)=>i!==1).map(row=>[...row.querySelectorAll('[data-result]')].map(cell=>cell.textContent)));
+    for(const [key,value] of [['buildYear','1995'],['previousYear','2018'],['buildYear',''],['previousYear','']]) {
+      await page.evaluate(()=>{window.__engineCalls=[];});
+      await row.locator(`[data-key="${key}"]`).fill(value);
+      const calls=await page.evaluate(()=>window.__engineCalls);
+      assert(calls.length>0); assert(calls.every(no=>no==='E-002'),JSON.stringify(calls));
+      const check=await page.evaluate(()=>{
+        const row=document.querySelectorAll('#b313Rows tr')[1];
+        const pick=r=>[r.tb,r.vcS,r.vcL,r.life,r.nextDate,r.retireDate,r.pmpo,r.verdict];
+        const partial=pick(b313ResultCache.get(row).result);
+        return {partial, full:pick(baseCalculateB313()[1])};
+      });
+      assert.deepEqual(check.partial,check.full);
+    }
+    assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#b313Rows tr')].filter((_,i)=>i!==1).map(row=>[...row.querySelectorAll('[data-result]')].map(cell=>cell.textContent))),others);
+    await page.evaluate(()=>{calculateB313Element=window.__originalEngine; for(const no of ['E-10','E-9','E-7','E-4'])addB313Row({no});});
+    const numbers=()=>page.locator('#b313Rows [data-key="no"]').evaluateAll(inputs=>inputs.map(i=>i.value));
+    assert.deepEqual(await numbers(),['E-001','E-002','E-003','E-4','E-7','E-9','E-10']);
+    await page.locator('#b313Rows tr').nth(4).evaluate(row=>{row.dataset.testRow='renumber';});
+    await page.locator('[data-test-row="renumber"] [data-key="no"]').fill('E-2');
+    assert.deepEqual(await numbers(),['E-001','E-002','E-2','E-003','E-4','E-9','E-10']);
+    assert.deepEqual(errors,[]);
+  } finally {await context.close();}
 });

@@ -45,8 +45,8 @@ function headerValues(payload, page, total) {
   return [
     ['E8', report.numero_reporte, 'text'],
     ['S8', report.fecha_reporte, 'date'],
-    ['V8', page, 'number'],
-    ['Y8', total, 'number'],
+    ['V8', null, 'number'],
+    ['Y8', null, 'number'],
     ['D9', report.cliente, 'text'],
     ['K9', first(report.orden_trabajo, report.orden_servicio), 'text'],
     ['O9', report.udc, 'text'],

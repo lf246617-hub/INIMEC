@@ -1,5 +1,8 @@
 const { ipcMain } = require('electron');
 module.exports = function registerReportHandlers(db) {
+  ipcMain.handle('signers:list', () => db.listSignerCatalog());
+  ipcMain.handle('signers:save', (_e, person) => db.saveSignerPerson(person));
+  ipcMain.handle('signers:delete', (_e, id) => db.deleteSignerPerson(id));
   ipcMain.handle('db:status', () => db.testConnection());
   ipcMain.handle('report:list', (_e, term) => db.listReports(term || ''));
   ipcMain.handle('report:get', (_e, id) => db.getReport(Number(id)));

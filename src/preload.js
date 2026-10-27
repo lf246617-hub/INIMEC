@@ -1,6 +1,9 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('inimec', {
+  listSignerCatalog: () => ipcRenderer.invoke('signers:list'),
+  saveSignerPerson: person => ipcRenderer.invoke('signers:save', person),
+  deleteSignerPerson: id => ipcRenderer.invoke('signers:delete', id),
   exportReport: payload => ipcRenderer.invoke('report:export', payload),
   openExportedFile: kind => ipcRenderer.invoke('report:open-export', kind),
   testConnection: () => ipcRenderer.invoke('db:status'),

@@ -13,7 +13,10 @@ function databaseWithPool(pool) {
       throw new Error(`Unexpected dependency ${name}`);
     }
   });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/database/index.js'), 'utf8'), context);
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, '../src/database/index.js'), 'utf8'),
+    context
+  );
   return context.module.exports;
 }
 
@@ -28,49 +31,262 @@ test('Leer catálogos y borradores solo envía SELECT y conserva el ID de report
   await db.listB313Catalog();
   await db.listReportB313Catalog(41);
   assert.equal(await db.getReportB313Draft(42), null);
-  assert(calls.some(call => /FROM reporte_catalogo_b313 WHERE id_reporte = \?/.test(call.sql) && call.values[0] === 41));
-  assert(calls.some(call => /FROM reporte_b313_borradores WHERE id_reporte=\?/.test(call.sql) && call.values[0] === 42));
-  assert(calls.some(call => /LIMIT 0/.test(call.sql)), 'Debe comprobar el esquema sin modificarlo');
+  assert(
+    calls.some(
+      call =>
+        /FROM reporte_catalogo_b313 WHERE id_reporte = \?/.test(call.sql) &&
+        call.values[0] === 41
+    )
+  );
+  assert(
+    calls.some(
+      call =>
+        /FROM reporte_b313_borradores WHERE id_reporte=\?/.test(call.sql) &&
+        call.values[0] === 42
+    )
+  );
+  assert(
+    calls.some(call => /LIMIT 0/.test(call.sql)),
+    'Debe comprobar el esquema sin modificarlo'
+  );
 });
 
 test('Un esquema incompleto requiere revisión explícita y jamás intenta una migración', async () => {
   const calls = [];
-  const db = databaseWithPool({ query: async sql => {
-    calls.push(sql);
-    const error = new Error('missing table');
-    error.code = 'ER_NO_SUCH_TABLE';
-    throw error;
-  } });
-  await assert.rejects(db.listReportB313Catalog(7), error => error.code === 'INIMEC_SCHEMA_REQUIRED' && /No se modificó ninguna tabla/.test(error.message));
+  const db = databaseWithPool({
+    query: async sql => {
+      calls.push(sql);
+      const error = new Error('missing table');
+      error.code = 'ER_NO_SUCH_TABLE';
+      throw error;
+    }
+  });
+  await assert.rejects(
+    db.listReportB313Catalog(7),
+    error =>
+      error.code === 'INIMEC_SCHEMA_REQUIRED' &&
+      /No se modificó ninguna tabla/.test(error.message)
+  );
   assert.equal(calls.length, 1);
   assert.match(calls[0].trim(), /^SELECT\b/i);
 });
 
 test('Los errores de autenticación mantienen el diagnóstico original', async () => {
-  const cause = Object.assign(new Error('denied'), { code: 'ER_ACCESS_DENIED_ERROR' });
-  const db = databaseWithPool({ query: async () => { throw cause; } });
+  const cause = Object.assign(new Error('denied'), {
+    code: 'ER_ACCESS_DENIED_ERROR'
+  });
+  const db = databaseWithPool({
+    query: async () => {
+      throw cause;
+    }
+  });
   await assert.rejects(db.listB313Catalog(), error => error === cause);
 });
 
 test('Guardar y abrir firmantes conserva las doce columnas por reporte con parámetros SQL', async () => {
-  const columns = ['realizo','reviso','aprobo','recibe'].flatMap(role => ['nombre','puesto','empresa'].map(part => `firmante_${role}_${part}`));
-  const record = { id_reporte: 42, numero_reporte: 'FIRMAS-42', ...Object.fromEntries(columns.map(key => [key, `dato ${key}`])) };
+  const columns = ['realizo', 'reviso', 'aprobo', 'recibe'].flatMap(role =>
+    ['nombre', 'puesto', 'empresa'].map(part => `firmante_${role}_${part}`)
+  );
+  const record = {
+    id_reporte: 42,
+    numero_reporte: 'FIRMAS-42',
+    ...Object.fromEntries(columns.map(key => [key, `dato ${key}`]))
+  };
   const calls = [];
   const execute = async (sql, values) => {
-    calls.push({sql,values});
+    calls.push({ sql, values });
     if (/SELECT \* FROM reportes/.test(sql)) return [[record]];
     return [[]];
   };
-  const connection = { execute, beginTransaction: async()=>{}, commit:async()=>{}, rollback:async()=>{}, release:()=>{} };
-  const db = databaseWithPool({ getConnection: async()=>connection, execute });
+  const connection = {
+    execute,
+    beginTransaction: async () => {},
+    commit: async () => {},
+    rollback: async () => {},
+    release: () => {}
+  };
+  const db = databaseWithPool({
+    getConnection: async () => connection,
+    execute
+  });
   await db.saveReport({ report: record });
   const update = calls.find(call => call.sql.startsWith('UPDATE reportes'));
   assert(update);
-  for (const column of columns) { assert(update.sql.includes('`'+column+'` = ?')); assert(update.values.includes(record[column])); }
+  for (const column of columns) {
+    assert(update.sql.includes('`' + column + '` = ?'));
+    assert(update.values.includes(record[column]));
+  }
   const opened = await db.getReport(42);
-  for(const column of columns) assert.equal(opened.report[column],record[column]);
-  const migration = fs.readFileSync(path.join(__dirname,'../database/migracion_v1_6_0_firmantes.sql'),'utf8');
-  const schema = fs.readFileSync(path.join(__dirname,'../database/instalacion_v1_6_0.sql'),'utf8');
+  for (const column of columns)
+    assert.equal(opened.report[column], record[column]);
+  const migration = fs.readFileSync(
+    path.join(__dirname, '../database/migracion_v1_6_0_firmantes.sql'),
+    'utf8'
+  );
+  const schema = fs.readFileSync(
+    path.join(__dirname, '../database/instalacion_v1_6_0.sql'),
+    'utf8'
+  );
   assert.doesNotMatch(migration, /\b(DROP|DELETE|UPDATE)\b/i);
-  for(const column of columns) { assert(migration.includes(`ADD COLUMN ${column} VARCHAR(200) NULL`)); assert(schema.includes(`${column} VARCHAR(200) NULL`)); }
+  for (const column of columns) {
+    assert(migration.includes(`ADD COLUMN ${column} VARCHAR(200) NULL`));
+    assert(schema.includes(`${column} VARCHAR(200) NULL`));
+  }
+});
+
+test('Catálogo global valida rol, usa parámetros y retira personas sin borrar reportes', async () => {
+  const calls = [];
+  const db = databaseWithPool({
+    execute: async (sql, values) => {
+      calls.push({ sql, values });
+      return sql.startsWith('SELECT')
+        ? [[{ id: 3, nombre: 'Ana', rol: 'realizo' }]]
+        : [{ insertId: 3, affectedRows: 1 }];
+    }
+  });
+  await assert.rejects(
+    db.saveSignerPerson({ nombre: 'Ana', rol: 'otro' }),
+    /Rol/
+  );
+  await db.saveSignerPerson({
+    nombre: 'Ana',
+    puesto: 'Inspectora',
+    empresa: 'Empresa',
+    rol: 'realizo'
+  });
+  await db.saveSignerPerson({
+    id: 3,
+    nombre: 'Ana editada',
+    puesto: 'Inspectora',
+    empresa: 'Empresa',
+    rol: 'reviso'
+  });
+  await db.deleteSignerPerson(3);
+  assert.equal((await db.listSignerCatalog())[0].id, 3);
+  assert(
+    calls.some(
+      call =>
+        call.sql.startsWith('INSERT INTO firmantes_catalogo') &&
+        call.values[3] === 'realizo'
+    )
+  );
+  assert(
+    calls.some(
+      call => call.sql.includes('SET activo=0') && call.values[0] === 3
+    )
+  );
+  assert(calls.every(call => !call.sql.includes('DELETE FROM reportes')));
+});
+
+test('Los años por fila y el borrador se guardan en una misma transacción; un fallo revierte ambos', async () => {
+  for (const failure of [false, true]) {
+    const calls = [];
+    let committed = false,
+      rolledBack = false,
+      released = false;
+    const conn = {
+      beginTransaction: async () => {},
+      commit: async () => {
+        committed = true;
+      },
+      rollback: async () => {
+        rolledBack = true;
+      },
+      release: () => {
+        released = true;
+      },
+      execute: async (sql, values) => {
+        calls.push({ sql, values });
+        if (failure && sql.startsWith('INSERT INTO reporte_elemento_anios'))
+          throw new Error('fallo simulado');
+        return [[]];
+      }
+    };
+    const db = databaseWithPool({
+      query: async () => [[]],
+      getConnection: async () => conn
+    });
+    const operation = db.saveReportB313Draft({
+      reportId: 7,
+      draft: {
+        rows: [
+          { no: 'E-2', previousYear: '2018', buildYear: '1990' },
+          { no: 'E-10', previousYear: '', buildYear: '' }
+        ]
+      }
+    });
+    if (failure) await assert.rejects(operation, /fallo/);
+    else await operation;
+    assert.equal(committed, !failure);
+    assert.equal(rolledBack, failure);
+    assert.equal(released, true);
+    const inserts = calls.filter(call =>
+      call.sql.startsWith('INSERT INTO reporte_elemento_anios')
+    );
+    assert.deepEqual(Array.from(inserts[0].values), [7, 0, 'E-2', 2018, 1990]);
+    if (!failure)
+      assert.deepEqual(Array.from(inserts[1].values), [
+        7,
+        1,
+        'E-10',
+        null,
+        null
+      ]);
+    assert(calls.some(call => call.sql.includes('FOR UPDATE')));
+  }
+});
+
+test('Guardar selección valida el rol y conserva la firma histórica aunque cambie el catálogo', async () => {
+  const previous = {
+    id_reporte: 42,
+    numero_reporte: 'F-42',
+    firmante_realizo_id: 3,
+    firmante_realizo_nombre: 'Nombre histórico',
+    firmante_realizo_puesto: 'Puesto histórico',
+    firmante_realizo_empresa: 'Empresa histórica'
+  };
+  const calls = [];
+  let rolledBack = false;
+  const execute = async (sql, values) => {
+    calls.push({ sql, values });
+    if (/SELECT \* FROM reportes/.test(sql)) return [[previous]];
+    if (/SELECT nombre,puesto,empresa FROM firmantes_catalogo/.test(sql)) {
+      return [
+        values[0] === 4 && values[1] === 'reviso'
+          ? [{ nombre: 'Revisora', puesto: 'Supervisora', empresa: 'Empresa' }]
+          : []
+      ];
+    }
+    return [[]];
+  };
+  const connection = {
+    execute,
+    beginTransaction: async () => {},
+    commit: async () => {},
+    rollback: async () => {
+      rolledBack = true;
+    },
+    release: () => {}
+  };
+  const db = databaseWithPool({ getConnection: async () => connection });
+  const report = {
+    ...previous,
+    firmante_realizo_nombre: 'Cambio no autorizado',
+    firmante_reviso_id: 4,
+    firmante_aprobo_id: null,
+    firmante_aprobo_nombre: 'Debe vaciarse'
+  };
+  const saved = await db.saveReport({ report });
+  assert.equal(saved.signers.firmante_realizo_nombre, 'Nombre histórico');
+  assert.equal(saved.signers.firmante_reviso_nombre, 'Revisora');
+  assert.equal(saved.signers.firmante_aprobo_nombre, null);
+  assert.equal(
+    calls.filter(call => /FROM firmantes_catalogo/.test(call.sql)).length,
+    1
+  );
+  await assert.rejects(
+    db.saveReport({ report: { ...previous, firmante_recibe_id: 4 } }),
+    /no está disponible para ese rol/
+  );
+  assert.equal(rolledBack, true);
 });

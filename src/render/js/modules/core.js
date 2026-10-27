@@ -23,7 +23,7 @@ function escapeHtml(value) {
       ]
   );
 }
-const reportFlow = ['generales', 'catalogo', 'b313', 'preview'];
+const reportFlow = ['generales', 'catalogo', 'b313', 'seleccion-firmantes', 'preview'];
 function syncReportFlowNav(name) {
   // La pantalla de Inicio tiene la única acción Nuevo reporte.
   // Los pasos de captura usan su botón contextual Guardar y continuar.
@@ -66,7 +66,7 @@ async function advanceReportFlow() {
       calculateB313();
       await saveB313DraftToDatabase();
       if (revision !== editorRevision) return false;
-      showSection('preview');
+      showSection('seleccion-firmantes');
       return true;
     } catch (err) {
       if (revision === editorRevision)
@@ -77,7 +77,7 @@ async function advanceReportFlow() {
       return false;
     }
   }
-  if (current === 3) {
+  if (current === 4) {
     await exportCurrentReport();
     return true;
   }
@@ -122,6 +122,8 @@ $('#contextBack')?.addEventListener('click', () => {
   showSection(backTargets[current] || 'inicio');
 });
 function showSection(name) {
+  const signatureStep = name === 'seleccion-firmantes';
+  if (signatureStep) name = 'b313';
   if (name === 'configuracion' && document.body.dataset.activeSection !== name) settingsReturnSection = document.body.dataset.activeSection || 'inicio';
   syncReportFlowNav(name);
   setSidebarOpen(false);
@@ -150,6 +152,9 @@ function showSection(name) {
     consultar: 'Consultar reportes'
   };
   $('#pageTitle').textContent = titles[name] || 'INIMEC';
+  if (typeof markReportProgress === 'function') markReportProgress(signatureStep ? 'seleccion-firmantes' : name);
+  if (name === 'firmantes' || name === 'b313') loadSignerCatalog().catch(e => toast(e.message, true));
+  if (signatureStep) requestAnimationFrame(() => $('#signatureSelection').scrollIntoView({ behavior: 'smooth' }));
   if (name === 'preview') refreshPreview();
   if (name === 'consultar') loadReports($('#searchReports').value);
   if (name === 'inicio') loadReports();
@@ -160,7 +165,7 @@ $$('[data-section]').forEach(b =>
   b.addEventListener('click', () => {
     const destination = b.dataset.section;
     if (
-      ['catalogo', 'b313', 'preview', 'firmantes'].includes(destination) &&
+      ['catalogo', 'b313', 'preview'].includes(destination) &&
       !currentReportId
     ) {
       toast('Primero crea o abre un reporte para continuar.', true);
@@ -292,7 +297,7 @@ async function saveReportData() {
     const result = await window.inimec.saveReport(data);
     if (revision !== editorRevision) return false;
     currentReportId = result.id;
-    reportRecord = { ...data.report, id_reporte: result.id };
+    reportRecord = { ...data.report, ...result.signers, id_reporte: result.id };
     $('#id_reporte').value = currentReportId;
     $('#reportBadge').textContent = `Reporte: ${result.numero_reporte}`;
     // Los campos sin columna propia (p. ej. orden de compra) usan el JSON existente.
@@ -610,6 +615,6 @@ const b313Fields = [
   ['pmpoPsiInput', 'PMPO (lbs/plg²)', 'readonly'],
   ['pmpoKgInput', 'PMPO (kg/cm²)', 'readonly'],
   ['verdictInput', 'DICTAMEN', 'select'],
-  ['previousYear', 'AÑO DE INSPECCIÓN PREVIA', 'number'],
-  ['buildYear', 'AÑO DE CONSTRUCCIÓN', 'number']
+  ['previousYear', 'Año de inspección previa', 'number'],
+  ['buildYear', 'Año de construcción', 'number']
 ];

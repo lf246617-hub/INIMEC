@@ -13,8 +13,8 @@ function headerFieldsHtml(mirror = false) {
       const control =
         field.type === 'textarea'
           ? `<textarea ${attributes} rows="2"></textarea>`
-          : `<input ${attributes} type="${field.type || 'text'}"${field.required ? ' required' : ''}${field.type === 'number' ? ` step="${field.step || 'any'}"` : ''}${field.min ? ` min="${field.min}"` : ''}${field.max ? ` max="${field.max}"` : ''} value="${field.initial || ''}">`;
-      return `<label${field.type === 'textarea' ? ' class="span-2"' : ''}>${escapeHtml(field.label)}${field.required ? ' *' : ''}${control}</label>`;
+          : `<input ${attributes} type="${field.type || 'text'}"${field.required ? ' required' : ''}${field.type === 'number' ? ` step="${field.step || 'any'}"` : ''}${field.min ? ` min="${field.min}"` : ''}${field.max ? ` max="${field.max}"` : ''} placeholder="${field.key === 'pressureKg' ? 'kg/cm²' : field.key === 'temperatureC' ? '°C' : ''}" value="${field.initial || ''}">`;
+      return `<label${field.hidden ? ' hidden' : ''}${field.type === 'textarea' ? ' class="span-2"' : ''}>${escapeHtml(field.label)}${control}</label>`;
     })
     .join('');
 }

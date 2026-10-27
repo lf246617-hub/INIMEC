@@ -39,6 +39,7 @@ async function saveReport(data) {
     const o = data.operation || {};
     let id = Number(r.id_reporte) || 0;
 
+    await resolveReportSigners(conn, r, id);
     const reportFields = [
       'numero_reporte','udc','obra','cliente','contrato_numero','orden_servicio',
       'isometrico_numero','nombre_linea','tag_sap','caja_numero','pozo',
@@ -46,6 +47,7 @@ async function saveReport(data) {
       'descripcion_obra','tipo_producto','norma_referencia','fecha_reporte',
       'fecha_inspeccion_inicio','fecha_inspeccion_fin','fecha_inspeccion_previa',
       'anio_construccion','numero_hojas_isometrico','estado','observaciones_generales',
+      'firmante_realizo_id','firmante_reviso_id','firmante_aprobo_id','firmante_recibe_id',
       'firmante_realizo_nombre','firmante_realizo_puesto','firmante_realizo_empresa','firmante_reviso_nombre','firmante_reviso_puesto','firmante_reviso_empresa','firmante_aprobo_nombre','firmante_aprobo_puesto','firmante_aprobo_empresa','firmante_recibe_nombre','firmante_recibe_puesto','firmante_recibe_empresa'
     ];
     if (!r.numero_reporte || !String(r.numero_reporte).trim()) throw new Error('El número de reporte es obligatorio.');
@@ -89,7 +91,7 @@ async function saveReport(data) {
     }
 
     await conn.commit();
-    return { id, numero_reporte: r.numero_reporte };
+    return { id, numero_reporte: r.numero_reporte, signers: Object.fromEntries(reportFields.filter(key => key.startsWith('firmante_')).map(key => [key,r[key] ?? null])) };
   } catch (err) {
     await conn.rollback();
     throw err;
@@ -283,9 +285,66 @@ async function saveReportB313Draft({reportId, draft}) {
   await ensureReportWorkspace();
   const id = Number(reportId);
   if (!Number.isInteger(id) || id <= 0 || !draft || !Array.isArray(draft.rows)) throw new Error('Borrador inválido.');
-  await pool.execute(`INSERT INTO reporte_b313_borradores (id_reporte,contenido) VALUES (?,?)
-    ON DUPLICATE KEY UPDATE contenido=VALUES(contenido)`, [id, JSON.stringify(draft)]);
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.execute('SELECT id_reporte FROM reportes WHERE id_reporte=? FOR UPDATE', [id]);
+    await conn.execute(`INSERT INTO reporte_b313_borradores (id_reporte,contenido) VALUES (?,?)
+      ON DUPLICATE KEY UPDATE contenido=VALUES(contenido)`, [id, JSON.stringify(draft)]);
+    await conn.execute('DELETE FROM reporte_elemento_anios WHERE id_reporte=?', [id]);
+    for (const [index, row] of draft.rows.entries()) {
+      const year = value => value === '' || value == null || !Number.isInteger(Number(value)) || Number(value) < 1900 || Number(value) > 2100 ? null : Number(value);
+      await conn.execute('INSERT INTO reporte_elemento_anios (id_reporte,orden_fila,numero_elemento,anio_inspeccion_previa,anio_construccion) VALUES (?,?,?,?,?)', [id,index,String(row.no || '').slice(0,50),year(row.previousYear),year(row.buildYear)]);
+    }
+    await conn.commit();
+  } catch(error) { await conn.rollback(); throw error; }
+  finally { conn.release(); }
   return { saved: true };
 }
 
 module.exports = { testConnection, listReports, getReport, saveReport, getElements, saveElements, saveB313Averages, deleteReport, listB313Catalog, saveB313Catalog, deleteB313Catalog, getB313Diameter, listReportB313Catalog, saveReportB313Catalog, getReportB313Draft, saveReportB313Draft };
+
+const signerRolesDb = ['realizo','reviso','aprobo','recibe'];
+async function listSignerCatalog() {
+  const [rows] = await pool.execute('SELECT id,nombre,puesto,empresa,rol FROM firmantes_catalogo WHERE activo=1 ORDER BY nombre,id');
+  return rows;
+}
+async function saveSignerPerson(person) {
+  if (!person || !signerRolesDb.includes(person.rol)) throw new Error('Rol de firmante inválido.');
+  const values = ['nombre','puesto','empresa'].map(key => String(person[key] || '').trim());
+  if (!values[0] || values.some(value => value.length > 200)) throw new Error('Indica un nombre y usa como máximo 200 caracteres por campo.');
+  if (person.id) {
+    const [result] = await pool.execute('UPDATE firmantes_catalogo SET nombre=?,puesto=?,empresa=?,rol=? WHERE id=? AND activo=1', [...values,person.rol,Number(person.id)]);
+    if (!result.affectedRows) throw new Error('La persona ya no está disponible.');
+    return { id: Number(person.id) };
+  }
+  const [result] = await pool.execute('INSERT INTO firmantes_catalogo (nombre,puesto,empresa,rol) VALUES (?,?,?,?)', [...values,person.rol]);
+  return { id: result.insertId };
+}
+async function deleteSignerPerson(id) {
+  await pool.execute('UPDATE firmantes_catalogo SET activo=0 WHERE id=?', [Number(id)]);
+  return { deleted: true };
+}
+async function resolveReportSigners(conn, record, id) {
+  // Una selección existente conserva la copia histórica, aunque cambie el catálogo.
+  let previous = {};
+  if (id) { const [rows] = await conn.execute('SELECT * FROM reportes WHERE id_reporte=?', [id]); previous = rows[0] || {}; }
+  for (const role of signerRolesDb) {
+    const key = `firmante_${role}_id`;
+    if (!Object.hasOwn(record,key)) continue;
+    const selected = Number(record[key]) || null;
+    record[key] = selected;
+    let person = null;
+    if (selected && selected === Number(previous[key])) {
+      person = Object.fromEntries(['nombre','puesto','empresa'].map(part => [part,previous[`firmante_${role}_${part}`]]));
+    } else if(selected) {
+      const [rows] = await conn.execute('SELECT nombre,puesto,empresa FROM firmantes_catalogo WHERE id=? AND rol=? AND activo=1', [selected,role]);
+      if (!rows.length) throw new Error('El firmante seleccionado ya no está disponible para ese rol.');
+      person = rows[0];
+    }
+    for (const part of ['nombre','puesto','empresa']) record[`firmante_${role}_${part}`] = person?.[part] ?? null;
+  }
+}
+module.exports.listSignerCatalog = listSignerCatalog;
+module.exports.saveSignerPerson = saveSignerPerson;
+module.exports.deleteSignerPerson = deleteSignerPerson;
