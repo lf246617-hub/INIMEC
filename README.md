@@ -2,7 +2,7 @@
 
 Aplicación de escritorio Electron para capturar reportes de integridad mecánica,
 organizar elementos y consultar cálculos B31.3. Interfaz en español, temas claro y
-oscuro y exportación del reporte. Versión de mantenimiento: **1.8.0**.
+oscuro y exportación del reporte. Versión de mantenimiento: **1.8.2**.
 
 ## Desarrollo
 
@@ -157,3 +157,10 @@ Cierre de sesión sin recarga manual, contraseñas nuevas de 8–12 caracteres e
 invitaciones por correo con código de un solo uso válido por 24 horas. Consulta
 [los pasos de migración, configuración Gmail y prueba](docs/CAMBIOS_1_8_1.md).
 Requiere la migración 1.8.1 sobre 1.8.0 y configurar SMTP para enviar invitaciones.
+
+## Diagnóstico de correo 1.8.2
+
+Si falla una invitación, ejecuta `npm run probar-correo` desde la carpeta del
+proyecto en el equipo que envía el correo. Comprueba conexión y autenticación sin
+enviar mensajes ni crear usuarios. Los errores indican la causa sin mostrar
+credenciales. Consulta [diagnóstico y actualización](docs/CAMBIOS_1_8_2.md).

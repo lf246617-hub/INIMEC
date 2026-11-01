@@ -1,6 +1,6 @@
 {
   "name": "reportes-b31-3",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "description": "Sistema INIMEC con módulo de cálculo tabular B31.3",
   "main": "src/main.js",
   "scripts": {
@@ -28,7 +28,8 @@
     "build:icons": "node scripts/build-icons.js",
     "dist:win": "npm run build:view && electron-builder --win nsis --x64",
     "test:auth-db": "node --test tests/integration/auth-mariadb.test.js",
-    "test:electron-session": "node scripts/test-electron-session.js"
+    "test:electron-session": "node scripts/test-electron-session.js",
+    "probar-correo": "node scripts/probar-correo.js"
   },
   "dependencies": {
     "@xmldom/xmldom": "0.9.12",

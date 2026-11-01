@@ -273,3 +273,22 @@ El motor de cálculo, su línea base y la plantilla Excel original no tienen
 cambios. Las regresiones de reportes y cálculos siguen pasando sin actualizar
 sus resultados esperados. Los SQL anteriores permanecen intactos; se agregaron
 la migración 1.8.1 y el esquema separado para nuevas instalaciones.
+
+## Revisión 1.8.2 · 1 de noviembre de 2026
+
+`npm ci` y `INIMEC_CHROMIUM_PATH=/usr/bin/chromium npm run validate` completados:
+**80 pruebas Node y 22 de interfaz**, sin fallos ni omisiones. Sintaxis y
+ensamblado correctos; regresión de cálculos aprobada con la misma línea base.
+
+Las pruebas nuevas comprueban la clasificación de errores SMTP (autenticación,
+DNS, conexión, TLS/certificados, direcciones, límites temporales y rechazo), sin
+exponer respuestas originales, direcciones, contraseñas o códigos de invitación.
+Se verifican los puertos/modos TLS, la normalización de espacios de contraseñas de
+aplicación de Gmail y el cierre del transporte tras éxito o error. Se comprueba
+que `probar-correo` invoque solo la verificación y no envíe mensajes.
+
+El transporte de estas pruebas es simulado. No se comprobaron las credenciales,
+la conectividad de la computadora del usuario ni una entrega real a Gmail. El
+diagnóstico debe ejecutarse en ese equipo para conocer su causa concreta.
+No se accedió a MariaDB ni se cambió ningún SQL en esta revisión. Las fórmulas,
+sus referencias de prueba y la plantilla Excel original permanecen intactas.
