@@ -29,6 +29,7 @@ const authOperations = new Set([
   'listUsers',
   'saveUser',
   'resetPassword',
+  'inviteUser',
   'listSessions',
   'revokeSession'
 ]);
@@ -37,6 +38,8 @@ function createBackend(auth, db) {
     async call(method, args = [], token) {
       if (!Array.isArray(args) || args.length > 3)
         throw new Error('Solicitud inválida.');
+      if (method === 'redeemInvitation')
+        return auth.redeemInvitation(args[0] || {});
       if (method === 'login') return auth.login(args[0] || {});
       if (authOperations.has(method)) return auth[method](token, ...args);
       if (method === 'authorizeExport') {
@@ -56,6 +59,7 @@ function createLocalBackend() {
   const { createAuthRepository } = require('../auth/repository');
   const { createAuthService } = require('../auth/service');
   const auth = createAuthService(createAuthRepository(pool), {
+    mailer: require('../auth/mailer').createMailer(),
     maxMs: Number(process.env.INIMEC_SESSION_MAX_HOURS || 8) * 3600000,
     idleMs: Number(process.env.INIMEC_SESSION_IDLE_MINUTES || 30) * 60000
   });
@@ -63,7 +67,7 @@ function createLocalBackend() {
 }
 function publicError(error) {
   if (['ER_NO_SUCH_TABLE', 'ER_BAD_FIELD_ERROR'].includes(error.code))
-    return 'Falta aplicar la migración de autenticación 1.8.0. Solicita la actualización al administrador.';
+    return 'Falta aplicar la migración correspondiente (autenticación 1.8.0 e invitaciones 1.8.1). Solicita la actualización al administrador.';
   if (error.code === 'ER_DUP_ENTRY')
     return 'El usuario o correo ya está registrado.';
   if (/ECONN|ETIMEDOUT|EHOST|ENOTFOUND|ER_ACCESS_DENIED/.test(error.code || ''))
@@ -72,4 +76,9 @@ function publicError(error) {
     return 'No se pudo completar la operación en MariaDB. Consulta al administrador.';
   return error.message || 'No se pudo completar la operación.';
 }
-module.exports = { createBackend, createLocalBackend, operations, publicError };
+module.exports = {
+  createBackend,
+  createLocalBackend,
+  operations,
+  publicError
+};

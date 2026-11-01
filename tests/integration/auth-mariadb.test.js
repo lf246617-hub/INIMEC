@@ -10,8 +10,8 @@ const { createAuthService } = require('../../src/auth/service');
 const { createBackend } = require('../../src/services/backend');
 const { run } = require('../../scripts/crear-admin');
 let pool, auth, backend, admin;
-const password = 'Admin-prueba-segura-123';
-const workerPassword = 'Temporal-trabajador-123';
+const password = 'Admin-12345';
+const workerPassword = 'Temp-12345';
 const enabled = Boolean(process.env.INIMEC_TEST_DB_PORT);
 before(async () => {
   if (!enabled) return;
@@ -48,6 +48,15 @@ before(async () => {
         path.join(
           __dirname,
           '../../database/migracion_v1_8_0_autenticacion.sql'
+        ),
+        'utf8'
+      )
+    );
+    await root.query(
+      await fs.readFile(
+        path.join(
+          __dirname,
+          '../../database/migracion_v1_8_1_invitaciones.sql'
         ),
         'utf8'
       )
@@ -162,12 +171,12 @@ test(
     );
     await auth.changePassword(first.token, {
       currentPassword: workerPassword,
-      password: 'Definitiva-trabajador-123'
+      password: 'Nueva-12345'
     });
     await assert.rejects(auth.status(first.token), /AUTH_EXPIRED/);
     const session = await auth.login({
       username: 'trabajador',
-      password: 'Definitiva-trabajador-123',
+      password: 'Nueva-12345',
       device: 'PC-C'
     });
     assert.deepEqual(await backend.call('saveReport', [{}], session.token), {
@@ -208,7 +217,7 @@ test(
     await assert.rejects(
       auth.login({
         username: 'trabajador',
-        password: 'Definitiva-trabajador-123',
+        password: 'Nueva-12345',
         device: 'PC-C'
       }),
       /LOGIN_FAILED/
@@ -326,7 +335,7 @@ test(
     });
     await auth.changePassword(first.token, {
       currentPassword: password,
-      password: 'Nueva-admin-segura-456'
+      password: 'Admin-45678'
     });
     await assert.rejects(auth.status(first.token), /AUTH_EXPIRED/);
     await assert.rejects(auth.status(second.token), /AUTH_EXPIRED/);
@@ -342,10 +351,214 @@ test(
     await assert.rejects(
       auth.login({
         username: 'administrador',
-        password: 'Nueva-admin-segura-456',
+        password: 'Admin-45678',
         device: 'PC-1'
       }),
       /Espera/
     );
+  }
+);
+
+test(
+  'MariaDB real: invitación ADMIN, correo simulado, activación única y contraseña personal',
+  { skip: !enabled },
+  async () => {
+    const { hashPassword } = require('../../src/auth/passwords');
+    const [person] = await pool.execute(
+      "INSERT INTO personal(nombre,correo,activo) VALUES ('Admin invitaciones','invitador@example.test',1)"
+    );
+    const [created] = await pool.execute(
+      "INSERT INTO usuarios(id_personal,nombre_usuario,hash_contrasena,rol,activo,cambio_clave_obligatorio) VALUES (?,?,?,'ADMIN',1,0)",
+      [person.insertId, 'invitador', await hashPassword('Invita-123')]
+    );
+    let mailFailure = false;
+    const outbox = [];
+    const service = createAuthService(createAuthRepository(pool), {
+      mailer: {
+        assertConfigured() {},
+        async sendInvitation(mail) {
+          outbox.push(mail);
+          if (mailFailure) throw new Error('SMTP falló');
+        }
+      }
+    });
+    const api = createBackend(service, {});
+    const session = await service.login({
+      username: 'invitador',
+      password: 'Invita-123',
+      device: 'prueba-invitaciones'
+    });
+    const data = {
+      name: 'Trabajador invitado',
+      username: 'invitado',
+      email: 'trabajador@example.test',
+      role: 'CAPTURISTA'
+    };
+    await assert.rejects(api.call('inviteUser', [data]), /AUTH_REQUIRED/);
+    const result = await api.call('inviteUser', [data], session.token);
+    assert.equal(result.sent, true);
+    assert(!result.code);
+    assert.equal(outbox[0].username, data.username);
+    assert.equal(outbox[0].email, data.email);
+    assert.match(outbox[0].code, /^[A-F0-9]{4}(?:-[A-F0-9]{4}){3}$/);
+    const [rows] = await pool.execute(
+      'SELECT * FROM auth_invitaciones WHERE id_usuario=?',
+      [result.id]
+    );
+    assert.equal(rows[0].codigo_hash.length, 64);
+    assert(!JSON.stringify(rows).includes(outbox[0].code));
+    const remaining =
+      Number(rows[0].expira_ms) - (await createAuthRepository(pool).now());
+    assert(remaining > 86390000 && remaining <= 86400000);
+    await assert.rejects(
+      service.login({ username: 'invitado', password: 'Personal-12' }),
+      /LOGIN_FAILED/
+    );
+    await assert.rejects(
+      api.call('redeemInvitation', [
+        { username: 'invitado', code: outbox[0].code, password: 'corta' }
+      ]),
+      /8 y 12/
+    );
+    const account = await api.call('redeemInvitation', [
+      {
+        username: 'invitado',
+        code: outbox[0].code,
+        password: 'Personal-12',
+        role: 'ADMIN'
+      }
+    ]);
+    assert(account.activated);
+    await assert.rejects(
+      api.call('redeemInvitation', [
+        { username: 'invitado', code: outbox[0].code, password: 'Otra-123' }
+      ]),
+      /inválido/
+    );
+    const worker = await service.login({
+      username: 'invitado',
+      password: 'Personal-12',
+      device: 'PC-invitado'
+    });
+    assert.equal(worker.user.role, 'CAPTURISTA');
+    assert.equal(worker.user.mustChangePassword, false);
+    await assert.rejects(
+      service.inviteUser(worker.token, { ...data, username: 'prohibido' }),
+      /FORBIDDEN/
+    );
+    await assert.rejects(
+      service.inviteUser(session.token, { id: result.id }),
+      /pendientes/
+    );
+    // Reenvío invalida el código anterior; cinco errores y fecha vencida bloquean la activación.
+    const pending = await service.inviteUser(session.token, {
+      ...data,
+      username: 'pendiente',
+      email: 'pendiente@example.test'
+    });
+    const old = outbox.at(-1).code;
+    await service.inviteUser(session.token, { id: pending.id });
+    const fresh = outbox.at(-1).code;
+    await assert.rejects(
+      service.redeemInvitation({
+        username: 'pendiente',
+        code: old,
+        password: 'Personal-12'
+      }),
+      /inválido/
+    );
+    for (let i = 0; i < 4; i++)
+      await assert.rejects(
+        service.redeemInvitation({
+          username: 'pendiente',
+          code: '0000',
+          password: 'Personal-12'
+        }),
+        /inválido/
+      );
+    await assert.rejects(
+      service.redeemInvitation({
+        username: 'pendiente',
+        code: fresh,
+        password: 'Personal-12'
+      }),
+      /inválido/
+    );
+    await service.inviteUser(session.token, { id: pending.id });
+    await pool.execute(
+      "UPDATE auth_invitaciones SET expira_ms=0 WHERE id_usuario=? AND estado='enviada'",
+      [pending.id]
+    );
+    await assert.rejects(
+      service.redeemInvitation({
+        username: 'pendiente',
+        code: outbox.at(-1).code,
+        password: 'Personal-12'
+      }),
+      /inválido/
+    );
+    mailFailure = true;
+    await assert.rejects(
+      service.inviteUser(session.token, { id: pending.id }),
+      /SMTP/
+    );
+    await assert.rejects(
+      service.redeemInvitation({
+        username: 'pendiente',
+        code: outbox.at(-1).code,
+        password: 'Personal-12'
+      }),
+      /inválido/
+    );
+    mailFailure = false;
+    await service.inviteUser(session.token, { id: pending.id });
+    const concurrent = await Promise.allSettled(
+      [1, 2].map(() =>
+        service.redeemInvitation({
+          username: 'pendiente',
+          code: outbox.at(-1).code,
+          password: 'Personal-12'
+        })
+      )
+    );
+    assert.equal(concurrent.filter(r => r.status === 'fulfilled').length, 1);
+    const disabled = await service.inviteUser(session.token, {
+      ...data,
+      username: 'cancelado',
+      email: 'cancelado@example.test'
+    });
+    const revokedCode = outbox.at(-1).code;
+    await service.saveUser(session.token, {
+      ...data,
+      id: disabled.id,
+      username: 'cancelado',
+      email: 'cancelado@example.test',
+      active: false
+    });
+    await assert.rejects(
+      service.redeemInvitation({
+        username: 'cancelado',
+        code: revokedCode,
+        password: 'Personal-12'
+      }),
+      /inválido/
+    );
+    await service.inviteUser(session.token, { id: disabled.id });
+    const resetCode = outbox.at(-1).code;
+    await service.resetPassword(session.token, {
+      id: disabled.id,
+      password: 'Temporal-12'
+    });
+    await assert.rejects(
+      service.redeemInvitation({
+        username: 'cancelado',
+        code: resetCode,
+        password: 'Personal-12'
+      }),
+      /inválido/
+    );
+    const users = await service.listUsers(session.token);
+    assert.equal(users.find(u => u.id === pending.id).invitationPending, false);
+    assert(created.insertId);
   }
 );

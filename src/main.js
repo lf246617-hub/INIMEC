@@ -71,8 +71,17 @@ else {
         authorize: () => client.call('authorizeExport')
       });
       secureIpc.handle('auth:restore', () => client.restore());
-      secureIpc.handle('auth:login', (_event, data) => client.login(data));
-      secureIpc.handle('auth:logout', () => client.logout());
+      secureIpc.handle('auth:login', (_event, data) => {
+        exportState.clearSession();
+        return client.login(data);
+      });
+      secureIpc.handle('auth:logout', () => {
+        exportState.clearSession();
+        return client.logout();
+      });
+      secureIpc.handle('auth:redeemInvitation', (_event, data) =>
+        client.call('redeemInvitation', [data])
+      );
       for (const method of [
         'status',
         'activity',
@@ -80,6 +89,7 @@ else {
         'listUsers',
         'saveUser',
         'resetPassword',
+        'inviteUser',
         'listSessions',
         'revokeSession'
       ])

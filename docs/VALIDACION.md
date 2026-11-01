@@ -242,3 +242,34 @@ No se conectó ni migró la base XAMPP/Synology del usuario. Los recursos de mar
 se generaron y validaron a partir del PNG existente en la plantilla; aplicar la
 imagen oficial exacta del mensaje requiere disponer de ese original como archivo.
 Consultar [Despliegue 1.8.0](DESPLIEGUE_1_8_0.md) para actualizar, instalar y probar.
+
+## Revisión 1.8.1 · 1 de noviembre de 2026
+
+`npm ci` y `INIMEC_CHROMIUM_PATH=/usr/bin/chromium npm run validate` completados:
+**76 pruebas Node y 22 de interfaz**, sin fallos ni omisiones. Sintaxis y
+ensamblado correctos. `npm audit --omit=dev` reportó cero vulnerabilidades de
+producción en esta revisión.
+
+Se comprobó cerrar sesión y volver a entrar varias veces en el mismo documento,
+sin recarga, así como descartar una respuesta de actividad anterior al cierre.
+Se verificó el rango 8–12 al crear/cambiar contraseña, manteniendo la validación
+de contraseñas históricas más largas sin truncarlas. La interfaz de invitación
+incluye correo/usuario, confirmación de contraseña y activación desde el login.
+
+**4 pruebas adicionales pasaron con MariaDB 11.8.6 real de ensayo** mediante
+`INIMEC_TEST_DB_PORT=23316 npm run test:auth-db`. La cobertura nueva verifica permiso
+ADMIN, cuenta inactiva antes de activar, código almacenado como hash, vencimiento
+de 24 horas, uso único incluso con dos activaciones simultáneas, rechazo del código
+anterior tras reenvío, límite de cinco intentos y revocación al editar/restablecer
+la cuenta. Un fallo de envío invalida el código y permite reintentar.
+
+El correo de esas pruebas está simulado: se comprobó el mensaje producido por
+Nodemailer y su configuración TLS, pero **no se hizo una entrega real a Gmail**.
+Eso requiere configurar la cuenta emisora y un destinatario de prueba. No se
+accedió a la base del usuario. Las pruebas UI se ejecutaron en Chromium con IPC
+simulado; queda comprobar el escritorio Electron de destino.
+
+El motor de cálculo, su línea base y la plantilla Excel original no tienen
+cambios. Las regresiones de reportes y cálculos siguen pasando sin actualizar
+sus resultados esperados. Los SQL anteriores permanecen intactos; se agregaron
+la migración 1.8.1 y el esquema separado para nuevas instalaciones.

@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('inimec', {
   changePassword: data => ipcRenderer.invoke('auth:changePassword', data),
   listUsers: () => ipcRenderer.invoke('auth:listUsers'),
   saveUser: data => ipcRenderer.invoke('auth:saveUser', data),
+  inviteUser: data => ipcRenderer.invoke('auth:inviteUser', data),
+  redeemInvitation: data => ipcRenderer.invoke('auth:redeemInvitation', data),
   resetPassword: data => ipcRenderer.invoke('auth:resetPassword', data),
   listSessions: () => ipcRenderer.invoke('auth:listSessions'),
   revokeSession: data => ipcRenderer.invoke('auth:revokeSession', data),

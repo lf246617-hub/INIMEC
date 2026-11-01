@@ -150,3 +150,10 @@ conserva las credenciales MariaDB.
 
 El logo exacto adjunto en el mensaje sigue pendiente como archivo PNG descargable;
 la integración preparada utiliza por ahora el recurso de INIMEC existente.
+
+## Actualización 1.8.1
+
+Cierre de sesión sin recarga manual, contraseñas nuevas de 8–12 caracteres e
+invitaciones por correo con código de un solo uso válido por 24 horas. Consulta
+[los pasos de migración, configuración Gmail y prueba](docs/CAMBIOS_1_8_1.md).
+Requiere la migración 1.8.1 sobre 1.8.0 y configurar SMTP para enviar invitaciones.

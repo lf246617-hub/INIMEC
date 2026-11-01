@@ -48,7 +48,7 @@ async function run({ prompt = ask, bootstrap } = {}) {
     const name = await prompt('Nombre completo: ');
     const username = await prompt('Usuario: ');
     const email = await prompt('Correo electrónico: ');
-    const password = await prompt('Contraseña (mínimo 12 caracteres): ', {
+    const password = await prompt('Contraseña (8 a 12 caracteres): ', {
       secret: true
     });
     const confirmation = await prompt('Confirmar contraseña: ', {

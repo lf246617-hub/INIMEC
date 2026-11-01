@@ -8,10 +8,10 @@
       <label>Correo electrónico<input name="email" type="email" maxlength="150" required></label>
       <label>Rol<select name="role"><option>CAPTURISTA</option><option>LECTURA</option><option>ADMIN</option></select></label>
       <label>Estado<select name="active"><option value="true">Activo</option><option value="false">Inactivo</option></select></label>
-      <label id="temporaryPasswordLabel">Contraseña temporal<input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password"></label>
+      <label id="temporaryPasswordLabel">Contraseña temporal (8–12 caracteres)<input name="password" type="password" minlength="8" maxlength="12" autocomplete="new-password"></label>
     </div>
-    <div class="form-actions"><button type="reset" class="btn btn-secondary">Nuevo / cancelar</button><button type="submit" class="btn btn-primary">Guardar usuario</button></div>
+    <div class="form-actions"><button type="reset" class="btn btn-secondary">Nuevo / cancelar</button><button type="submit" class="btn btn-primary">Guardar usuario</button><button type="submit" id="inviteUserButton" class="btn btn-secondary" formnovalidate>Enviar invitación por correo</button></div>
   </form>
   <div class="panel table-wrap"><table><thead><tr><th>Nombre</th><th>Usuario</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="userRows"></tbody></table></div>
-  <form id="resetAccessForm" class="panel form-panel" hidden><input type="hidden" name="id"><h3 id="resetAccessTitle">Restablecer acceso</h3><label>Contraseña temporal<input type="password" name="password" minlength="12" maxlength="128" required autocomplete="new-password"></label><div class="form-actions"><button type="button" id="cancelResetAccess" class="btn btn-secondary">Cancelar</button><button type="submit" class="btn btn-primary">Restablecer contraseña</button></div></form>
+  <form id="resetAccessForm" class="panel form-panel" hidden><input type="hidden" name="id"><h3 id="resetAccessTitle">Restablecer acceso</h3><label>Contraseña temporal (8–12 caracteres)<input type="password" name="password" minlength="8" maxlength="12" required autocomplete="new-password"></label><div class="form-actions"><button type="button" id="cancelResetAccess" class="btn btn-secondary">Cancelar</button><button type="submit" class="btn btn-primary">Restablecer contraseña</button></div></form>
 </section>

@@ -44,12 +44,14 @@ async function openApp({ offline = false, authRole = 'CAPTURISTA', signedIn = tr
       restoreSession: async () => { connected(); return {user:authenticated?copy(user):null}; },
       sessionStatus: status,
       sessionActivity: status,
-      login: async data => {connected(); if(data.password!=='Prueba-segura-123')throw new Error('Usuario o contraseña incorrectos.'); authenticated=true;sessionStorage.removeItem('__mock_logout');return {user:copy(user)};},
+      login: async data => {connected(); if(data.password!=='Prueba-12345')throw new Error('Usuario o contraseña incorrectos.'); authenticated=true;sessionStorage.removeItem('__mock_logout');return {user:copy(user)};},
       logout: async () => {authenticated=false;sessionStorage.setItem('__mock_logout','1');return {loggedOut:true};},
       changePassword: async () => {user.mustChangePassword=false;authenticated=false;sessionStorage.setItem('__mock_logout','1');return {changed:true};},
       listUsers: async () => [copy(user)],
       saveUser: async () => ({id:2}),
       resetPassword: async () => ({reset:true}),
+      inviteUser: async data => {window.__ipcCalls.push({method:'inviteUser',data});return {sent:true};},
+      redeemInvitation: async data => {window.__ipcCalls.push({method:'redeemInvitation',data});return {activated:true};},
       listSessions: async () => [],
       revokeSession: async () => ({revoked:true}),
       connectionInfo: async () => ({mode:'MariaDB',server:'prueba'}),
@@ -1316,12 +1318,21 @@ test('Login: contraseña visible/oculta, temas, errores y cierre sin reiniciar E
   await page.click('#loginForm button[type="submit"]');assert.match(await page.locator('#authMessage').innerText(),/incorrectos/);
   await page.selectOption('#loginTheme','light');await screenshot(page,'login-claro');
   await page.selectOption('#loginTheme','dark');await screenshot(page,'login-oscuro');
-  await page.fill('#loginPassword','Prueba-segura-123');await page.click('#loginForm button[type="submit"]');
+  await page.fill('#loginPassword','Prueba-12345');await page.click('#loginForm button[type="submit"]');
   await expectSection(page,'inicio');assert.equal(await page.locator('#activeUserRole').innerText(),'CAPTURISTA');
+  await page.evaluate(()=>window.__sameDocument=true);
   await page.locator('.user-menu summary').click();await page.click('#logoutButton');
   await page.waitForFunction(()=>!document.querySelector('#loginForm').hidden);
   assert.equal(await page.locator('#startReport').isVisible(),false);
   assert.equal(await page.evaluate(()=>window.inimecUser),null);
+  assert.equal(await page.evaluate(()=>window.__sameDocument),true,'Cerrar sesión no depende de una recarga');
+  for(let i=0;i<2;i++){
+    await page.fill('#loginForm [name="username"]','prueba');await page.fill('#loginPassword','Prueba-12345');
+    await page.click('#loginForm button[type="submit"]');await expectSection(page,'inicio');
+    await page.locator('.user-menu summary').click();await page.click('#logoutButton');
+    await page.waitForFunction(()=>!document.querySelector('#loginForm').hidden);
+    assert.equal(await page.locator('#loginForm button[type="submit"]').isEnabled(),true);
+  }
   assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(key=>/token|password|session/i.test(key))),false);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
@@ -1332,9 +1343,9 @@ test('Contraseña temporal bloquea módulos hasta el cambio obligatorio',async()
   assert.equal(await page.locator('#passwordForm').isVisible(),true);
   assert.equal(await page.locator('#startReport').isVisible(),false);
   assert.equal(await page.locator('#cancelPasswordChange').isVisible(),false);
-  await page.fill('#passwordForm [name="currentPassword"]','Temporal-prueba-123');
-  await page.fill('#passwordForm [name="password"]','Definitiva-prueba-456');
-  await page.fill('#passwordForm [name="confirmation"]','Definitiva-prueba-456');
+  await page.fill('#passwordForm [name="currentPassword"]','Temp-12345');
+  await page.fill('#passwordForm [name="password"]','Nueva-12345');
+  await page.fill('#passwordForm [name="confirmation"]','Nueva-12345');
   await page.click('#passwordForm button[type="submit"]');
   await page.waitForFunction(()=>!document.querySelector('#loginForm').hidden);
   assert.match(await page.locator('#authMessage').innerText(),/actualizada/);
@@ -1374,4 +1385,49 @@ test('Expiración devuelve al login y elimina datos del reporte de la interfaz',
   assert.match(await page.locator('#authMessage').innerText(),/expiró/);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
+});
+
+test('Invitación desde ADMIN y activación desde login con contraseña de 8–12 caracteres',async()=>{
+ const {page,context,errors}=await openApp({authRole:'ADMIN'});
+ try {
+  await page.evaluate(()=>showSection('usuarios'));
+  await page.fill('#userForm [name="name"]','Nuevo usuario');
+  await page.fill('#userForm [name="username"]','nuevo');
+  await page.fill('#userForm [name="email"]','nuevo@example.test');
+  await page.click('#inviteUserButton');
+  await page.waitForFunction(()=>window.__ipcCalls.some(c=>c.method==='inviteUser'));
+  const request=await page.evaluate(()=>window.__ipcCalls.find(c=>c.method==='inviteUser').data);
+  assert.equal(request.username,'nuevo'); assert(!Object.hasOwn(request,'password'));
+  await page.evaluate(()=>logout());
+  await page.click('#openInvitation');
+  await page.fill('#invitationForm [name="username"]','nuevo');
+  await page.fill('#invitationForm [name="code"]','ABCD-1234-5678-9012');
+  await page.fill('#invitationForm [name="password"]','Personal-12');
+  await page.fill('#invitationForm [name="confirmation"]','distinta');
+  await page.click('#invitationForm button[type="submit"]');assert.match(await page.locator('#authMessage').innerText(),/no coinciden/);
+  await page.fill('#invitationForm [name="confirmation"]','Personal-12');
+  await page.click('#invitationForm button[type="submit"]');
+  await page.waitForFunction(()=>!document.querySelector('#loginForm').hidden);
+  assert.match(await page.locator('#authMessage').innerText(),/Cuenta activada/);
+  assert.equal(await page.locator('#loginForm [name="username"]').inputValue(),'nuevo');
+  assert.equal(await page.locator('#invitationForm [name="password"]').inputValue(),'');
+  assert.deepEqual(errors,[]);
+ } finally {await context.close();}
+});
+
+test('Una respuesta de actividad anterior no restaura el usuario después de cerrar sesión',async()=>{
+ const {page,context,errors}=await openApp();
+ try {
+  await page.evaluate(()=>{
+   const old=window.inimecUser;
+   window.inimec.sessionActivity=()=>new Promise(resolve=>window.__finishActivity=()=>resolve({user:old}));
+   refreshSession(true);
+  });
+  await page.evaluate(()=>logout());
+  await page.evaluate(()=>window.__finishActivity());
+  assert.equal(await page.evaluate(()=>window.inimecUser),null);
+  assert.equal(await page.locator('#loginForm').isVisible(),true);
+  assert.equal(await page.locator('#loginForm button[type="submit"]').isEnabled(),true);
+  assert.deepEqual(errors,[]);
+ } finally {await context.close();}
 });

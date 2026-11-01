@@ -1,0 +1,180 @@
+const {
+  randomBytes,
+  randomUUID,
+  createHash,
+  timingSafeEqual
+} = require('node:crypto');
+const { hashPassword, validatePassword } = require('./passwords');
+const digest = text => createHash('sha256').update(text).digest('hex');
+const invalid = () =>
+  new Error(
+    'Usuario o código inválido, vencido o ya utilizado. Solicita otra invitación al administrador.'
+  );
+function createInvitations({ repo, validate, createUser, audit, mailer }) {
+  async function inviteUser(token, data) {
+    await validate(token, { permission: 'admin' });
+    if (!mailer) throw new Error('El envío SMTP no está configurado.');
+    mailer.assertConfigured();
+    const code = randomBytes(8).toString('hex').toUpperCase();
+    const id = randomUUID();
+    const invitation = await repo.transaction(async conn => {
+      // Mismo orden de bloqueos que administración de usuarios.
+      await repo.rows(
+        'SELECT inicializado FROM auth_config WHERE id=1 FOR UPDATE',
+        [],
+        conn
+      );
+      await validate(token, { permission: 'admin' }, conn);
+      let user;
+      if (data.id) {
+        user = (
+          await repo.rows(
+            repo.userSql + ' WHERE u.id_usuario=? FOR UPDATE',
+            [data.id],
+            conn
+          )
+        )[0];
+        const previous = await repo.rows(
+          'SELECT estado FROM auth_invitaciones WHERE id_usuario=?',
+          [data.id],
+          conn
+        );
+        if (
+          !user ||
+          user.activo ||
+          !previous.length ||
+          previous.some(entry => entry.estado === 'usada')
+        )
+          throw new Error(
+            'Solo puedes reenviar invitaciones a cuentas pendientes de activación.'
+          );
+      } else {
+        const userId = await createUser(
+          {
+            ...data,
+            password: randomBytes(6).toString('hex'),
+            temporary: true
+          },
+          conn
+        );
+        await repo.rows(
+          'UPDATE usuarios SET activo=0 WHERE id_usuario=?',
+          [userId],
+          conn
+        );
+        user = (
+          await repo.rows(
+            repo.userSql + ' WHERE u.id_usuario=?',
+            [userId],
+            conn
+          )
+        )[0];
+      }
+      await repo.rows(
+        "UPDATE auth_invitaciones SET estado='revocada' WHERE id_usuario=? AND estado IN ('pendiente','enviada')",
+        [user.id_usuario],
+        conn
+      );
+      const now = await repo.now(conn);
+      await repo.rows(
+        'INSERT INTO auth_invitaciones (id,id_usuario,codigo_hash,expira_ms,estado) VALUES (?,?,?,?,?)',
+        [id, user.id_usuario, digest(code), now + 24 * 3600000, 'pendiente'],
+        conn
+      );
+      await audit('INVITACION_CREADA', user.id_usuario, null, conn);
+      return {
+        userId: user.id_usuario,
+        email: user.correo,
+        username: user.nombre_usuario
+      };
+    });
+    try {
+      await mailer.sendInvitation({
+        ...invitation,
+        code: code.match(/.{4}/g).join('-')
+      });
+    } catch (error) {
+      await repo.rows(
+        "UPDATE auth_invitaciones SET estado='fallida' WHERE id=? AND estado='pendiente'",
+        [id]
+      );
+      throw error;
+    }
+    const result = await repo.rows(
+      "UPDATE auth_invitaciones SET estado='enviada' WHERE id=? AND estado='pendiente'",
+      [id]
+    );
+    if (!result.affectedRows)
+      throw new Error(
+        'Se emitió otra invitación durante el envío. Usa el código más reciente.'
+      );
+    await audit('INVITACION_ENVIADA', invitation.userId);
+    return { sent: true, id: invitation.userId }; // El código nunca se devuelve a la interfaz.
+  }
+  async function redeemInvitation(data) {
+    validatePassword(data.password);
+    if (
+      typeof data.username !== 'string' ||
+      !/^[\w.-]{3,80}$/.test(data.username) ||
+      typeof data.code !== 'string' ||
+      data.code.length > 40
+    )
+      throw invalid();
+    const code = data.code.replace(/[\s-]/g, '').toUpperCase();
+    const outcome = await repo.transaction(async conn => {
+      const user = (
+        await repo.rows(
+          repo.userSql + ' WHERE u.nombre_usuario=? FOR UPDATE',
+          [data.username],
+          conn
+        )
+      )[0];
+      if (!user || user.activo) return false;
+      const entry = (
+        await repo.rows(
+          "SELECT * FROM auth_invitaciones WHERE id_usuario=? AND estado='enviada' ORDER BY expira_ms DESC LIMIT 1 FOR UPDATE",
+          [user.id_usuario],
+          conn
+        )
+      )[0];
+      const now = await repo.now(conn);
+      if (!entry || now >= Number(entry.expira_ms) || entry.intentos >= 5)
+        return false;
+      if (
+        !timingSafeEqual(
+          Buffer.from(entry.codigo_hash, 'hex'),
+          Buffer.from(digest(code), 'hex')
+        )
+      ) {
+        await repo.rows(
+          'UPDATE auth_invitaciones SET intentos=intentos+1 WHERE id=?',
+          [entry.id],
+          conn
+        );
+        return false;
+      }
+      const hash = await hashPassword(data.password);
+      await repo.rows(
+        'UPDATE usuarios SET hash_contrasena=?,activo=1,cambio_clave_obligatorio=0 WHERE id_usuario=?',
+        [hash, user.id_usuario],
+        conn
+      );
+      await repo.rows(
+        "UPDATE auth_invitaciones SET estado='usada' WHERE id=?",
+        [entry.id],
+        conn
+      );
+      await repo.rows(
+        'UPDATE auth_sesiones SET revocada=1 WHERE id_usuario=?',
+        [user.id_usuario],
+        conn
+      );
+      await audit('INVITACION_ACEPTADA', user.id_usuario, null, conn);
+      return true;
+    });
+    if (!outcome) throw invalid();
+    return { activated: true };
+  }
+  return { inviteUser, redeemInvitation };
+}
+module.exports = { createInvitations };

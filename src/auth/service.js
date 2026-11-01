@@ -231,7 +231,9 @@ function createAuthService(repo, options = {}) {
     return outcome;
   }
   async function status(token) {
-    const { user, session } = await validate(token, { allowTemporary: true });
+    const { user, session } = await validate(token, {
+      allowTemporary: true
+    });
     return { user: publicUser(user), expiresAt: Number(session.expira_ms) };
   }
   async function restore(token) {
@@ -257,7 +259,9 @@ function createAuthService(repo, options = {}) {
     });
   }
   async function activity(token) {
-    const { session, now } = await validate(token, { allowTemporary: true });
+    const { session, now } = await validate(token, {
+      allowTemporary: true
+    });
     await repo.rows(
       'UPDATE auth_sesiones SET actividad_ms=? WHERE id=? AND revocada=0',
       [now, session.id]
@@ -308,9 +312,15 @@ function createAuthService(repo, options = {}) {
   }
   async function listUsers(token) {
     await validate(token, { permission: 'admin' });
-    return (await repo.rows(repo.userSql + ' ORDER BY u.nombre_usuario')).map(
-      publicUser
+    const users = await repo.rows(repo.userSql + ' ORDER BY u.nombre_usuario');
+    const invited = await repo.rows(
+      "SELECT DISTINCT i.id_usuario FROM auth_invitaciones i WHERE NOT EXISTS (SELECT 1 FROM auth_invitaciones used WHERE used.id_usuario=i.id_usuario AND used.estado='usada')"
     );
+    const ids = new Set(invited.map(row => Number(row.id_usuario)));
+    return users.map(user => ({
+      ...publicUser(user),
+      invitationPending: !user.activo && ids.has(Number(user.id_usuario))
+    }));
   }
   async function saveUser(token, data) {
     identity(data);
@@ -366,6 +376,11 @@ function createAuthService(repo, options = {}) {
           [data.id],
           conn
         );
+      await repo.rows(
+        "UPDATE auth_invitaciones SET estado='revocada' WHERE id_usuario=? AND estado IN ('pendiente','enviada')",
+        [data.id],
+        conn
+      );
       await audit('USUARIO_EDITADO', data.id, null, conn);
       return { id: data.id };
     });
@@ -403,6 +418,11 @@ function createAuthService(repo, options = {}) {
         ],
         conn
       );
+      await repo.rows(
+        "UPDATE auth_invitaciones SET estado='revocada' WHERE id_usuario=? AND estado IN ('pendiente','enviada')",
+        [data.id],
+        conn
+      );
       await audit('RESTABLECER_CLAVE', data.id, null, conn);
       return { reset: true };
     });
@@ -428,7 +448,15 @@ function createAuthService(repo, options = {}) {
     await audit('SESION_REVOCADA', user.id_usuario);
     return { revoked: true };
   }
+  const invitations = require('./invitations').createInvitations({
+    repo,
+    validate,
+    createUser,
+    audit,
+    mailer: options.mailer
+  });
   return {
+    ...invitations,
     bootstrap,
     login,
     status,

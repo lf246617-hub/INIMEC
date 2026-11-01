@@ -1,4 +1,5 @@
 let endingSession = false;
+let sessionGeneration = 0;
 let users = [];
 const writeButtons = [
   'startReport',
@@ -78,7 +79,19 @@ function clearSensitiveState() {
   $('#loginForm').hidden = true;
   $('#passwordForm').hidden = true;
   $('#authMessage').textContent = 'Cerrando sesión…';
+  ++sessionGeneration;
   window.inimecUser = null;
+  users = [];
+  lastActivity = 0;
+  for (const dialog of $$('dialog[open]')) dialog.close();
+  for (const menu of $$('.user-menu')) menu.open = false;
+  $('#invitationForm').hidden = true;
+  $('#invitationForm').reset();
+  $('#loginForm').reset();
+  $('#passwordForm').reset();
+  $('#loginPassword').type = 'password';
+  $('#togglePassword').textContent = 'Mostrar';
+  $('#togglePassword').setAttribute('aria-pressed', 'false');
   currentReportId = null;
   reportRecord = {};
   cachedReports = [];
@@ -93,10 +106,19 @@ function clearSensitiveState() {
     '#reportPreviewPages',
     '#userRows',
     '#sessionRows',
-    '#signerCatalogRows'
+    '#signerCatalogRows',
+    '#allReportRows',
+    '#recentRows'
   ])
     $(selector)?.replaceChildren();
   for (const form of $$('#mainContent form')) form.reset();
+  for (const panel of ['#b313GeneralPanel', '#templateFields'])
+    resetFields($(panel));
+  resetColumnFilters();
+  renderSignerSelectors();
+  resetB313Parameters();
+  markReportProgress('inicio');
+  applyPermissions();
   ++editorRevision;
   clearTimeout(catalogSaveTimer);
   clearTimeout(b313SaveTimer);
@@ -104,11 +126,12 @@ function clearSensitiveState() {
     if (key.startsWith('inimec_b313_draft_')) localStorage.removeItem(key);
 }
 function exitToLogin(message) {
-  if (endingSession) return;
-  endingSession = true;
   clearSensitiveState();
-  sessionStorage.setItem('inimec_auth_notice', message);
-  location.reload();
+  $('#loginForm').hidden = false;
+  $('#loginForm button[type="submit"]').disabled = false;
+  $('#authMessage').textContent = message;
+  endingSession = false;
+  $('#loginForm [name="username"]').focus();
 }
 async function acceptSession(result) {
   window.inimecUser = result.user;
@@ -157,6 +180,7 @@ $('#loginForm').addEventListener('submit', async event => {
 });
 async function logout() {
   if (endingSession) return;
+  endingSession = true;
   clearSensitiveState();
   let result;
   try {
@@ -205,15 +229,18 @@ $('#loginTheme').addEventListener('change', event => {
 });
 async function refreshSession(activity = false) {
   if (!window.inimecUser || endingSession) return;
+  const generation = sessionGeneration;
   try {
     const result = await (activity
       ? window.inimec.sessionActivity()
       : window.inimec.sessionStatus());
+    if (generation !== sessionGeneration || endingSession) return;
     window.inimecUser = result.user;
     applyPermissions();
     if (result.user.mustChangePassword && $('#passwordForm').hidden)
       passwordScreen();
   } catch (error) {
+    if (generation !== sessionGeneration || endingSession) return;
     exitToLogin(
       /UNAVAILABLE|servidor|conectar/.test(error.message)
         ? 'No se puede verificar la sesión: servidor no disponible.'
@@ -246,30 +273,67 @@ async function loadUsers() {
   $('#userRows').innerHTML = users
     .map(
       user =>
-        `<tr><td>${escapeHtml(user.name)}</td><td>${escapeHtml(user.username)}</td><td>${escapeHtml(user.email)}</td><td>${escapeHtml(user.role)}</td><td>${user.active ? 'Activo' : 'Inactivo'}</td><td><button type="button" class="btn btn-secondary" data-edit-user="${Number(user.id)}">Editar</button><button type="button" class="btn btn-secondary" data-reset-user="${Number(user.id)}">Restablecer acceso</button></td></tr>`
+        `<tr><td>${escapeHtml(user.name)}</td><td>${escapeHtml(user.username)}</td><td>${escapeHtml(user.email)}</td><td>${escapeHtml(user.role)}</td><td>${user.invitationPending ? 'Invitación pendiente' : user.active ? 'Activo' : 'Inactivo'}</td><td><button type="button" class="btn btn-secondary" data-edit-user="${Number(user.id)}">Editar</button><button type="button" class="btn btn-secondary" data-reset-user="${Number(user.id)}">Restablecer acceso</button>${user.invitationPending ? `<button type="button" class="btn btn-secondary" data-invite-user="${Number(user.id)}">Reenviar invitación</button>` : ''}</td></tr>`
     )
     .join('');
 }
 $('#userForm').addEventListener('reset', () => {
   $('#temporaryPasswordLabel').hidden = false;
+  $('#inviteUserButton').hidden = false;
   $('#userForm [name="password"]').required = true;
 });
 $('#userForm').addEventListener('submit', async event => {
   event.preventDefault();
+  const invite = event.submitter?.id === 'inviteUserButton';
+  const passwordField = $('#userForm [name="password"]');
+  if (invite) {
+    passwordField.disabled = true;
+    const valid = event.currentTarget.reportValidity();
+    passwordField.disabled = false;
+    if (!valid) return;
+  }
   const data = formObject(event.currentTarget);
   data.active = data.active === 'true';
   data.id = Number(data.id) || null;
   try {
-    await window.inimec.saveUser(data);
+    event.submitter.disabled = true;
+    if (invite) {
+      delete data.password;
+      await window.inimec.inviteUser(data);
+    } else await window.inimec.saveUser(data);
     $('#userForm').reset();
     await loadUsers();
-    toast('Usuario guardado.');
+    toast(
+      invite
+        ? 'Invitación enviada. El código vence en 24 horas.'
+        : 'Usuario guardado.'
+    );
     await refreshSession();
   } catch (error) {
     toast(error.message, true);
+    await loadUsers().catch(() => {});
+  } finally {
+    if (event.submitter) event.submitter.disabled = false;
   }
 });
-$('#userRows').addEventListener('click', event => {
+$('#userRows').addEventListener('click', async event => {
+  const resend = event.target.closest('[data-invite-user]');
+  if (resend) {
+    resend.disabled = true;
+    try {
+      await window.inimec.inviteUser({
+        id: Number(resend.dataset.inviteUser)
+      });
+      toast(
+        'Invitación reenviada. Solo es válido el nuevo código, durante 24 horas.'
+      );
+    } catch (error) {
+      toast(error.message, true);
+    } finally {
+      resend.disabled = false;
+    }
+    return;
+  }
   const edit = event.target.closest('[data-edit-user]');
   const reset = event.target.closest('[data-reset-user]');
   if (edit) {
@@ -280,6 +344,7 @@ $('#userRows').addEventListener('click', event => {
       password: ''
     });
     $('#temporaryPasswordLabel').hidden = true;
+    $('#inviteUserButton').hidden = true;
     $('#userForm [name="password"]').required = false;
   }
   if (reset) {
@@ -353,3 +418,32 @@ window.inimec
     $('#loginForm').hidden = false;
     $('#authMessage').textContent = error.message;
   });
+
+$('#openInvitation').addEventListener('click', () => {
+  $('#loginForm').hidden = true;
+  $('#invitationForm').hidden = false;
+  $('#invitationForm').reset();
+  $('#authMessage').textContent = '';
+});
+$('#cancelInvitation').addEventListener('click', () => exitToLogin(''));
+$('#invitationForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const data = formObject(event.currentTarget);
+  if (data.password !== data.confirmation) {
+    $('#authMessage').textContent = 'Las contraseñas no coinciden.';
+    return;
+  }
+  const button = event.submitter;
+  button.disabled = true;
+  try {
+    await window.inimec.redeemInvitation(data);
+    exitToLogin(
+      'Cuenta activada. Inicia sesión con tu usuario y contraseña personal.'
+    );
+    $('#loginForm [name="username"]').value = data.username;
+  } catch (error) {
+    $('#authMessage').textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});

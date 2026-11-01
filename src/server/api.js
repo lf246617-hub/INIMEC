@@ -20,7 +20,7 @@ function createApiServer(backend) {
           return send(413, { error: 'Solicitud demasiado grande.' });
       }
       const data = JSON.parse(raw);
-      if (data.method === 'login') {
+      if (['login', 'redeemInvitation'].includes(data.method)) {
         const key = req.socket.remoteAddress;
         const now = Date.now();
         for (const [address, entry] of rates)

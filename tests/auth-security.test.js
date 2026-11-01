@@ -12,7 +12,7 @@ const { createSecureIpc } = require('../src/ipc/security');
 const { createRemoteBackend } = require('../src/services/remote-backend');
 
 test('Argon2id usa sal aleatoria, parámetros mínimos y nunca acepta contraseñas antiguas sin hash', async () => {
-  const password = 'Prueba-contraseña-234';
+  const password = 'Prueba-12345';
   const a = await hashPassword(password),
     b = await hashPassword(password);
   assert.match(a, /^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
@@ -20,7 +20,14 @@ test('Argon2id usa sal aleatoria, parámetros mínimos y nunca acepta contraseñ
   assert(await verifyPassword(password, a));
   assert.equal(await verifyPassword('equivocada', a), false);
   assert.equal(await verifyPassword(password, password), false);
-  await assert.rejects(hashPassword('corta'), /12/);
+  await assert.rejects(hashPassword('corta'), /8 y 12/);
+  await assert.rejects(hashPassword('a'.repeat(13)), /8 y 12/);
+  assert(
+    await verifyPassword('a'.repeat(8), await hashPassword('a'.repeat(8)))
+  );
+  assert(
+    await verifyPassword('a'.repeat(12), await hashPassword('a'.repeat(12)))
+  );
 });
 test('Todas las operaciones de datos pasan por autorización; no existe bootstrap público', async () => {
   let allowed = false;
@@ -250,10 +257,103 @@ test('Recursos PNG/ICO tienen tamaños válidos y Builder excluye credenciales',
   assert.match(config, /createDesktopShortcut: true/);
 });
 
-test('El prompt de CMD oculta la contraseña durante captura y confirma sin eco',async()=>{
- const {PassThrough,Writable}=require('node:stream');const {ask}=require('../scripts/crear-admin');
- const input=new PassThrough();input.isTTY=true;input.setRawMode=()=>{};let output='';
- const sink=new Writable({write(chunk,_encoding,done){output+=chunk;done();}});
- const answer=ask('Contraseña: ',{secret:true,input,output:sink});input.write('Prueba-oculta-123\r');
- assert.equal(await answer,'Prueba-oculta-123');assert(!output.includes('Prueba-oculta-123'));assert.match(output,/Contraseña:/);input.destroy();
+test('El prompt de CMD oculta la contraseña durante captura y confirma sin eco', async () => {
+  const { PassThrough, Writable } = require('node:stream');
+  const { ask } = require('../scripts/crear-admin');
+  const input = new PassThrough();
+  input.isTTY = true;
+  input.setRawMode = () => {};
+  let output = '';
+  const sink = new Writable({
+    write(chunk, _encoding, done) {
+      output += chunk;
+      done();
+    }
+  });
+  const answer = ask('Contraseña: ', { secret: true, input, output: sink });
+  input.write('Prueba-oculta-123\r');
+  assert.equal(await answer, 'Prueba-oculta-123');
+  assert(!output.includes('Prueba-oculta-123'));
+  assert.match(output, /Contraseña:/);
+  input.destroy();
+});
+
+test('SMTP prepara usuario y código, exige TLS y no incluye la contraseña personal', async () => {
+  const { createMailer } = require('../src/auth/mailer');
+  const nodemailer = require('nodemailer');
+  let config, message;
+  const mailer = createMailer(
+    {
+      INIMEC_SMTP_HOST: 'smtp.gmail.com',
+      INIMEC_SMTP_PORT: '587',
+      INIMEC_SMTP_USER: 'emisor@example.test',
+      INIMEC_SMTP_PASSWORD: 'secreto-solo-de-prueba',
+      INIMEC_SMTP_FROM: 'INIMEC <emisor@example.test>'
+    },
+    options => {
+      config = options;
+      const json = nodemailer.createTransport({ jsonTransport: true });
+      return {
+        close: () => json.close(),
+        sendMail: async mail => {
+          message = JSON.parse((await json.sendMail(mail)).message);
+          return { accepted: ['destino@example.test'], rejected: [] };
+        }
+      };
+    }
+  );
+  await mailer.sendInvitation({
+    email: 'destino@example.test',
+    username: 'nuevo.usuario',
+    code: 'ABCD-1234-5678-9012'
+  });
+  assert.equal(config.requireTLS, true);
+  assert.equal(config.tls.rejectUnauthorized, true);
+  assert.match(message.text, /Usuario: nuevo.usuario/);
+  assert.match(message.text, /Código: ABCD-1234-5678-9012/);
+  assert.match(message.text, /24 horas/);
+  assert(!JSON.stringify(message).includes('secreto-solo-de-prueba'));
+  assert.equal(message.to[0].address, 'destino@example.test');
+  assert.throws(() => createMailer({}).assertConfigured(), /Configura/);
+  const failure = createMailer(
+    {
+      INIMEC_SMTP_HOST: 'smtp.gmail.com',
+      INIMEC_SMTP_USER: 'test',
+      INIMEC_SMTP_PASSWORD: 'test',
+      INIMEC_SMTP_FROM: 'test@example.test'
+    },
+    () => ({
+      sendMail: async () => {
+        throw new Error('sensitive SMTP details');
+      },
+      close() {}
+    })
+  );
+  await assert.rejects(
+    failure.sendInvitation({
+      email: 'test@example.test',
+      username: 'test',
+      code: 'test'
+    }),
+    error =>
+      /No se pudo enviar/.test(error.message) &&
+      !error.message.includes('sensitive')
+  );
+});
+
+test('Una contraseña anterior de más de 12 caracteres sigue validándose sin truncarse', async () => {
+  const { argon2id } = require('hash-wasm');
+  const old = 'Anterior-mas-de-doce';
+  const hash = await argon2id({
+    password: old,
+    salt: Buffer.alloc(16, 1),
+    parallelism: 1,
+    iterations: 2,
+    memorySize: 19456,
+    hashLength: 32,
+    outputType: 'encoded'
+  });
+  assert(await verifyPassword(old, hash));
+  assert.equal(await verifyPassword(old.slice(0, 12), hash), false);
+  await assert.rejects(hashPassword(old), /8 y 12/);
 });

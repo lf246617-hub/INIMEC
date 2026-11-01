@@ -1,6 +1,6 @@
 {
   "name": "reportes-b31-3",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "Sistema INIMEC con módulo de cálculo tabular B31.3",
   "main": "src/main.js",
   "scripts": {
@@ -34,7 +34,8 @@
     "@xmldom/xmldom": "0.9.12",
     "hash-wasm": "4.12.0",
     "jszip": "3.10.2",
-    "mysql2": "^3.14.0"
+    "mysql2": "^3.14.0",
+    "nodemailer": "10.3.1"
   },
   "devDependencies": {
     "electron": "^44.7.0",

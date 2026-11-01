@@ -3,10 +3,10 @@ const { argon2id, argon2Verify } = require('hash-wasm');
 function validatePassword(password) {
   if (
     typeof password !== 'string' ||
-    password.length < 12 ||
-    password.length > 128
+    password.length < 8 ||
+    password.length > 12
   )
-    throw new Error('Usa una contraseña de entre 12 y 128 caracteres.');
+    throw new Error('Usa una contraseña de entre 8 y 12 caracteres.');
 }
 async function hashPassword(password) {
   validatePassword(password);
