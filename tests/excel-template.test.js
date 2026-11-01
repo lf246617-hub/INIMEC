@@ -140,7 +140,7 @@ test('Se preservan estilos, combinaciones, márgenes y logotipos al duplicar la 
   assert.deepEqual(await data.zip.file('xl/styles.xml').async('nodebuffer'), await original.zip.file('xl/styles.xml').async('nodebuffer'));
   for (const file of Object.keys(original.zip.files).filter(file => file.startsWith('xl/media/'))) {
     assert(data.zip.file(file), `Falta logotipo ${file}`);
-    assert.deepEqual(await data.zip.file(file).async('nodebuffer'), await original.zip.file(file).async('nodebuffer'));
+    assert.deepEqual(await data.zip.file(file).async('nodebuffer'), file === 'xl/media/image1.png' ? await fs.readFile(path.join(__dirname,'../assets/branding/report-logo.png')) : await original.zip.file(file).async('nodebuffer'));
   }
   for (const sheet of data.sheets) {
     assert.deepEqual(merges(sheet), merges(original.sheets[0]));

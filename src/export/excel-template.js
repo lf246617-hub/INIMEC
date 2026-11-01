@@ -289,6 +289,8 @@ async function createReportWorkbook(payload) {
   )
     throw new Error('Los elementos del reporte no tienen un formato válido.');
   const zip = await JSZip.loadAsync(await fs.readFile(TEMPLATE_PATH));
+  // La plantilla original permanece intacta; solo la copia usa el recurso de marca.
+  zip.file('xl/media/image1.png', await fs.readFile(path.join(__dirname,'../../assets/branding/report-logo.png')));
   const source = await zip.file('xl/worksheets/sheet1.xml').async('string');
   const sourceRels = await zip
     .file('xl/worksheets/_rels/sheet1.xml.rels')

@@ -1,0 +1,27 @@
+appId: com.inimec.reportes
+productName: INIMEC Reportes B31.3
+asar: true
+npmRebuild: false
+directories:
+  output: dist
+files:
+  - src/**/*
+  - assets/**/*
+  - package.json
+  - '!**/.env*'
+  - '!**/*.log'
+  - '!**/session.enc'
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: assets/branding/icon.ico
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: INIMEC Reportes B31.3
+  installerIcon: assets/branding/icon.ico
+  uninstallerIcon: assets/branding/icon.ico
+artifactName: INIMEC-Reportes-${version}-Setup.${ext}

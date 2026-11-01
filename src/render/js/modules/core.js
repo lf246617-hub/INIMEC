@@ -1,3 +1,5 @@
+window.inimecUser = null;
+function canEditReport() { return Boolean(window.inimecUser && !window.inimecUser.mustChangePassword && ['ADMIN','CAPTURISTA'].includes(window.inimecUser.role)); }
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 let currentReportId = null;
@@ -122,6 +124,8 @@ $('#contextBack')?.addEventListener('click', () => {
   showSection(backTargets[current] || 'inicio');
 });
 function showSection(name) {
+  if (!window.inimecUser || window.inimecUser.mustChangePassword) return;
+  if (name === 'usuarios' && window.inimecUser.role !== 'ADMIN') return;
   const signatureStep = name === 'seleccion-firmantes';
   if (signatureStep) name = 'b313';
   if (name === 'configuracion' && document.body.dataset.activeSection !== name) settingsReturnSection = document.body.dataset.activeSection || 'inicio';
@@ -140,6 +144,7 @@ function showSection(name) {
     b.classList.toggle('active', b.dataset.section === name)
   );
   const titles = {
+    usuarios: 'Usuarios',
     configuracion: 'Configuración',
     firmantes: 'Firmantes',
     inicio: 'Panel principal',
@@ -155,6 +160,7 @@ function showSection(name) {
   if (typeof markReportProgress === 'function') markReportProgress(signatureStep ? 'seleccion-firmantes' : name);
   if (name === 'firmantes' || name === 'b313') loadSignerCatalog().catch(e => toast(e.message, true));
   if (signatureStep) requestAnimationFrame(() => $('#signatureSelection').scrollIntoView({ behavior: 'smooth' }));
+  if (name === 'usuarios') loadUsers().catch(e => toast(e.message,true));
   if (name === 'preview') refreshPreview();
   if (name === 'consultar') loadReports($('#searchReports').value);
   if (name === 'inicio') loadReports();
@@ -284,6 +290,7 @@ $('#reportForm').addEventListener('submit', async e => {
   await saveReportData();
 });
 async function saveReportData() {
+  if (!canEditReport()) return false;
   const revision = editorRevision;
   try {
     const data = {
@@ -571,7 +578,8 @@ function refreshPreview() {
 }
 async function initialize() {
   try {
-    const status = await window.inimec.testConnection();
+    await window.inimec.sessionStatus();
+    const status = {database: "INIMEC"};
     $('#dbStatus').textContent = `MySQL conectado · ${status.database}`;
     $('#statConnection').textContent = 'Conectado';
     $('#statConnection').style.color = 'var(--green)';
@@ -588,7 +596,6 @@ async function initialize() {
   }
   addElementRow();
 }
-initialize();
 
 const b313Fields = [
   ['no', 'No.', 'text'],

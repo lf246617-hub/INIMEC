@@ -17,6 +17,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - run: npm run install:electron
       - run: node node_modules/playwright-core/cli.js install --with-deps chromium
       - run: npm run validate
       - uses: actions/upload-artifact@v4

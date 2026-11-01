@@ -14,5 +14,6 @@
   "modules/template-preview.js",
   "modules/report-controls.js",
   "modules/column-filters.js",
-  "modules/report-export.js"
+  "modules/report-export.js",
+  "modules/auth.js"
 ]

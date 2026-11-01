@@ -24,9 +24,11 @@ function registerExportHandlers({
   app,
   shell,
   createReportWorkbook = workbookDefault,
-  fs = fsDefault
+  fs = fsDefault,
+  authorize = async () => {}
 }) {
   const lastFiles = new Map();
+  let sessionRevision = 0;
   const busy = new Set();
   const observedSenders = new WeakSet();
   const viewPath = path.resolve(__dirname, '../render/views/index.html');
@@ -69,6 +71,7 @@ function registerExportHandlers({
   }
   async function exportReport(event, payload) {
     const id = senderId(event);
+    const revision = sessionRevision;
     if (busy.has(id)) throw new Error('Ya hay una exportación en curso.');
     busy.add(id);
     try {
@@ -92,6 +95,9 @@ function registerExportHandlers({
         path.extname(xlsxPath).toLowerCase() !== '.xlsx'
       )
         throw new Error('Selecciona una ruta de archivo con extensión .xlsx.');
+      await authorize();
+      if (revision !== sessionRevision)
+        throw new Error('La sesión cambió. Inicia nuevamente la exportación.');
       await atomicWrite(xlsxPath, buffer);
       const files = { xlsxPath };
       lastFiles.set(id, files);
@@ -125,6 +131,13 @@ function registerExportHandlers({
   }
   ipcMain.handle('report:export', exportReport);
   ipcMain.handle('report:open-export', openExportedFile);
-  return { exportReport, openExportedFile };
+  return {
+    exportReport,
+    openExportedFile,
+    clearSession: () => {
+      sessionRevision++;
+      lastFiles.clear();
+    }
+  };
 }
 module.exports = { registerExportHandlers, safeFileName };

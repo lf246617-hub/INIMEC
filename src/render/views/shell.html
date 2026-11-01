@@ -8,25 +8,49 @@
   <title>INIMEC | Reportes B31.3</title>
   <link rel="stylesheet" href="../css/styles.css">
 </head>
-<body>
+<body class="auth-locked">
+  <section id="authScreen" class="auth-screen" aria-label="Acceso a INIMEC">
+    <div class="auth-card panel">
+      <img class="official-logo auth-logo" src="../../../assets/branding/logo.png" alt="INIMEC">
+      <h1>INIMEC REPORTES B31.3</h1>
+      <p id="authMessage" role="status" aria-live="polite">Verificando sesión…</p>
+      <form id="loginForm" hidden>
+        <label>Usuario<input name="username" autocomplete="username" required maxlength="80"></label>
+        <label>Contraseña<div class="password-field"><input id="loginPassword" name="password" type="password" autocomplete="current-password" required maxlength="128"><button class="btn btn-secondary" type="button" id="togglePassword" aria-controls="loginPassword" aria-pressed="false">Mostrar</button></div></label>
+        <button class="btn btn-primary" type="submit">Iniciar sesión</button>
+      </form>
+      <form id="passwordForm" hidden>
+        <h2>Cambiar contraseña</h2>
+        <label>Contraseña actual<input name="currentPassword" type="password" autocomplete="current-password" required maxlength="128"></label>
+        <label>Nueva contraseña<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+        <label>Confirmar contraseña<input name="confirmation" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+        <div class="form-actions"><button class="btn btn-secondary" type="button" id="cancelPasswordChange">Cancelar</button><button class="btn btn-primary" type="submit">Cambiar contraseña</button></div>
+        <button class="btn btn-secondary" type="button" id="passwordLogout">Cerrar sesión</button>
+      </form>
+      <label>Tema<select id="loginTheme"><option value="light">Claro</option><option value="dark">Oscuro</option></select></label>
+    </div>
+  </section>
   <a class="skip-link" href="#mainContent">Saltar al contenido</a>
   <div class="sidebar-scrim" id="sidebarScrim" hidden></div>
   <aside class="sidebar" id="appSidebar" aria-label="Módulos" aria-hidden="true">
-    <div class="brand"><div class="brand-mark" aria-hidden="true">I</div><div><b>INIMEC</b><small>INTEGRIDAD MECÁNICA</small></div></div>
+    <div class="brand"><img class="official-logo brand-logo" src="../../../assets/branding/logo.png" alt="INIMEC"><div><b>INIMEC</b><small>INTEGRIDAD MECÁNICA</small></div></div>
     <div class="nav-label">ESPACIO DE TRABAJO</div>
     <button class="nav-item active" data-section="inicio"><span aria-hidden="true">⌂</span> Inicio</button>
     <button class="nav-item" id="openSettings" data-section="configuracion">Configuración</button>
     <button class="nav-item" data-section="firmantes">Firmantes</button>
-    <div class="sidebar-bottom"><span class="status-dot"></span><span id="dbStatus">Comprobando base de datos…</span><small>v1.7.1</small></div>
+    <button class="nav-item" data-section="usuarios" data-admin-only hidden>Usuarios</button>
+    <div class="sidebar-bottom"><span class="status-dot"></span><span id="dbStatus">Comprobando base de datos…</span><small>v1.8.0</small></div>
   </aside>
 
   <main class="main" id="mainContent" tabindex="-1">
-    <header class="topbar" aria-label="Encabezado de la sección">
+    <header class="topbar" aria-label="Encabezado de la sección"><img class="official-logo header-logo" src="../../../assets/branding/logo.png" alt="INIMEC">
       <button class="menu-toggle" id="toggleSidebar" type="button" aria-label="Abrir menú de módulos" aria-expanded="false" aria-controls="appSidebar"><span aria-hidden="true">☰</span><span>Menú</span></button>
       <button type="button" class="btn btn-secondary step-back" id="contextBack" hidden>← Regresar</button>
       <div class="topbar-heading"><div class="eyebrow">INTEGRIDAD MECÁNICA / B31.3</div><h1 id="pageTitle" tabindex="-1">Panel principal</h1></div>
       <span id="reportBadge" class="draft-pill" role="status" hidden>Sin reporte seleccionado</span>
+      <details class="user-menu"><summary><span id="activeUserName"></span><small id="activeUserRole"></small></summary><div><button id="openPasswordChange" type="button">Cambiar contraseña</button><button id="openSessions" type="button">Sesiones</button><button id="logoutButton" type="button">Cerrar sesión</button></div></details>
     </header>
+    <dialog id="sessionsDialog"><h2>Sesiones activas</h2><div class="table-wrap"><table><thead><tr><th>Usuario</th><th>Equipo</th><th>Inicio</th><th>Acciones</th></tr></thead><tbody id="sessionRows"></tbody></table></div><button id="closeSessions" class="btn btn-secondary" type="button">Cerrar</button></dialog>
     <!-- SECTIONS_INJECT_HERE -->
 
     <div id="toast" role="status" aria-live="polite"></div>

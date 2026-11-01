@@ -164,3 +164,16 @@ test('Varias exportaciones registran una sola limpieza por ventana real de Event
     await assert.rejects(() => service.openExportedFile(event, 'xlsx'), /No hay un archivo/);
   });
 });
+
+test('Una sesión revocada durante el diálogo impide escribir el Excel',async()=>{
+ await fixture(async({service,event,xlsxPath})=>{
+  await assert.rejects(service.exportReport(event,request),/AUTH_EXPIRED/);
+  await assert.rejects(fs.access(xlsxPath),/ENOENT/);
+ },{authorize:async()=>{throw new Error('AUTH_EXPIRED');}});
+});
+test('Cerrar sesión limpia el acceso al archivo generado',async()=>{
+ await fixture(async({service,event})=>{
+  await service.exportReport(event,request);service.clearSession();
+  await assert.rejects(service.openExportedFile(event,'xlsx'),/No hay un archivo/);
+ });
+});

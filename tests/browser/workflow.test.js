@@ -28,16 +28,31 @@ before(async () => {
 });
 after(async () => { await browser?.close(); if (server) await new Promise(resolve => server.close(resolve)); });
 
-async function openApp({ offline = false, viewport = { width: 1440, height: 1000 } } = {}) {
+async function openApp({ offline = false, authRole = 'CAPTURISTA', signedIn = true, mustChangePassword = false, viewport = { width: 1440, height: 1000 } } = {}) {
   const context = await browser.newContext({ viewport });
-  await context.addInitScript(({ offline }) => {
+  await context.addInitScript(({ offline, authRole, signedIn, mustChangePassword }) => {
     let nextId = 1;
     const reports = new Map(), catalogs = new Map(), drafts = new Map();
     const people = new Map(); let nextPerson = 1;
     const copy = value => JSON.parse(JSON.stringify(value));
     const connected = () => { if (offline) throw new Error('MySQL no disponible (prueba simulada)'); };
     window.__ipcCalls = [];
+    const user = {id:1,name:'Usuario de prueba',username:'prueba',email:'prueba@example.test',role:authRole,active:true,mustChangePassword};
+    let authenticated = sessionStorage.getItem('__mock_logout') ? false : signedIn;
+    const status = async () => { connected(); if(!authenticated) throw new Error('AUTH_REQUIRED: Inicia sesión.'); return {user:copy(user)}; };
     window.inimec = {
+      restoreSession: async () => { connected(); return {user:authenticated?copy(user):null}; },
+      sessionStatus: status,
+      sessionActivity: status,
+      login: async data => {connected(); if(data.password!=='Prueba-segura-123')throw new Error('Usuario o contraseña incorrectos.'); authenticated=true;sessionStorage.removeItem('__mock_logout');return {user:copy(user)};},
+      logout: async () => {authenticated=false;sessionStorage.setItem('__mock_logout','1');return {loggedOut:true};},
+      changePassword: async () => {user.mustChangePassword=false;authenticated=false;sessionStorage.setItem('__mock_logout','1');return {changed:true};},
+      listUsers: async () => [copy(user)],
+      saveUser: async () => ({id:2}),
+      resetPassword: async () => ({reset:true}),
+      listSessions: async () => [],
+      revokeSession: async () => ({revoked:true}),
+      connectionInfo: async () => ({mode:'MariaDB',server:'prueba'}),
       listSignerCatalog: async () => copy([...people.values()]),
       saveSignerPerson: async person => { const id = Number(person.id) || nextPerson++; people.set(id, {...copy(person),id}); return {id}; },
       deleteSignerPerson: async id => { people.delete(Number(id)); return {deleted:true}; },
@@ -76,13 +91,13 @@ async function openApp({ offline = false, viewport = { width: 1440, height: 1000
       openExportedFile: async kind => { window.__ipcCalls.push({ method: 'openExportedFile', kind }); return true; },
       getB313Diameter: async nps => Number(nps) === 2 ? { diametro_exterior_pulg: 2.375 } : null
     };
-  }, { offline });
+  }, { offline, authRole, signedIn, mustChangePassword });
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(baseURL + '/src/render/views/index.html');
-  await page.waitForFunction(() => document.querySelector('#statConnection').textContent !== '—');
+  await page.waitForFunction(() => !document.querySelector('#loginForm').hidden || !document.body.classList.contains('auth-locked') || !document.querySelector('#passwordForm').hidden);
   return { page, context, errors };
 }
 async function expectSection(page, name) {
@@ -173,6 +188,7 @@ test('Flujo de reporte: captura, catálogo, cálculo, dictamen manual, vista fin
     await page.evaluate(() => { window.__failDraft = true; });
     await page.click('#b313Finish');
     await expectSection(page, 'b313');
+    await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('Falló el guardado simulado'));
     assert.match(await page.locator('#toast').innerText(), /Falló el guardado simulado/);
     await page.evaluate(() => { window.__failDraft = false; });
     await page.click('#b313Finish');
@@ -230,12 +246,9 @@ test('Tema persistente y navegación con teclado en ventana pequeña', async () 
 test('La conexión fallida se informa y los datos no se presentan como guardados', async () => {
   const { page, context, errors } = await openApp({ offline: true });
   try {
-    assert.equal(await page.locator('#statConnection').innerText(), 'Sin conexión');
-    await page.click('#startReport');
-    await page.fill('[name="numero_reporte"]', 'NO-GUARDADO');
-    await page.click('#generalesNext');
-    await expectSection(page, 'generales');
-    assert.match(await page.locator('#toast').innerText(), /no disponible/);
+    assert.equal(await page.locator('#loginForm').isVisible(),true);
+    assert.equal(await page.locator('#startReport').isVisible(),false);
+    assert.match(await page.locator('#authMessage').innerText(), /no disponible/);
     assert.equal(await page.evaluate(() => window.__ipcCalls.length), 0);
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
@@ -1115,7 +1128,7 @@ test('Un reporte anterior sin borrador conserva la precisión de PSI al mostrar 
 test('Menú de tres entradas, pasos directos, firmantes por reporte y filtros combinados sin modificar datos', async () => {
   const { page, context, errors } = await openApp();
   try {
-    assert.deepEqual(await page.locator('#appSidebar .nav-item').allTextContents(), ['⌂ Inicio', 'Configuración', 'Firmantes']);
+    assert.deepEqual(await page.locator('#appSidebar .nav-item:not([hidden])').allTextContents(), ['⌂ Inicio', 'Configuración', 'Firmantes']);
     await prepareExcelReport(page, 3);
     await page.locator('#section-b313 [data-report-step="generales"]').click();
     await expectSection(page, 'generales');
@@ -1290,4 +1303,75 @@ test('Autofiltros de encabezado en ambas tablas: selección múltiple, vacíos, 
     assert.equal(await page.locator('.column-filter-button.is-filtered').count(),0);
     assert.deepEqual(errors,[]);
   } finally {await context.close();}
+});
+
+test('Login: contraseña visible/oculta, temas, errores y cierre sin reiniciar Electron',async()=>{
+ const {page,context,errors}=await openApp({signedIn:false});
+ try{
+  assert.equal(await page.locator('#startReport').isVisible(),false);
+  await page.fill('#loginForm [name="username"]','prueba');
+  await page.fill('#loginPassword','incorrecta');
+  await page.click('#togglePassword');assert.equal(await page.locator('#loginPassword').getAttribute('type'),'text');
+  await page.click('#togglePassword');assert.equal(await page.locator('#loginPassword').getAttribute('type'),'password');
+  await page.click('#loginForm button[type="submit"]');assert.match(await page.locator('#authMessage').innerText(),/incorrectos/);
+  await page.selectOption('#loginTheme','light');await screenshot(page,'login-claro');
+  await page.selectOption('#loginTheme','dark');await screenshot(page,'login-oscuro');
+  await page.fill('#loginPassword','Prueba-segura-123');await page.click('#loginForm button[type="submit"]');
+  await expectSection(page,'inicio');assert.equal(await page.locator('#activeUserRole').innerText(),'CAPTURISTA');
+  await page.locator('.user-menu summary').click();await page.click('#logoutButton');
+  await page.waitForFunction(()=>!document.querySelector('#loginForm').hidden);
+  assert.equal(await page.locator('#startReport').isVisible(),false);
+  assert.equal(await page.evaluate(()=>window.inimecUser),null);
+  assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(key=>/token|password|session/i.test(key))),false);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+test('Contraseña temporal bloquea módulos hasta el cambio obligatorio',async()=>{
+ const {page,context,errors}=await openApp({mustChangePassword:true});
+ try{
+  assert.equal(await page.locator('#passwordForm').isVisible(),true);
+  assert.equal(await page.locator('#startReport').isVisible(),false);
+  assert.equal(await page.locator('#cancelPasswordChange').isVisible(),false);
+  await page.fill('#passwordForm [name="currentPassword"]','Temporal-prueba-123');
+  await page.fill('#passwordForm [name="password"]','Definitiva-prueba-456');
+  await page.fill('#passwordForm [name="confirmation"]','Definitiva-prueba-456');
+  await page.click('#passwordForm button[type="submit"]');
+  await page.waitForFunction(()=>!document.querySelector('#loginForm').hidden);
+  assert.match(await page.locator('#authMessage').innerText(),/actualizada/);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+test('ADMIN administra usuarios; LECTURA conserva filtros y consulta sin habilitar edición',async()=>{
+ const {page,context,errors}=await openApp({authRole:'ADMIN'});
+ try{
+  await page.click('#toggleSidebar');await page.click('[data-section="usuarios"]');await expectSection(page,'usuarios');
+  await page.waitForFunction(()=>document.querySelector('#userRows').children.length>0);
+  await page.click('[data-edit-user="1"]');assert.equal(await page.locator('#userForm [name="username"]').inputValue(),'prueba');
+  await page.click('[data-reset-user="1"]');assert.equal(await page.locator('#resetAccessForm').isVisible(),true);
+  await page.click('#cancelResetAccess');
+  await page.evaluate(()=>showSection('inicio'));await prepareExcelReport(page,3);
+  await page.evaluate(()=>{window.inimecUser.role='LECTURA';applyPermissions();});
+  assert.equal(await page.locator('#b313Rows [data-key="average"]').first().isDisabled(),true);
+  assert.equal(await page.locator('#b313AddRow').isDisabled(),true);
+  await filterColumnText(page,'b313Table','No.','E-002');assert.equal(await page.locator('#b313Rows tr:visible').count(),1);
+  await page.evaluate(()=>showSection('preview'));assert.equal(await page.locator('#printReport').isDisabled(),true);
+  assert.equal(await page.locator('[data-section="usuarios"]').isVisible(),false);
+  const calls=await page.evaluate(()=>window.__ipcCalls.length);
+  await page.evaluate(()=>{saveB313Draft();scheduleB313Save();});
+  assert.equal(await page.evaluate(()=>window.__ipcCalls.length),calls);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test('Expiración devuelve al login y elimina datos del reporte de la interfaz',async()=>{
+ const {page,context,errors}=await openApp();
+ try{
+  await prepareExcelReport(page,2);
+  await page.evaluate(()=>{sessionStorage.setItem('__mock_logout','1');window.inimec.sessionStatus=async()=>{throw new Error('AUTH_EXPIRED');};refreshSession();});
+  await page.waitForFunction(()=>!document.querySelector('#loginForm').hidden);
+  assert.equal(await page.locator('#b313Rows tr').count(),0);
+  assert.equal(await page.evaluate(()=>currentReportId),null);
+  assert.match(await page.locator('#authMessage').innerText(),/expiró/);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
 });

@@ -141,7 +141,7 @@ function renderWorkbookTemplatePreview(payload) {
         .map(item => {
           const css = `left:${item.x}px;top:${item.y}px;width:${item.width}px;height:${item.height}px;${item.fontSize ? `font-size:${item.fontSize}px;` : ''}`;
           return item.image
-            ? `<img class="excel-art" style="${css}" src="../../../assets/templates/${item.image}" alt="${escapeHtml(item.label)}">`
+            ? `<img class="excel-art" style="${css}" src="../../../assets/${item.label === 'INIMEC' ? 'branding/logo.png' : 'templates/' + item.image}" alt="${escapeHtml(item.label)}">`
             : `<div class="excel-art excel-equation" style="${css}" aria-label="${escapeHtml(item.label)}">${item.math}</div>`;
         })
         .join('');

@@ -1,0 +1,28 @@
+name: Instalador Windows
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'scripts/**', 'assets/branding/**', 'package*.json', 'electron-builder.yml', '.github/workflows/windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run install:electron
+      - run: npm run test:electron-session
+      - run: npm run check
+      - run: npm test
+      - run: npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: INIMEC-instalador-Windows
+          path: dist/*Setup.exe
+          if-no-files-found: error

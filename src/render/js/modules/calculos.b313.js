@@ -893,6 +893,7 @@ async function loadB313DraftForReport(id) {
   applyB313Draft(effective);
 }
 async function saveB313DraftToDatabase() {
+  if (!canEditReport()) return { skipped: true };
   if (!currentReportId) return { skipped: true };
   const id = Number(currentReportId),
     draft = collectB313Draft();
@@ -903,14 +904,10 @@ async function saveB313DraftToDatabase() {
   return { saved: true };
 }
 function saveB313Draft(showToast = false) {
+  if (!canEditReport()) return;
   if (!currentReportId) return;
   const id = Number(currentReportId),
     draft = collectB313Draft();
-  try {
-    localStorage.setItem('inimec_b313_draft_' + id, JSON.stringify(draft));
-  } catch (e) {
-    console.warn(e);
-  }
   if ($('#b313SaveStatus')) $('#b313SaveStatus').textContent = 'Guardando…';
   window.inimec
     .saveReportB313Draft({ reportId: id, draft })
@@ -949,6 +946,7 @@ async function saveB313AveragesToDatabase() {
   });
 }
 function scheduleB313Save() {
+  if (!canEditReport()) return;
   $('#b313SaveStatus').textContent = 'Guardando…';
   clearTimeout(b313SaveTimer);
   b313SaveTimer = setTimeout(() => saveB313Draft(false), 650);

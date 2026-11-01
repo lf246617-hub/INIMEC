@@ -37,6 +37,7 @@ function updateCatalogCount() {
 }
 let catalogSaveTimer = null;
 function scheduleCatalogSave() {
+  if (!canEditReport()) return;
   clearTimeout(catalogSaveTimer);
   catalogSaveTimer = setTimeout(() => {
     const rows = $$('#catalogTable tbody tr');
@@ -105,6 +106,7 @@ $('#catalogAdd')?.addEventListener('click', () => {
 });
 $('#catalogReload')?.addEventListener('click', loadB313Catalog);
 async function saveB313CatalogAndContinue() {
+  if (!canEditReport()) return false;
   const revision = editorRevision;
   const rows = $$('#catalogTable tbody tr')
     .map(tr => ({

@@ -1,6 +1,19 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('inimec', {
+  onAuthInvalid: callback => { const handler = (_event, message) => callback(message); ipcRenderer.on('auth:invalid',handler); return () => ipcRenderer.removeListener('auth:invalid',handler); },
+  restoreSession: () => ipcRenderer.invoke('auth:restore'),
+  login: data => ipcRenderer.invoke('auth:login', data),
+  logout: () => ipcRenderer.invoke('auth:logout'),
+  sessionStatus: () => ipcRenderer.invoke('auth:status'),
+  sessionActivity: () => ipcRenderer.invoke('auth:activity'),
+  changePassword: data => ipcRenderer.invoke('auth:changePassword', data),
+  listUsers: () => ipcRenderer.invoke('auth:listUsers'),
+  saveUser: data => ipcRenderer.invoke('auth:saveUser', data),
+  resetPassword: data => ipcRenderer.invoke('auth:resetPassword', data),
+  listSessions: () => ipcRenderer.invoke('auth:listSessions'),
+  revokeSession: data => ipcRenderer.invoke('auth:revokeSession', data),
+  connectionInfo: () => ipcRenderer.invoke('auth:connection-info'),
   listSignerCatalog: () => ipcRenderer.invoke('signers:list'),
   saveSignerPerson: person => ipcRenderer.invoke('signers:save', person),
   deleteSignerPerson: id => ipcRenderer.invoke('signers:delete', id),

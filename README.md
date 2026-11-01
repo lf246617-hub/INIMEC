@@ -2,7 +2,7 @@
 
 Aplicación de escritorio Electron para capturar reportes de integridad mecánica,
 organizar elementos y consultar cálculos B31.3. Interfaz en español, temas claro y
-oscuro y exportación del reporte. Versión de mantenimiento: **1.7.1**.
+oscuro y exportación del reporte. Versión de mantenimiento: **1.8.0**.
 
 ## Desarrollo
 
@@ -15,6 +15,7 @@ npm ci
 npm run install:electron
 cp .env.example .env
 # Editar .env con la conexión local; nunca subir credenciales a Git.
+npm run crear-admin # Solo después de migrar y para la primera cuenta.
 npm start
 ```
 
@@ -136,3 +137,16 @@ incluyen las filas ocultas. Consulta [Cambios 1.7.1](docs/CAMBIOS_1_7_1.md).
 
 Si ya instalaste 1.7.0, esta actualización no requiere ejecutar SQL ni migraciones.
 Actualiza los archivos y ejecuta `npm ci` y `npm start` desde la carpeta del proyecto.
+
+## Acceso y administración 1.8.0
+
+Esta versión requiere la migración de autenticación antes de iniciar sesión.
+Consulta [Cambios 1.8.0](docs/CAMBIOS_1_8_0.md) y
+[Despliegue local, API/Synology e instalador Windows](docs/DESPLIEGUE_1_8_0.md).
+Incluye ADMIN, CAPTURISTA y LECTURA, contraseñas Argon2id, sesiones cifradas por
+usuario/equipo, caducidad y revocación. No hay registro público ni contraseña
+predeterminada. Para empresa, los clientes usan la API HTTPS y solo el servidor
+conserva las credenciales MariaDB.
+
+El logo exacto adjunto en el mensaje sigue pendiente como archivo PNG descargable;
+la integración preparada utiliza por ahora el recurso de INIMEC existente.

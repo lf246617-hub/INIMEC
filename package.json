@@ -1,6 +1,6 @@
 {
   "name": "reportes-b31-3",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "description": "Sistema INIMEC con módulo de cálculo tabular B31.3",
   "main": "src/main.js",
   "scripts": {
@@ -22,16 +22,26 @@
     "validate": "npm run check && npm test && npm run test:ui",
     "test:independence": "node tests/report-independence.test.js",
     "install:electron": "node node_modules/electron/install.js",
-    "build:template-preview": "node scripts/build-template-preview.js"
+    "build:template-preview": "node scripts/build-template-preview.js",
+    "crear-admin": "node scripts/crear-admin.js",
+    "start:api": "node src/server/api.js",
+    "build:icons": "node scripts/build-icons.js",
+    "dist:win": "npm run build:view && electron-builder --win nsis --x64",
+    "test:auth-db": "node --test tests/integration/auth-mariadb.test.js",
+    "test:electron-session": "node scripts/test-electron-session.js"
   },
   "dependencies": {
     "@xmldom/xmldom": "0.9.12",
+    "hash-wasm": "4.12.0",
     "jszip": "3.10.2",
     "mysql2": "^3.14.0"
   },
   "devDependencies": {
     "electron": "^44.7.0",
-    "playwright-core": "1.64.1"
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.64.1",
+    "png-to-ico": "3.0.2",
+    "sharp": "0.35.5"
   },
   "private": true,
   "engines": {

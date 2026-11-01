@@ -88,3 +88,19 @@ permanecen separadas de la captura del encabezado. La exportación no ejecuta SQ
 La migración 1.7.0 agrega el catálogo global y los años por elemento. El guardado
 del borrador escribe JSON y años normalizados en una misma transacción; el JSON
 sigue siendo la fuente de recuperación, compatible con borradores anteriores.
+
+## Autenticación y API (1.8.0)
+
+`auth/service.js` aplica las reglas con el repositorio SQL inyectado. Cada petición
+consulta sesión, vigencia, usuario y rol. `services/backend.js` es la lista cerrada
+de operaciones y permisos, compartida por IPC local y `server/api.js`. El cliente
+remoto HTTPS se implementa en `services/remote-backend.js` sin fallback local.
+
+El token se conserva solo en el proceso principal mediante `auth/session-client.js`
+y `auth/vault.js` (safeStorage). `ipc/security.js` exige la ventana principal y su
+frame local. El renderer recibe únicamente perfil y vencimiento; `modules/auth.js`
+controla login, rol visual y actividad humana, sin ser la fuente de autorización.
+
+Los temporizadores de estado no actualizan actividad. La reapertura rota el token
+sin extender los límites. Logout elimina datos de pantalla y la selección de
+archivos exportados. La exportación revalida antes de escribir tras el diálogo.

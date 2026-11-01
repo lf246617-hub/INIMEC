@@ -1,5 +1,4 @@
-const { ipcMain } = require('electron');
-module.exports = function registerCatalogHandlers(db) {
+module.exports = function registerCatalogHandlers(db, ipcMain = require('electron').ipcMain) {
   ipcMain.handle('b313:catalog-list', () => db.listB313Catalog());
   ipcMain.handle('b313:catalog-save', (_e, rows) => db.saveB313Catalog(rows));
   ipcMain.handle('b313:catalog-delete', (_e, id) => db.deleteB313Catalog(id));

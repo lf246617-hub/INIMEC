@@ -195,3 +195,50 @@ El motor, la línea base de cálculo, los SQL y la plantilla original no tienen
 cambios. Las pruebas usan IPC simulado y Chromium; no se ejecutó MySQL real ni
 se probó la ventana nativa de Electron en Windows. No hay cambios de esquema ni
 migraciones que ejecutar para pasar de 1.7.0 a 1.7.1.
+
+## Revisión 1.8.0 · 1 de noviembre de 2026
+
+Con Node 24.19.0 y npm 11.9.0, `npm ci` y
+`INIMEC_CHROMIUM_PATH=/usr/bin/chromium npm run validate` terminaron correctamente:
+sintaxis y ensamblado válidos, **74 pruebas Node y 20 pruebas de interfaz**, sin
+fallos ni omisiones. `npm audit --omit=dev` no reportó vulnerabilidades en las
+dependencias de producción en esta revisión.
+
+Las pruebas de seguridad comprueban Argon2id, permisos de las operaciones,
+rechazo de IPC desde otro origen o frame, cifrado y restauración del cliente con
+almacén simulado, rotación, cierre offline con revocación pendiente y ausencia de
+fallback al fallar la API. Cubren además captura oculta de contraseña en el CLI,
+recursos PNG/ICO y revalidación de autorización después del diálogo de exportación.
+Las pruebas de interfaz usan API simulada y comprueban login, contraseña visible,
+temas, cambio obligatorio, administración, restricciones de LECTURA y limpieza al
+expirar la sesión, además de los flujos previos del reporte.
+
+También pasaron **3 pruebas de integración con MariaDB 11.8.6 real**, en una
+instancia temporal separada, mediante
+`INIMEC_TEST_DB_PORT=23316 npm run test:auth-db`. Crearon bases de ensayo con nombres
+aleatorios y aplicaron la migración nueva sobre el esquema anterior. Comprobaron
+conservación de un reporte existente, inicialización única, hashes, acceso,
+contraseñas temporales, permisos, cambio de rol, desactivación, restablecimiento,
+rotación, revocación por equipo y por contraseña, límites de inactividad/duración
+y bloqueo de intentos. El CLI se ejecutó con entrada inyectada: esto comprueba su
+lógica contra MariaDB, no una sesión interactiva de CMD en Windows. Las operaciones
+de reporte usadas para comprobar autorización en esa suite están simuladas.
+
+El motor de dominio, las referencias de regresión y los siete SQL originales
+permanecen sin cambios. La comparación de cálculo conserva los 256 casos × 2 modos
+× 21 resultados. La plantilla fuente también permanece idéntica; su SHA-256 es
+`14c959cf5c43d7d818625cc9f9710f7ce761bdfac314788d9b378f08461ffa97`.
+
+La prueba nativa `npm run test:electron-session` está preparada para abrir dos
+procesos Electron independientes y verificar persistencia con safeStorage real,
+usando un backend simulado. Este host Linux detuvo Electron con SIGTRAP antes de
+completarla. No se desactivó el sandbox. El intento de construir NSIS tampoco
+terminó por una incompatibilidad del runtime Wine; no se entrega el archivo
+intermedio como instalador válido. El flujo de GitHub Actions **Instalador Windows**
+ejecutará la prueba nativa y la construcción en Windows. Su resultado remoto y la
+aceptación en el equipo del usuario deben comprobarse separadamente.
+
+No se conectó ni migró la base XAMPP/Synology del usuario. Los recursos de marca
+se generaron y validaron a partir del PNG existente en la plantilla; aplicar la
+imagen oficial exacta del mensaje requiere disponer de ese original como archivo.
+Consultar [Despliegue 1.8.0](DESPLIEGUE_1_8_0.md) para actualizar, instalar y probar.

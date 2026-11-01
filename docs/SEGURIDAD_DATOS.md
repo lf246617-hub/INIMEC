@@ -1,6 +1,7 @@
 # Protección de la base de datos
 
-Esta entrega no conecta ni modifica una base de datos real. Los siete archivos
+No se ha conectado ni modificado la base de datos del usuario. La validación
+1.8.0 utilizó una instancia MariaDB aislada de ensayo. Los siete archivos
 SQL originales de `database/` se conservan byte por byte respecto del ZIP recibido. Sus hashes
 están en `sql-original-sha256.json` para poder comprobarlo.
 
@@ -67,3 +68,19 @@ aplicación la desactiva para nuevas selecciones y conserva los reportes previos
 Los años por fila se guardan junto con el borrador en una transacción. El esquema
 para instalaciones nuevas es `instalacion_v1_7_0.sql`. No se ejecutó ninguna de
 estas migraciones sobre una base real. Véanse los pasos en [Cambios 1.7.0](CAMBIOS_1_7_0.md).
+
+## Autenticación 1.8.0
+
+`migracion_v1_8_0_autenticacion.sql` amplía usuarios y agrega tablas de sesiones,
+intentos y accesos. Reutiliza personal y conserva reportes y datos existentes.
+Se probó únicamente en una instancia MariaDB aislada, creada para estas pruebas;
+no se conectó ni migró la base del usuario. El esquema para instalaciones nuevas
+es `instalacion_v1_8_0.sql`. Consultar [Cambios 1.8.0](CAMBIOS_1_8_0.md) antes de
+actualizar una instalación existente.
+
+Los tokens se guardan cifrados por el SO y solo su hash se almacena en MariaDB.
+La aplicación deja de escribir borradores nuevos en localStorage; al cerrar
+sesión elimina los borradores locales heredados y limpia la memoria del renderer.
+La lectura de borradores anteriores queda disponible solo después de autenticarse.
+Para empresa, usar la API centralizada: las contraseñas de conexión MariaDB no se
+empaquetan ni se distribuyen a los clientes Windows.
