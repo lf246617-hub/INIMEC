@@ -101,11 +101,27 @@ function createAuthService(repo, options = {}) {
   async function createUser(data, conn) {
     identity(data);
     const hash = await hashPassword(data.password);
-    const p = await repo.rows(
-      'INSERT INTO personal (nombre,correo,activo) VALUES (?,?,1)',
-      [data.name.trim(), data.email.trim()],
-      conn
-    );
+    // Reutiliza la persona histórica al volver a crear su acceso tras eliminarlo.
+    const existing = (
+      await repo.rows(
+        'SELECT p.id_personal FROM personal p WHERE p.correo=? AND NOT EXISTS (SELECT 1 FROM usuarios u WHERE u.id_personal=p.id_personal) FOR UPDATE',
+        [data.email.trim()],
+        conn
+      )
+    )[0];
+    const p = existing
+      ? { insertId: existing.id_personal }
+      : await repo.rows(
+          'INSERT INTO personal (nombre,correo,activo) VALUES (?,?,1)',
+          [data.name.trim(), data.email.trim()],
+          conn
+        );
+    if (existing)
+      await repo.rows(
+        'UPDATE personal SET nombre=? WHERE id_personal=?',
+        [data.name.trim(), p.insertId],
+        conn
+      );
     const result = await repo.rows(
       'INSERT INTO usuarios (id_personal,nombre_usuario,hash_contrasena,rol,activo,cambio_clave_obligatorio) VALUES (?,?,?,?,1,?)',
       [
@@ -206,7 +222,7 @@ function createAuthService(repo, options = {}) {
       const id = randomUUID();
       const deviceName = String(device || 'Equipo').slice(0, 100);
       await repo.rows(
-        'INSERT INTO auth_sesiones (id,token_hash,id_usuario,dispositivo,creada_ms,expira_ms,actividad_ms,rotada_ms) VALUES (?,?,?,?,?,?,?,?)',
+        'INSERT INTO auth_sesiones (id,token_hash,id_usuario,dispositivo,creada_ms,expira_ms,actividad_ms,rotada_ms,presencia_ms) VALUES (?,?,?,?,?,?,?,?,?)',
         [
           id,
           digest(token),
@@ -214,6 +230,7 @@ function createAuthService(repo, options = {}) {
           deviceName,
           now,
           now + maxMs,
+          now,
           now,
           now
         ],
@@ -231,9 +248,13 @@ function createAuthService(repo, options = {}) {
     return outcome;
   }
   async function status(token) {
-    const { user, session } = await validate(token, {
+    const { user, session, now } = await validate(token, {
       allowTemporary: true
     });
+    await repo.rows(
+      'UPDATE auth_sesiones SET presencia_ms=? WHERE id=? AND revocada=0',
+      [now, session.id]
+    );
     return { user: publicUser(user), expiresAt: Number(session.expira_ms) };
   }
   async function restore(token) {
@@ -245,8 +266,8 @@ function createAuthService(repo, options = {}) {
       );
       const replacement = randomBytes(32).toString('hex');
       const result = await repo.rows(
-        'UPDATE auth_sesiones SET token_hash=?,rotada_ms=? WHERE id=? AND token_hash=? AND revocada=0',
-        [digest(replacement), now, session.id, digest(token)],
+        'UPDATE auth_sesiones SET token_hash=?,rotada_ms=?,presencia_ms=? WHERE id=? AND token_hash=? AND revocada=0',
+        [digest(replacement), now, now, session.id, digest(token)],
         conn
       );
       if (!result.affectedRows)
@@ -317,9 +338,19 @@ function createAuthService(repo, options = {}) {
       "SELECT DISTINCT i.id_usuario FROM auth_invitaciones i WHERE NOT EXISTS (SELECT 1 FROM auth_invitaciones used WHERE used.id_usuario=i.id_usuario AND used.estado='usada')"
     );
     const ids = new Set(invited.map(row => Number(row.id_usuario)));
+    const now = await repo.now();
+    const sessions = await repo.rows(
+      'SELECT id_usuario,COUNT(*) AS connections FROM auth_sesiones WHERE revocada=0 AND expira_ms>? AND actividad_ms>? AND presencia_ms>? GROUP BY id_usuario',
+      [now, now - idleMs, now - 60000]
+    );
+    const counts = new Map(
+      sessions.map(row => [Number(row.id_usuario), Number(row.connections)])
+    );
     return users.map(user => ({
       ...publicUser(user),
-      invitationPending: !user.activo && ids.has(Number(user.id_usuario))
+      invitationPending: !user.activo && ids.has(Number(user.id_usuario)),
+      online: Boolean(user.activo && counts.get(Number(user.id_usuario))),
+      sessionCount: user.activo ? counts.get(Number(user.id_usuario)) || 0 : 0
     }));
   }
   async function saveUser(token, data) {
@@ -340,7 +371,8 @@ function createAuthService(repo, options = {}) {
         await repo.rows(repo.userSql + ' WHERE u.id_usuario=?', [data.id], conn)
       )[0];
       if (!user) throw new Error('Usuario no encontrado.');
-      const active = data.active === true;
+      const active =
+        data.active === undefined ? Boolean(user.activo) : data.active === true;
       if (roleOf(user) === 'ADMIN' && (!active || data.role !== 'ADMIN')) {
         const admins = await repo.rows(
           "SELECT id_usuario FROM usuarios WHERE rol IN ('ADMIN','ADMINISTRADOR') AND activo=1 AND hash_contrasena LIKE '$argon2id$%'",
@@ -383,6 +415,55 @@ function createAuthService(repo, options = {}) {
       );
       await audit('USUARIO_EDITADO', data.id, null, conn);
       return { id: data.id };
+    });
+  }
+  async function deleteUser(token, { id }) {
+    if (!Number.isSafeInteger(Number(id)) || Number(id) <= 0)
+      throw new Error('Usuario inválido.');
+    return repo.transaction(async conn => {
+      await repo.rows(
+        'SELECT inicializado FROM auth_config WHERE id=1 FOR UPDATE',
+        [],
+        conn
+      );
+      const { user: actor } = await validate(
+        token,
+        { permission: 'admin' },
+        conn
+      );
+      if (Number(actor.id_usuario) === Number(id))
+        throw new Error('No puedes eliminar tu propia cuenta.');
+      const target = (
+        await repo.rows(
+          repo.userSql + ' WHERE u.id_usuario=? FOR UPDATE',
+          [id],
+          conn
+        )
+      )[0];
+      if (!target) throw new Error('Usuario no encontrado.');
+      if (roleOf(target) === 'ADMIN') {
+        const remaining = await repo.rows(
+          "SELECT id_usuario FROM usuarios WHERE id_usuario<>? AND rol IN ('ADMIN','ADMINISTRADOR') AND activo=1 AND hash_contrasena LIKE '$argon2id$%'",
+          [id],
+          conn
+        );
+        if (!remaining.length)
+          throw new Error('Debe quedar al menos un administrador activo.');
+      }
+      // Las claves foráneas eliminan sesiones e invitaciones. Personal/reportes se conservan.
+      await audit(
+        'USUARIO_ELIMINADO',
+        Number(id),
+        `ADMIN ${actor.id_usuario}`,
+        conn
+      );
+      await repo.rows(
+        'DELETE FROM auth_intentos WHERE clave=?',
+        [digest(target.nombre_usuario.toLowerCase())],
+        conn
+      );
+      await repo.rows('DELETE FROM usuarios WHERE id_usuario=?', [id], conn);
+      return { deleted: true };
     });
   }
   async function resetPassword(token, data) {
@@ -467,6 +548,7 @@ function createAuthService(repo, options = {}) {
     changePassword,
     listUsers,
     saveUser,
+    deleteUser,
     resetPassword,
     listSessions,
     revokeSession

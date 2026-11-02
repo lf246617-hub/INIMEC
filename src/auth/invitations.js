@@ -11,8 +11,17 @@ const invalid = () =>
     'Usuario o código inválido, vencido o ya utilizado. Solicita otra invitación al administrador.'
   );
 function createInvitations({ repo, validate, createUser, audit, mailer }) {
-  async function inviteUser(token, data) {
+  async function issue(token, data, mode) {
     await validate(token, { permission: 'admin' });
+    if (mode === 'new' && data.id)
+      throw new Error(
+        'Para una invitación nueva pulsa Nuevo / cancelar. Para una cuenta existente usa su acción de la tabla.'
+      );
+    if (
+      mode !== 'new' &&
+      (!Number.isSafeInteger(Number(data.id)) || Number(data.id) <= 0)
+    )
+      throw new Error('Usuario inválido.');
     if (!mailer) throw new Error('El envío SMTP no está configurado.');
     mailer.assertConfigured();
     const code = randomBytes(8).toString('hex').toUpperCase();
@@ -26,7 +35,7 @@ function createInvitations({ repo, validate, createUser, audit, mailer }) {
       );
       await validate(token, { permission: 'admin' }, conn);
       let user;
-      if (data.id) {
+      if (mode !== 'new') {
         user = (
           await repo.rows(
             repo.userSql + ' WHERE u.id_usuario=? FOR UPDATE',
@@ -39,14 +48,19 @@ function createInvitations({ repo, validate, createUser, audit, mailer }) {
           [data.id],
           conn
         );
+        if (!user) throw new Error('Usuario no encontrado.');
         if (
-          !user ||
-          user.activo ||
-          !previous.length ||
-          previous.some(entry => entry.estado === 'usada')
+          mode === 'resend' &&
+          (user.activo ||
+            !previous.length ||
+            previous.some(entry => entry.estado === 'usada'))
         )
           throw new Error(
             'Solo puedes reenviar invitaciones a cuentas pendientes de activación.'
+          );
+        if (!user.correo)
+          throw new Error(
+            'La cuenta no tiene correo electrónico. Edita sus datos primero.'
           );
       } else {
         const userId = await createUser(
@@ -84,6 +98,7 @@ function createInvitations({ repo, validate, createUser, audit, mailer }) {
       await audit('INVITACION_CREADA', user.id_usuario, null, conn);
       return {
         userId: user.id_usuario,
+        recovery: mode === 'recover',
         email: user.correo,
         username: user.nombre_usuario
       };
@@ -129,7 +144,7 @@ function createInvitations({ repo, validate, createUser, audit, mailer }) {
           conn
         )
       )[0];
-      if (!user || user.activo) return false;
+      if (!user) return false;
       const entry = (
         await repo.rows(
           "SELECT * FROM auth_invitaciones WHERE id_usuario=? AND estado='enviada' ORDER BY expira_ms DESC LIMIT 1 FOR UPDATE",
@@ -169,12 +184,22 @@ function createInvitations({ repo, validate, createUser, audit, mailer }) {
         [user.id_usuario],
         conn
       );
+      await repo.rows(
+        'DELETE FROM auth_intentos WHERE clave=?',
+        [digest(user.nombre_usuario.toLowerCase())],
+        conn
+      );
       await audit('INVITACION_ACEPTADA', user.id_usuario, null, conn);
       return true;
     });
     if (!outcome) throw invalid();
     return { activated: true };
   }
-  return { inviteUser, redeemInvitation };
+  return {
+    inviteUser: (token, data) => issue(token, data, 'new'),
+    resendInvitation: (token, data) => issue(token, data, 'resend'),
+    resetUserAccess: (token, data) => issue(token, data, 'recover'),
+    redeemInvitation
+  };
 }
 module.exports = { createInvitations };

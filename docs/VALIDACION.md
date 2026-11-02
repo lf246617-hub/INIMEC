@@ -292,3 +292,30 @@ la conectividad de la computadora del usuario ni una entrega real a Gmail. El
 diagnóstico debe ejecutarse en ese equipo para conocer su causa concreta.
 No se accedió a MariaDB ni se cambió ningún SQL en esta revisión. Las fórmulas,
 sus referencias de prueba y la plantilla Excel original permanecen intactas.
+
+## Revisión 1.8.3 · 1 de noviembre de 2026
+
+`npm ci` y `INIMEC_CHROMIUM_PATH=/usr/bin/chromium npm run validate` completados:
+**80 pruebas Node y 24 de interfaz**, sin fallos ni omisiones. Sintaxis y
+ensamblado correctos. El motor y las referencias de cálculo no se modificaron.
+
+Las pruebas UI reproducen editar → Nuevo / cancelar → invitar, comprobando que
+la invitación no lleva el ID anterior, estado ni contraseña. Comprueban un solo
+botón de envío, conservación de la edición durante consultas de presencia,
+recuperación por correo, confirmación/cancelación de eliminación y presencia
+marcada como no comprobada ante errores. El navegador usa IPC simulado.
+
+**5 pruebas adicionales pasaron contra MariaDB 11.8.6 de ensayo**, mediante
+`INIMEC_TEST_DB_PORT=23316 npm run test:auth-db`. Se aplicó la migración nueva
+solo en bases aleatorias de esa instancia. Se verificaron sesiones simultáneas,
+desconexión, caducidad e inactividad sin prolongarlas mediante el sondeo; edición
+sin deshabilitar cuentas; recuperación de una cuenta activa por correo y desbloqueo
+de intentos; eliminación con rechazo de tokens/códigos anteriores y conservación
+del reporte y su referencia a personal. Se comprobó que reinvitar a la persona
+crea un acceso nuevo y reutiliza su registro histórico. Los intentos sin sesión,
+con rol LECTURA y de eliminación de la propia cuenta fueron rechazados.
+
+Los correos de integración están simulados. No se enviaron correos reales, no se
+eliminaron usuarios ni se migró la base XAMPP/Synology del usuario. La prueba de
+escritorio Electron en su equipo es independiente de las pruebas de Chromium.
+La plantilla Excel fuente y los SQL anteriores permanecen intactos.

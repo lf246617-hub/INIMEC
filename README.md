@@ -2,7 +2,7 @@
 
 Aplicación de escritorio Electron para capturar reportes de integridad mecánica,
 organizar elementos y consultar cálculos B31.3. Interfaz en español, temas claro y
-oscuro y exportación del reporte. Versión de mantenimiento: **1.8.2**.
+oscuro y exportación del reporte. Versión de mantenimiento: **1.8.3**.
 
 ## Desarrollo
 
@@ -164,3 +164,10 @@ Si falla una invitación, ejecuta `npm run probar-correo` desde la carpeta del
 proyecto en el equipo que envía el correo. Comprueba conexión y autenticación sin
 enviar mensajes ni crear usuarios. Los errores indican la causa sin mostrar
 credenciales. Consulta [diagnóstico y actualización](docs/CAMBIOS_1_8_2.md).
+
+## Usuarios y sesiones 1.8.3
+
+Formulario sin estado ni contraseña temporal, invitación nueva independiente de
+la cuenta antes editada, recuperación por correo, presencia de sesiones simultáneas
+y eliminación de accesos conservando reportes. Requiere aplicar una vez la
+[migración de presencia y los pasos de actualización](docs/CAMBIOS_1_8_3.md).

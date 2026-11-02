@@ -268,113 +268,147 @@ setInterval(() => refreshSession(false), 15000);
 window.inimec.onAuthInvalid?.(message => {
   if (window.inimecUser) exitToLogin(message);
 });
-async function loadUsers() {
-  users = await window.inimec.listUsers();
-  $('#userRows').innerHTML = users
-    .map(
-      user =>
-        `<tr><td>${escapeHtml(user.name)}</td><td>${escapeHtml(user.username)}</td><td>${escapeHtml(user.email)}</td><td>${escapeHtml(user.role)}</td><td>${user.invitationPending ? 'Invitación pendiente' : user.active ? 'Activo' : 'Inactivo'}</td><td><button type="button" class="btn btn-secondary" data-edit-user="${Number(user.id)}">Editar</button><button type="button" class="btn btn-secondary" data-reset-user="${Number(user.id)}">Restablecer acceso</button>${user.invitationPending ? `<button type="button" class="btn btn-secondary" data-invite-user="${Number(user.id)}">Reenviar invitación</button>` : ''}</td></tr>`
-    )
-    .join('');
+let editingUserId = null;
+let usersRequest = 0;
+let usersBusy = false;
+function resetUserEditor() {
+  editingUserId = null;
+  $('#inviteUserButton').textContent = 'Enviar invitación por correo';
 }
-$('#userForm').addEventListener('reset', () => {
-  $('#temporaryPasswordLabel').hidden = false;
-  $('#inviteUserButton').hidden = false;
-  $('#userForm [name="password"]').required = true;
-});
+function sessionLabel(user) {
+  if (user.invitationPending) return 'Pendiente de activación';
+  if (user.online)
+    return user.sessionCount > 1
+      ? `En línea · ${user.sessionCount} sesiones`
+      : 'En línea';
+  return 'Sin sesión en línea';
+}
+async function loadUsers() {
+  const request = ++usersRequest;
+  const generation = sessionGeneration;
+  try {
+    const result = await window.inimec.listUsers();
+    if (
+      request !== usersRequest ||
+      generation !== sessionGeneration ||
+      window.inimecUser?.role !== 'ADMIN'
+    )
+      return;
+    users = result;
+    $('#userRows').innerHTML = users
+      .map(
+        user =>
+          `<tr><td>${escapeHtml(user.name)}</td><td>${escapeHtml(user.username)}</td><td>${escapeHtml(user.email)}</td><td>${escapeHtml(user.role)}</td><td data-user-presence>${escapeHtml(sessionLabel(user))}</td><td><button type="button" class="btn btn-secondary" data-edit-user="${Number(user.id)}">Editar</button><button type="button" class="btn btn-secondary" data-${user.invitationPending ? 'invite' : 'reset'}-user="${Number(user.id)}">${user.invitationPending ? 'Reenviar invitación' : 'Restablecer acceso por correo'}</button>${user.id !== window.inimecUser.id ? `<button type="button" class="btn btn-secondary" data-delete-user="${Number(user.id)}">Eliminar</button>` : ''}</td></tr>`
+      )
+      .join('');
+    $('#usersStatus').textContent = '';
+  } catch (error) {
+    if (request !== usersRequest || generation !== sessionGeneration) return;
+    for (const cell of $$('[data-user-presence]'))
+      cell.textContent = 'Sin comprobar';
+    $('#usersStatus').textContent =
+      'No se pudo actualizar la lista de usuarios.';
+    throw error;
+  }
+}
+$('#userForm').addEventListener('reset', resetUserEditor);
 $('#userForm').addEventListener('submit', async event => {
   event.preventDefault();
-  const invite = event.submitter?.id === 'inviteUserButton';
-  const passwordField = $('#userForm [name="password"]');
-  if (invite) {
-    passwordField.disabled = true;
-    const valid = event.currentTarget.reportValidity();
-    passwordField.disabled = false;
-    if (!valid) return;
-  }
+  if (usersBusy) return;
+  const id = editingUserId;
   const data = formObject(event.currentTarget);
-  data.active = data.active === 'true';
-  data.id = Number(data.id) || null;
+  const generation = sessionGeneration;
+  usersBusy = true;
+  $('#inviteUserButton').disabled = true;
   try {
-    event.submitter.disabled = true;
-    if (invite) {
-      delete data.password;
-      await window.inimec.inviteUser(data);
-    } else await window.inimec.saveUser(data);
+    if (id !== null) await window.inimec.saveUser({ ...data, id });
+    else await window.inimec.inviteUser(data);
+    if (generation !== sessionGeneration) return;
     $('#userForm').reset();
     await loadUsers();
     toast(
-      invite
+      id === null
         ? 'Invitación enviada. El código vence en 24 horas.'
-        : 'Usuario guardado.'
+        : 'Usuario actualizado.'
     );
     await refreshSession();
   } catch (error) {
+    if (generation !== sessionGeneration) return;
     toast(error.message, true);
     await loadUsers().catch(() => {});
   } finally {
-    if (event.submitter) event.submitter.disabled = false;
+    usersBusy = false;
+    $('#inviteUserButton').disabled = false;
   }
 });
 $('#userRows').addEventListener('click', async event => {
-  const resend = event.target.closest('[data-invite-user]');
-  if (resend) {
-    resend.disabled = true;
-    try {
-      await window.inimec.inviteUser({
-        id: Number(resend.dataset.inviteUser)
-      });
-      toast(
-        'Invitación reenviada. Solo es válido el nuevo código, durante 24 horas.'
-      );
-    } catch (error) {
-      toast(error.message, true);
-    } finally {
-      resend.disabled = false;
-    }
+  const button = event.target.closest(
+    '[data-edit-user],[data-invite-user],[data-reset-user],[data-delete-user]'
+  );
+  if (!button || usersBusy) return;
+  const id = Number(
+    button.dataset.editUser ||
+      button.dataset.inviteUser ||
+      button.dataset.resetUser ||
+      button.dataset.deleteUser
+  );
+  const user = users.find(person => person.id === id);
+  if (!user) return;
+  if (button.dataset.editUser) {
+    $('#userForm').reset();
+    editingUserId = id;
+    setForm($('#userForm'), user);
+    $('#inviteUserButton').textContent = 'Guardar cambios';
     return;
   }
-  const edit = event.target.closest('[data-edit-user]');
-  const reset = event.target.closest('[data-reset-user]');
-  if (edit) {
-    const user = users.find(user => user.id === Number(edit.dataset.editUser));
-    setForm($('#userForm'), {
-      ...user,
-      active: String(user.active),
-      password: ''
-    });
-    $('#temporaryPasswordLabel').hidden = true;
-    $('#inviteUserButton').hidden = true;
-    $('#userForm [name="password"]').required = false;
-  }
-  if (reset) {
-    const user = users.find(
-      user => user.id === Number(reset.dataset.resetUser)
-    );
-    $('#resetAccessForm').reset();
-    $('#resetAccessForm [name="id"]').value = user.id;
-    $('#resetAccessTitle').textContent = `Restablecer acceso: ${user.name}`;
-    $('#resetAccessForm').hidden = false;
-  }
-});
-$('#cancelResetAccess').addEventListener('click', () => {
-  $('#resetAccessForm').reset();
-  $('#resetAccessForm').hidden = true;
-});
-$('#resetAccessForm').addEventListener('submit', async event => {
-  event.preventDefault();
+  const removing = Boolean(button.dataset.deleteUser);
+  const recovering = Boolean(button.dataset.resetUser);
+  if (
+    removing &&
+    !confirm(
+      `¿Eliminar el acceso de ${user.name} (${user.username})? Sus sesiones se cerrarán y sus reportes se conservarán.`
+    )
+  )
+    return;
+  if (
+    recovering &&
+    !confirm(
+      `¿Enviar un código para restablecer el acceso de ${user.username} a ${user.email}?`
+    )
+  )
+    return;
+  usersBusy = true;
+  button.disabled = true;
+  const generation = sessionGeneration;
   try {
-    await window.inimec.resetPassword(formObject(event.currentTarget));
-    $('#resetAccessForm').reset();
-    $('#resetAccessForm').hidden = true;
+    if (removing) await window.inimec.deleteUser({ id });
+    else if (recovering) await window.inimec.resetUserAccess({ id });
+    else await window.inimec.resendInvitation({ id });
+    if (generation !== sessionGeneration) return;
+    if (removing && editingUserId === id) $('#userForm').reset();
+    await loadUsers();
     toast(
-      'Contraseña temporal asignada. Las sesiones anteriores fueron revocadas.'
+      removing
+        ? 'Acceso eliminado. Los reportes se conservaron.'
+        : 'Código enviado por correo. Vence en 24 horas.'
     );
-    await refreshSession();
   } catch (error) {
-    toast(error.message, true);
+    if (generation === sessionGeneration) toast(error.message, true);
+  } finally {
+    usersBusy = false;
+    button.disabled = false;
   }
 });
+// La consulta de presencia no renueva la actividad ni la duración de las sesiones.
+setInterval(() => {
+  if (
+    !usersBusy &&
+    window.inimecUser?.role === 'ADMIN' &&
+    !endingSession &&
+    document.body.dataset.activeSection === 'usuarios'
+  )
+    loadUsers().catch(() => {});
+}, 15000);
 async function showSessions() {
   const sessions = await window.inimec.listSessions();
   $('#sessionRows').innerHTML = sessions
@@ -438,7 +472,7 @@ $('#invitationForm').addEventListener('submit', async event => {
   try {
     await window.inimec.redeemInvitation(data);
     exitToLogin(
-      'Cuenta activada. Inicia sesión con tu usuario y contraseña personal.'
+      'Acceso confirmado. Inicia sesión con tu usuario y contraseña personal.'
     );
     $('#loginForm [name="username"]').value = data.username;
   } catch (error) {

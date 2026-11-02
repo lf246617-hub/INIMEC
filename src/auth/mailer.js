@@ -163,13 +163,15 @@ function createMailer(
         await transport.verify();
         return { verified: true };
       }),
-    sendInvitation: ({ email, username, code }) =>
+    sendInvitation: ({ email, username, code, recovery = false }) =>
       execute(async (transport, from) => {
         const result = await transport.sendMail({
           from,
           to: email,
-          subject: 'Invitación a INIMEC REPORTES B31.3',
-          text: `Has recibido una invitación a INIMEC REPORTES B31.3.\n\nUsuario: ${username}\nCódigo: ${code}\n\nEl código vence en 24 horas y solo puede utilizarse una vez.\nAbre INIMEC, selecciona «Activar con código» e introduce tu usuario, este código y una contraseña personal de 8 a 12 caracteres.\nSi recibes otra invitación, utiliza el código más reciente.\n`
+          subject: recovery
+            ? 'Restablecer acceso a INIMEC REPORTES B31.3'
+            : 'Invitación a INIMEC REPORTES B31.3',
+          text: `${recovery ? 'Un administrador solicitó restablecer tu acceso a' : 'Has recibido una invitación a'} INIMEC REPORTES B31.3.\n\nUsuario: ${username}\nCódigo: ${code}\n\nEl código vence en 24 horas y solo puede utilizarse una vez.\nAbre INIMEC, selecciona «Activar o recuperar con código» e introduce tu usuario, este código y una contraseña personal de 8 a 12 caracteres.\nSi recibes otra invitación, utiliza el código más reciente.\n`
         });
         if (!result.accepted?.length || result.rejected?.length)
           throw Object.assign(new Error('Destinatario rechazado.'), {

@@ -48,8 +48,11 @@ async function openApp({ offline = false, authRole = 'CAPTURISTA', signedIn = tr
       logout: async () => {authenticated=false;sessionStorage.setItem('__mock_logout','1');return {loggedOut:true};},
       changePassword: async () => {user.mustChangePassword=false;authenticated=false;sessionStorage.setItem('__mock_logout','1');return {changed:true};},
       listUsers: async () => [copy(user)],
-      saveUser: async () => ({id:2}),
+      saveUser: async data => {window.__ipcCalls.push({method:'saveUser',data});return {id:data.id};},
       resetPassword: async () => ({reset:true}),
+      deleteUser: async data => {window.__ipcCalls.push({method:'deleteUser',data});return {deleted:true};},
+      resetUserAccess: async data => {window.__ipcCalls.push({method:'resetUserAccess',data});return {sent:true};},
+      resendInvitation: async data => {window.__ipcCalls.push({method:'resendInvitation',data});return {sent:true};},
       inviteUser: async data => {window.__ipcCalls.push({method:'inviteUser',data});return {sent:true};},
       redeemInvitation: async data => {window.__ipcCalls.push({method:'redeemInvitation',data});return {activated:true};},
       listSessions: async () => [],
@@ -1358,8 +1361,10 @@ test('ADMIN administra usuarios; LECTURA conserva filtros y consulta sin habilit
   await page.click('#toggleSidebar');await page.click('[data-section="usuarios"]');await expectSection(page,'usuarios');
   await page.waitForFunction(()=>document.querySelector('#userRows').children.length>0);
   await page.click('[data-edit-user="1"]');assert.equal(await page.locator('#userForm [name="username"]').inputValue(),'prueba');
-  await page.click('[data-reset-user="1"]');assert.equal(await page.locator('#resetAccessForm').isVisible(),true);
-  await page.click('#cancelResetAccess');
+  page.once('dialog', dialog => dialog.accept());
+  await page.click('[data-reset-user="1"]');
+  await page.waitForFunction(()=>window.__ipcCalls.some(c=>c.method==='resetUserAccess'));
+  assert.equal(await page.locator('#resetAccessForm').count(),0);
   await page.evaluate(()=>showSection('inicio'));await prepareExcelReport(page,3);
   await page.evaluate(()=>{window.inimecUser.role='LECTURA';applyPermissions();});
   assert.equal(await page.locator('#b313Rows [data-key="average"]').first().isDisabled(),true);
@@ -1408,7 +1413,7 @@ test('Invitación desde ADMIN y activación desde login con contraseña de 8–1
   await page.fill('#invitationForm [name="confirmation"]','Personal-12');
   await page.click('#invitationForm button[type="submit"]');
   await page.waitForFunction(()=>!document.querySelector('#loginForm').hidden);
-  assert.match(await page.locator('#authMessage').innerText(),/Cuenta activada/);
+  assert.match(await page.locator('#authMessage').innerText(),/Acceso confirmado/);
   assert.equal(await page.locator('#loginForm [name="username"]').inputValue(),'nuevo');
   assert.equal(await page.locator('#invitationForm [name="password"]').inputValue(),'');
   assert.deepEqual(errors,[]);
@@ -1428,6 +1433,61 @@ test('Una respuesta de actividad anterior no restaura el usuario después de cer
   assert.equal(await page.evaluate(()=>window.inimecUser),null);
   assert.equal(await page.locator('#loginForm').isVisible(),true);
   assert.equal(await page.locator('#loginForm button[type="submit"]').isEnabled(),true);
+  assert.deepEqual(errors,[]);
+ } finally {await context.close();}
+});
+
+test('Usuarios: Nuevo cancela la edición sin arrastrar el ID; formulario sin estado ni contraseña temporal',async()=>{
+ const {page,context,errors}=await openApp({authRole:'ADMIN'});
+ try {
+  await page.evaluate(()=>showSection('usuarios'));
+  await page.waitForFunction(()=>document.querySelector('#userRows').children.length>0);
+  assert.equal(await page.locator('#userForm [name="password"],#userForm [name="active"],#userForm [name="id"]').count(),0);
+  assert.equal(await page.locator('#userForm button[type="submit"]').count(),1);
+  await page.click('[data-edit-user="1"]');assert.equal(await page.locator('#inviteUserButton').innerText(),'Guardar cambios');
+  await page.click('#userForm button[type="reset"]');
+  await page.fill('#userForm [name="name"]','Persona nueva');
+  await page.fill('#userForm [name="username"]','nueva');
+  await page.fill('#userForm [name="email"]','nueva@example.test');
+  await page.click('#inviteUserButton');
+  await page.waitForFunction(()=>window.__ipcCalls.some(c=>c.method==='inviteUser'));
+  const invitation=await page.evaluate(()=>window.__ipcCalls.find(c=>c.method==='inviteUser').data);
+  assert.equal(invitation.username,'nueva');
+  for(const key of ['id','active','password'])assert.equal(Object.hasOwn(invitation,key),false);
+  assert.equal(await page.evaluate(()=>window.__ipcCalls.some(c=>c.method==='saveUser')),false);
+  await page.click('[data-edit-user="1"]');
+  await page.fill('#userForm [name="name"]','Nombre actualizado');
+  await page.click('#inviteUserButton');
+  await page.waitForFunction(()=>window.__ipcCalls.some(c=>c.method==='saveUser'));
+  const edited=await page.evaluate(()=>window.__ipcCalls.find(c=>c.method==='saveUser').data);
+  assert.equal(edited.id,1);assert.equal(edited.name,'Nombre actualizado');assert.equal(Object.hasOwn(edited,'active'),false);
+  assert.deepEqual(errors,[]);
+ } finally {await context.close();}
+});
+test('Usuarios muestra presencia y elimina el acceso elegido con confirmación conservando la edición de otro usuario',async()=>{
+ const {page,context,errors}=await openApp({authRole:'ADMIN'});
+ try {
+  await page.evaluate(()=>{
+   window.__managedUsers=[{...window.inimecUser,online:true,sessionCount:1},{id:2,name:'Trabajador',username:'trabajador',email:'worker@example.test',role:'CAPTURISTA',active:true,online:true,sessionCount:2}];
+   window.inimec.listUsers=async()=>structuredClone(window.__managedUsers);
+   window.inimec.deleteUser=async data=>{window.__ipcCalls.push({method:'deleteUser',data});window.__managedUsers=window.__managedUsers.filter(u=>u.id!==data.id);return {deleted:true};};
+   showSection('usuarios');
+  });
+  await page.waitForFunction(()=>document.querySelector('#userRows').children.length===2);
+  assert.match(await page.locator('#userRows').innerText(),/En línea · 2 sesiones/);
+  assert.equal(await page.locator('[data-delete-user="1"]').count(),0);
+  await page.click('[data-edit-user="1"]');await page.fill('#userForm [name="name"]','Cambio en curso');
+  await page.evaluate(()=>{window.__managedUsers[1].online=false;window.__managedUsers[1].sessionCount=0;return loadUsers();});
+  assert.match(await page.locator('#userRows').innerText(),/Sin sesión en línea/);
+  assert.equal(await page.locator('#userForm [name="name"]').inputValue(),'Cambio en curso');
+  page.once('dialog',dialog=>dialog.dismiss());await page.click('[data-delete-user="2"]');
+  assert.equal(await page.evaluate(()=>window.__ipcCalls.some(c=>c.method==='deleteUser')),false);
+  page.once('dialog',dialog=>dialog.accept());await page.click('[data-delete-user="2"]');
+  await page.waitForFunction(()=>document.querySelector('#userRows').children.length===1);
+  assert.equal(await page.evaluate(()=>window.__ipcCalls.find(c=>c.method==='deleteUser').data.id),2);
+  assert.equal(await page.locator('#userForm [name="name"]').inputValue(),'Cambio en curso');
+  await page.evaluate(async()=>{window.inimec.listUsers=async()=>{throw new Error('Sin conexión de ensayo');};await loadUsers().catch(()=>{});});
+  assert.match(await page.locator('#userRows').innerText(),/Sin comprobar/);
   assert.deepEqual(errors,[]);
  } finally {await context.close();}
 });

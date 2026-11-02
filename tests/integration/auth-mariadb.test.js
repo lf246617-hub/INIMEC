@@ -61,6 +61,12 @@ before(async () => {
         'utf8'
       )
     );
+    await root.query(
+      await fs.readFile(
+        path.join(__dirname, '../../database/migracion_v1_8_3_presencia.sql'),
+        'utf8'
+      )
+    );
     assert.equal(
       (
         await root.query(
@@ -447,7 +453,7 @@ test(
       /FORBIDDEN/
     );
     await assert.rejects(
-      service.inviteUser(session.token, { id: result.id }),
+      service.resendInvitation(session.token, { id: result.id }),
       /pendientes/
     );
     // Reenvío invalida el código anterior; cinco errores y fecha vencida bloquean la activación.
@@ -457,7 +463,7 @@ test(
       email: 'pendiente@example.test'
     });
     const old = outbox.at(-1).code;
-    await service.inviteUser(session.token, { id: pending.id });
+    await service.resendInvitation(session.token, { id: pending.id });
     const fresh = outbox.at(-1).code;
     await assert.rejects(
       service.redeemInvitation({
@@ -484,7 +490,7 @@ test(
       }),
       /inválido/
     );
-    await service.inviteUser(session.token, { id: pending.id });
+    await service.resendInvitation(session.token, { id: pending.id });
     await pool.execute(
       "UPDATE auth_invitaciones SET expira_ms=0 WHERE id_usuario=? AND estado='enviada'",
       [pending.id]
@@ -499,7 +505,7 @@ test(
     );
     mailFailure = true;
     await assert.rejects(
-      service.inviteUser(session.token, { id: pending.id }),
+      service.resendInvitation(session.token, { id: pending.id }),
       /SMTP/
     );
     await assert.rejects(
@@ -511,7 +517,7 @@ test(
       /inválido/
     );
     mailFailure = false;
-    await service.inviteUser(session.token, { id: pending.id });
+    await service.resendInvitation(session.token, { id: pending.id });
     const concurrent = await Promise.allSettled(
       [1, 2].map(() =>
         service.redeemInvitation({
@@ -543,7 +549,7 @@ test(
       }),
       /inválido/
     );
-    await service.inviteUser(session.token, { id: disabled.id });
+    await service.resendInvitation(session.token, { id: disabled.id });
     const resetCode = outbox.at(-1).code;
     await service.resetPassword(session.token, {
       id: disabled.id,
@@ -560,5 +566,225 @@ test(
     const users = await service.listUsers(session.token);
     assert.equal(users.find(u => u.id === pending.id).invitationPending, false);
     assert(created.insertId);
+  }
+);
+
+test(
+  'MariaDB real: presencia simultánea sin renovar caducidad, recuperación por correo y eliminación conservando reportes',
+  { skip: !enabled },
+  async () => {
+    const { hashPassword } = require('../../src/auth/passwords');
+    const [person] = await pool.execute(
+      "INSERT INTO personal(nombre,correo,activo) VALUES ('Admin gestión','gestion@example.test',1)"
+    );
+    await pool.execute(
+      "INSERT INTO usuarios(id_personal,nombre_usuario,hash_contrasena,rol,activo,cambio_clave_obligatorio) VALUES (?,?,?,'ADMIN',1,0)",
+      [person.insertId, 'gestion', await hashPassword('Gestion-123')]
+    );
+    const outbox = [];
+    let mailFailure = false;
+    const service = createAuthService(createAuthRepository(pool), {
+      mailer: {
+        assertConfigured() {},
+        async sendInvitation(mail) {
+          if (mailFailure) throw new Error('SMTP simulado');
+          outbox.push(mail);
+        }
+      }
+    });
+    const api = createBackend(service, {});
+    const admin = await service.login({
+      username: 'gestion',
+      password: 'Gestion-123',
+      device: 'PC-admin'
+    });
+    const data = {
+      name: 'Persona de gestión',
+      username: 'gestionada',
+      email: 'gestionada@example.test',
+      role: 'LECTURA'
+    };
+    await assert.rejects(
+      service.inviteUser(admin.token, { ...data, id: admin.user.id }),
+      /invitación nueva/
+    );
+    const invited = await service.inviteUser(admin.token, data);
+    await service.redeemInvitation({
+      username: data.username,
+      code: outbox.at(-1).code,
+      password: 'Personal-12'
+    });
+    const a = await service.login({
+      username: data.username,
+      password: 'Personal-12',
+      device: 'PC-A'
+    });
+    const b = await service.login({
+      username: data.username,
+      password: 'Personal-12',
+      device: 'PC-B'
+    });
+    let user = (await service.listUsers(admin.token)).find(
+      u => u.id === invited.id
+    );
+    assert.equal(user.online, true);
+    assert.equal(user.sessionCount, 2);
+    const [before] = await pool.execute(
+      'SELECT actividad_ms,expira_ms FROM auth_sesiones WHERE id_usuario=?',
+      [invited.id]
+    );
+    await service.status(a.token);
+    const [after] = await pool.execute(
+      'SELECT actividad_ms,expira_ms FROM auth_sesiones WHERE id_usuario=?',
+      [invited.id]
+    );
+    assert.deepEqual(before, after, 'Consultar presencia no prolonga vigencia');
+    await service.logout(b.token);
+    assert.equal(
+      (await service.listUsers(admin.token)).find(u => u.id === invited.id)
+        .sessionCount,
+      1
+    );
+    await pool.execute(
+      'UPDATE auth_sesiones SET presencia_ms=0 WHERE id_usuario=?',
+      [invited.id]
+    );
+    assert.equal(
+      (await service.listUsers(admin.token)).find(u => u.id === invited.id)
+        .online,
+      false
+    );
+    await service.status(a.token);
+    assert.equal(
+      (await service.listUsers(admin.token)).find(u => u.id === invited.id)
+        .online,
+      true
+    );
+    await service.saveUser(admin.token, {
+      ...data,
+      id: invited.id,
+      name: 'Nombre editado'
+    });
+    assert.equal(
+      (await service.status(a.token)).user.active,
+      true,
+      'Editar sin Estado conserva la cuenta habilitada'
+    );
+    await assert.rejects(
+      api.call('deleteUser', [{ id: invited.id }]),
+      /AUTH_REQUIRED/
+    );
+    await assert.rejects(
+      api.call('deleteUser', [{ id: admin.user.id }], a.token),
+      /FORBIDDEN/
+    );
+    await assert.rejects(
+      api.call('resetUserAccess', [{ id: admin.user.id }], a.token),
+      /FORBIDDEN/
+    );
+    await assert.rejects(
+      service.deleteUser(admin.token, { id: admin.user.id }),
+      /propia cuenta/
+    );
+    // Una cuenta activa recibe recuperación explícita, no reenvío de activación.
+    await assert.rejects(
+      service.resendInvitation(admin.token, { id: invited.id }),
+      /pendientes/
+    );
+    mailFailure = true;
+    await assert.rejects(
+      service.resetUserAccess(admin.token, { id: invited.id }),
+      /SMTP/
+    );
+    await service.validate(a.token);
+    mailFailure = false;
+    for (let i = 0; i < 5; i++)
+      await assert.rejects(
+        service.login({ username: data.username, password: 'incorrecta' }),
+        /LOGIN_FAILED/
+      );
+    await service.resetUserAccess(admin.token, { id: invited.id });
+    assert.equal(outbox.at(-1).recovery, true);
+    await service.validate(a.token); // El envío por sí solo no bloquea al trabajador.
+    await service.redeemInvitation({
+      username: data.username,
+      code: outbox.at(-1).code,
+      password: 'Personal-34'
+    });
+    await assert.rejects(service.validate(a.token), /AUTH_EXPIRED/);
+    const renewed = await service.login({
+      username: data.username,
+      password: 'Personal-34',
+      device: 'PC-recuperado'
+    });
+    const [owner] = await pool.execute(
+      'SELECT id_personal FROM usuarios WHERE id_usuario=?',
+      [invited.id]
+    );
+    const personalId = owner[0].id_personal;
+    const [report] = await pool.execute(
+      "INSERT INTO reportes(numero_reporte,cliente,creado_por) VALUES ('NO-BORRAR-USUARIO','Cliente conservado',?)",
+      [personalId]
+    );
+    await service.resetUserAccess(admin.token, { id: invited.id });
+    const staleCode = outbox.at(-1).code;
+    await api.call('deleteUser', [{ id: invited.id }], admin.token);
+    assert.equal(
+      (await service.listUsers(admin.token)).some(u => u.id === invited.id),
+      false
+    );
+    await assert.rejects(service.validate(renewed.token), /AUTH_EXPIRED/);
+    await assert.rejects(
+      service.redeemInvitation({
+        username: data.username,
+        code: staleCode,
+        password: 'Personal-56'
+      }),
+      /inválido/
+    );
+    const [reports] = await pool.execute(
+      'SELECT cliente,creado_por FROM reportes WHERE id_reporte=?',
+      [report.insertId]
+    );
+    assert.equal(reports[0].cliente, 'Cliente conservado');
+    assert.equal(reports[0].creado_por, personalId);
+    const [sessions] = await pool.execute(
+      'SELECT id FROM auth_sesiones WHERE id_usuario=?',
+      [invited.id]
+    );
+    assert.equal(sessions.length, 0);
+    const [codes] = await pool.execute(
+      'SELECT id FROM auth_invitaciones WHERE id_usuario=?',
+      [invited.id]
+    );
+    assert.equal(codes.length, 0);
+    // Puede volverse a dar acceso a la misma persona sin borrar su historial.
+    const recreated = await service.inviteUser(admin.token, data);
+    assert.notEqual(recreated.id, invited.id);
+    const [newOwner] = await pool.execute(
+      'SELECT id_personal FROM usuarios WHERE id_usuario=?',
+      [recreated.id]
+    );
+    assert.equal(newOwner[0].id_personal, personalId);
+    await service.redeemInvitation({
+      username: data.username,
+      code: outbox.at(-1).code,
+      password: 'Personal-56'
+    });
+    const finalSession = await service.login({
+      username: data.username,
+      password: 'Personal-56',
+      device: 'PC-expira'
+    });
+    await pool.execute(
+      'UPDATE auth_sesiones SET actividad_ms=0 WHERE id_usuario=?',
+      [recreated.id]
+    );
+    assert.equal(
+      (await service.listUsers(admin.token)).find(u => u.id === recreated.id)
+        .online,
+      false
+    );
+    await assert.rejects(service.status(finalSession.token), /AUTH_EXPIRED/);
   }
 );

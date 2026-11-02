@@ -90,6 +90,9 @@ else {
         'saveUser',
         'resetPassword',
         'inviteUser',
+        'resendInvitation',
+        'resetUserAccess',
+        'deleteUser',
         'listSessions',
         'revokeSession'
       ])

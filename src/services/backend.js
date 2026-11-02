@@ -30,6 +30,9 @@ const authOperations = new Set([
   'saveUser',
   'resetPassword',
   'inviteUser',
+  'resendInvitation',
+  'resetUserAccess',
+  'deleteUser',
   'listSessions',
   'revokeSession'
 ]);
@@ -67,7 +70,7 @@ function createLocalBackend() {
 }
 function publicError(error) {
   if (['ER_NO_SUCH_TABLE', 'ER_BAD_FIELD_ERROR'].includes(error.code))
-    return 'Falta aplicar la migración correspondiente (autenticación 1.8.0 e invitaciones 1.8.1). Solicita la actualización al administrador.';
+    return 'Falta aplicar la migración correspondiente (autenticación 1.8.0, invitaciones 1.8.1 y presencia 1.8.3). Solicita la actualización al administrador.';
   if (error.code === 'ER_DUP_ENTRY')
     return 'El usuario o correo ya está registrado.';
   if (/ECONN|ETIMEDOUT|EHOST|ENOTFOUND|ER_ACCESS_DENIED/.test(error.code || ''))

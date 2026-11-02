@@ -3,11 +3,10 @@
 .auth-card h1 { font-size: 19px; text-align: center; }
 .auth-card h2 { font-size: 17px; }
 .auth-card form, .auth-card label { display: grid; gap: 12px; margin: 16px 0; }
-.auth-card input, .auth-card select, #resetAccessForm input[type="password"] { width: 100%; min-height: 42px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--ink); font-size: 13px; }
+.auth-card input, .auth-card select { width: 100%; min-height: 42px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--ink); font-size: 13px; }
 .auth-card input:focus, .auth-card select:focus { border-color: var(--focus); }
 .auth-card form { gap: 6px; }
 .auth-card label { font-size: 12px; font-weight: 600; }
-#resetAccessForm > h3, #resetAccessForm > label { margin: 20px 24px; }
 
 .password-field { display: flex; gap: 8px; }
 .password-field input { min-width: 0; }
