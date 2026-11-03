@@ -1,6 +1,8 @@
 let endingSession = false;
 let sessionGeneration = 0;
 let users = [];
+let profileDirty = false;
+let profileSaving = false;
 const writeButtons = [
   'generalesNext',
   'saveEquipment',
@@ -60,15 +62,10 @@ function applyPermissions() {
     $('#activeUserName').textContent = user?.name || '';
   if ($('#activeUserRole').textContent !== (user?.role || ''))
     $('#activeUserRole').textContent = user?.role || '';
-  for (const [id, value] of Object.entries({
-    profileName: user?.name,
-    profileUsername: user?.username,
-    profileEmail: user?.email,
-    profileRole: user?.role === 'LECTURA' ? 'Lector' : user?.role
-  })) {
-    if ($('#' + id).textContent !== (value || ''))
-      $('#' + id).textContent = value || '';
-  }
+  const roleLabel = user?.role === 'LECTURA' ? 'Lector' : user?.role || '';
+  if ($('#profileRole').textContent !== roleLabel)
+    $('#profileRole').textContent = roleLabel;
+  if (!profileDirty) setForm($('#profileForm'), user || {});
 }
 new MutationObserver(applyPermissions).observe($('#mainContent'), {
   childList: true,
@@ -96,6 +93,9 @@ function clearSensitiveState() {
   ++sessionGeneration;
   window.inimecUser = null;
   users = [];
+  profileDirty = false;
+  $('#profileStatus').textContent = '';
+  $('#userSearch').value = '';
   lastActivity = 0;
   for (const dialog of $$('dialog[open]')) dialog.close();
   for (const menu of $$('.user-menu')) menu.open = false;
@@ -329,6 +329,25 @@ function sessionLabel(user) {
       : 'En línea';
   return 'Sin sesión en línea';
 }
+function renderUserRows() {
+  if (window.inimecUser?.role !== 'ADMIN') return;
+  const query = $('#userSearch').value.trim().toLocaleLowerCase('es');
+  $('#userRows').innerHTML = users
+    .filter(user =>
+      [user.name, user.username].some(value =>
+        value.toLocaleLowerCase('es').includes(query)
+      )
+    )
+    .map(
+      user =>
+        `<tr><td>${escapeHtml(user.name)}</td><td>${escapeHtml(user.username)}</td><td>${escapeHtml(user.email)}</td><td>${escapeHtml(user.role)}</td><td data-user-presence>${escapeHtml(sessionLabel(user))}</td><td><button type="button" class="btn btn-secondary" data-edit-user="${Number(user.id)}">Editar</button><button type="button" class="btn btn-secondary" data-${user.invitationPending ? 'invite' : 'reset'}-user="${Number(user.id)}">${user.invitationPending ? 'Reenviar invitación' : 'Restablecer acceso por correo'}</button>${user.id !== window.inimecUser.id ? `<button type="button" class="btn btn-secondary" data-delete-user="${Number(user.id)}">Eliminar</button>` : ''}</td></tr>`
+    )
+    .join('');
+  if (!$('#userRows').children.length)
+    $('#userRows').innerHTML =
+      '<tr><td colspan="6">Sin coincidencias.</td></tr>';
+}
+$('#userSearch').addEventListener('input', renderUserRows);
 async function loadUsers() {
   const request = ++usersRequest;
   const generation = sessionGeneration;
@@ -341,12 +360,7 @@ async function loadUsers() {
     )
       return;
     users = result;
-    $('#userRows').innerHTML = users
-      .map(
-        user =>
-          `<tr><td>${escapeHtml(user.name)}</td><td>${escapeHtml(user.username)}</td><td>${escapeHtml(user.email)}</td><td>${escapeHtml(user.role)}</td><td data-user-presence>${escapeHtml(sessionLabel(user))}</td><td><button type="button" class="btn btn-secondary" data-edit-user="${Number(user.id)}">Editar</button><button type="button" class="btn btn-secondary" data-${user.invitationPending ? 'invite' : 'reset'}-user="${Number(user.id)}">${user.invitationPending ? 'Reenviar invitación' : 'Restablecer acceso por correo'}</button>${user.id !== window.inimecUser.id ? `<button type="button" class="btn btn-secondary" data-delete-user="${Number(user.id)}">Eliminar</button>` : ''}</td></tr>`
-      )
-      .join('');
+    renderUserRows();
     $('#usersStatus').textContent = '';
   } catch (error) {
     if (request !== usersRequest || generation !== sessionGeneration) return;
@@ -558,5 +572,45 @@ $('#invitationForm').addEventListener('submit', async event => {
     $('#authMessage').textContent = error.message;
   } finally {
     button.disabled = false;
+  }
+});
+
+$('#profileForm').addEventListener('input', () => {
+  profileDirty = true;
+});
+$('#profileForm').addEventListener('reset', event => {
+  event.preventDefault();
+  profileDirty = false;
+  $('#profileStatus').textContent = '';
+  for (const input of $$('#profileForm input'))
+    input.value = window.inimecUser?.[input.name] || '';
+});
+$('#profileForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (profileSaving) return;
+  const generation = sessionGeneration;
+  profileSaving = true;
+  $('#saveProfile').disabled = true;
+  $('#profileStatus').textContent = '';
+  const submitted = formObject(event.currentTarget);
+  try {
+    const result = await window.inimec.saveProfile(submitted);
+    if (generation !== sessionGeneration) return;
+    ++sessionGeneration;
+    window.inimecUser = result.user;
+    profileDirty =
+      JSON.stringify(formObject($('#profileForm'))) !==
+      JSON.stringify(submitted);
+    applyPermissions();
+    $('#profileStatus').textContent = 'Perfil actualizado.';
+  } catch (error) {
+    if (generation === sessionGeneration)
+      $('#profileStatus').textContent = error.message.replace(
+        /^Error invoking remote method '[^']+': (?:Error: )?/,
+        ''
+      );
+  } finally {
+    profileSaving = false;
+    $('#saveProfile').disabled = false;
   }
 });

@@ -880,3 +880,39 @@ test('MariaDB real: Olvidé mi contraseña envía al correo registrado, limita r
   assert.deepEqual(await api.call('requestPasswordReset',[{identifier:'lectorautor'}]),unknown);
   assert.equal(outbox.length,2,'Las cuentas desactivadas no reciben recuperación pública');
 });
+
+test('MariaDB real: perfil propio validado, persistencia y protección de rol, estado y cuentas ajenas', {skip:!enabled},async()=>{
+ const {hashPassword}=require('../../src/auth/passwords');
+ const [person]=await pool.execute("INSERT INTO personal(nombre,correo,puesto,activo) VALUES ('Perfil original','perfil@example.test','Original',1)");
+ const [account]=await pool.execute("INSERT INTO usuarios(id_personal,nombre_usuario,hash_contrasena,rol,activo,cambio_clave_obligatorio) VALUES (?,?,?,'LECTURA',1,0)",[person.insertId,'perfil',await hashPassword('Perfil-123')]);
+ const [otherPerson]=await pool.execute("INSERT INTO personal(nombre,correo,activo) VALUES ('Otra persona','otroperfil@example.test',1)");
+ const [other]=await pool.execute("INSERT INTO usuarios(id_personal,nombre_usuario,hash_contrasena,rol,activo,cambio_clave_obligatorio) VALUES (?,?,?,'ADMIN',1,0)",[otherPerson.insertId,'otroperfil',await hashPassword('Otra-12345')]);
+ const outbox=[];
+ const service=createAuthService(createAuthRepository(pool),{mailer:{assertConfigured(){},async sendInvitation(mail){outbox.push(mail);}}});
+ const api=createBackend(service,{});
+ const session=await service.login({username:'perfil',password:'Perfil-123',device:'PC-perfil'});
+ const data={name:'Nombre actualizado',username:'perfil.nuevo',email:'perfil.nuevo@example.test',position:'Inspector',specialty:'Integridad mecánica',certification:'CERT-456',phone:'+52 55 1234 5678'};
+ await assert.rejects(api.call('saveProfile',[data]),/AUTH_REQUIRED/);
+ await service.requestPasswordReset({identifier:'perfil'});
+ assert.equal(outbox.length,1);
+ const result=await api.call('saveProfile',[{...data,id:other.insertId,role:'ADMIN',active:false,id_personal:otherPerson.insertId}],session.token);
+ assert.equal(result.user.id,account.insertId);assert.equal(result.user.role,'LECTURA');assert.equal(result.user.active,true);
+ for(const [key,value]of Object.entries(data))assert.equal(result.user[key],value);
+ const fresh=createAuthService(createAuthRepository(pool));
+ const reopened=await fresh.login({username:'perfil.nuevo',password:'Perfil-123',device:'PC-reapertura'});
+ for(const [key,value]of Object.entries(data))assert.equal(reopened.user[key],value);
+ const [unaffected]=await pool.execute('SELECT nombre,correo FROM personal WHERE id_personal=?',[otherPerson.insertId]);
+ assert.equal(unaffected[0].nombre,'Otra persona');assert.equal(unaffected[0].correo,'otroperfil@example.test');
+ const [codes]=await pool.execute('SELECT estado FROM auth_invitaciones WHERE id_usuario=?',[account.insertId]);
+ assert(codes.every(code=>code.estado==='revocada'));
+ for(const change of [{name:' '},{username:'no espacios'},{username:123},{email:'incorrecto'},{phone:'abc'},{phone:'+'},{position:'x'.repeat(101)},{specialty:42},{certification:'x'.repeat(81)}])
+  await assert.rejects(api.call('saveProfile',[{...data,...change}],session.token));
+ for(const change of [{username:'otroperfil'},{email:'otroperfil@example.test'}])
+  await assert.rejects(api.call('saveProfile',[{...data,name:'No persistir',...change}],session.token),error=>error.code==='ER_DUP_ENTRY');
+ const retained=(await service.status(session.token)).user;
+ for(const [key,value]of Object.entries(data))assert.equal(retained[key],value,'Rollback: '+key);
+ await service.logout(session.token);
+ await assert.rejects(api.call('saveProfile',[data],session.token),/AUTH_EXPIRED/);
+ const [events]=await pool.execute("SELECT evento FROM auth_accesos WHERE id_usuario=? AND evento='PERFIL_EDITADO'",[account.insertId]);
+ assert.equal(events.length,1);
+});

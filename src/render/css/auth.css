@@ -39,6 +39,6 @@ body:not(.auth-locked) > #authScreen { display: none; }
 .text-link:hover { color: var(--blue); text-decoration: underline; }
 #logoutDialog { width: min(420px,90vw); background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 24px; }
 #logoutDialog::backdrop { background: rgb(0 0 0 / 35%); }
-.profile-details { display: grid; grid-template-columns: max-content 1fr; gap: 12px 24px; padding: 24px; }
-.profile-details dt { color: var(--muted); }
-.profile-details dd { margin: 0; overflow-wrap: anywhere; }
+
+#profileStatus { margin: 12px 24px; color: var(--muted); font-size: 13px; }
+#profileStatus:empty { display: none; }

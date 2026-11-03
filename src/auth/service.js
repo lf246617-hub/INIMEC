@@ -16,6 +16,10 @@ const publicUser = user => ({
   name: user.nombre || user.nombre_usuario,
   username: user.nombre_usuario,
   email: user.correo || '',
+  position: user.puesto || '',
+  specialty: user.especialidad || '',
+  certification: user.numero_certificacion || '',
+  phone: user.telefono || '',
   role: roleOf(user),
   active: Boolean(user.activo),
   mustChangePassword: Boolean(user.cambio_clave_obligatorio)
@@ -331,6 +335,93 @@ function createAuthService(repo, options = {}) {
       return { changed: true };
     });
   }
+  async function saveProfile(token, data) {
+    return repo.transaction(async conn => {
+      await repo.rows(
+        'SELECT inicializado FROM auth_config WHERE id=1 FOR UPDATE',
+        [],
+        conn
+      );
+      const { user } = await validate(token, {}, conn);
+      const profile = Object.fromEntries(
+        ['name', 'username', 'email'].map(key => [
+          key,
+          typeof data?.[key] === 'string' ? data[key].trim() : data?.[key]
+        ])
+      );
+      if (typeof profile.username !== 'string')
+        throw new Error('Indica un usuario válido.');
+      identity({ ...profile, role: roleOf(user) });
+      const fields = {
+        position: 100,
+        specialty: 100,
+        certification: 80,
+        phone: 40
+      };
+      for (const [key, limit] of Object.entries(fields)) {
+        const value = data?.[key] ?? '';
+        if (
+          typeof value !== 'string' ||
+          value.trim().length > limit ||
+          /[\x00-\x1f\x7f]/.test(value)
+        )
+          throw new Error('Revisa los datos personales y su longitud máxima.');
+        profile[key] = value.trim();
+      }
+      if (
+        profile.phone &&
+        (!/^[+\d][\d\s()+.\-#xextEXT]*$/.test(profile.phone) ||
+          !/\d/.test(profile.phone))
+      )
+        throw new Error('Indica un teléfono válido.');
+      const values = [
+        profile.name,
+        profile.email,
+        profile.position || null,
+        profile.specialty || null,
+        profile.certification || null,
+        profile.phone || null
+      ];
+      let personalId = user.id_personal;
+      if (personalId)
+        await repo.rows(
+          'UPDATE personal SET nombre=?,correo=?,puesto=?,especialidad=?,numero_certificacion=?,telefono=? WHERE id_personal=?',
+          [...values, personalId],
+          conn
+        );
+      else
+        personalId = (
+          await repo.rows(
+            'INSERT INTO personal (nombre,correo,puesto,especialidad,numero_certificacion,telefono,activo) VALUES (?,?,?,?,?,?,1)',
+            values,
+            conn
+          )
+        ).insertId;
+      await repo.rows(
+        'UPDATE usuarios SET id_personal=?,nombre_usuario=? WHERE id_usuario=?',
+        [personalId, profile.username, user.id_usuario],
+        conn
+      );
+      if (
+        profile.email !== user.correo ||
+        profile.username !== user.nombre_usuario
+      )
+        await repo.rows(
+          "UPDATE auth_invitaciones SET estado='revocada' WHERE id_usuario=? AND estado IN ('pendiente','enviada')",
+          [user.id_usuario],
+          conn
+        );
+      await audit('PERFIL_EDITADO', user.id_usuario, null, conn);
+      const updated = (
+        await repo.rows(
+          repo.userSql + ' WHERE u.id_usuario=?',
+          [user.id_usuario],
+          conn
+        )
+      )[0];
+      return { user: publicUser(updated) };
+    });
+  }
   async function listUsers(token) {
     await validate(token, { permission: 'admin' });
     const users = await repo.rows(repo.userSql + ' ORDER BY u.nombre_usuario');
@@ -546,6 +637,7 @@ function createAuthService(repo, options = {}) {
     logout,
     validate,
     changePassword,
+    saveProfile,
     listUsers,
     saveUser,
     deleteUser,

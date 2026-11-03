@@ -18,6 +18,10 @@ function workbookPreviewDate(value, format) {
   return `${month}-${day}-${year.slice(-2)}`;
 }
 function workbookPreviewValue(value, type, format = '') {
+  if (type === 'remainingLife') {
+    value = workbookTemplatePreview.remainingLifeValue(value);
+    if (value === '>10') return value;
+  }
   if (type === 'date') return workbookPreviewDate(value, format);
   if (type === 'text' || (type === 'previous' && value === 'NE'))
     return String(value ?? '');

@@ -1,4 +1,17 @@
 <section class="section" id="section-perfil" aria-labelledby="heading-perfil">
-  <div class="section-intro"><h2 id="heading-perfil">Configuración del perfil</h2></div>
-  <div class="panel"><dl class="profile-details"><dt>Nombre</dt><dd id="profileName"></dd><dt>Usuario</dt><dd id="profileUsername"></dd><dt>Correo</dt><dd id="profileEmail"></dd><dt>Rol</dt><dd id="profileRole"></dd></dl><div class="form-actions"><button id="openPasswordChange" class="btn btn-secondary" type="button">Cambiar contraseña</button><button id="openSessions" class="btn btn-secondary" type="button">Sesiones</button></div></div>
+  <div class="section-intro"><h2 id="heading-perfil">Configuración del perfil</h2><span id="profileRole" class="draft-pill"></span></div>
+  <form id="profileForm" class="panel form-panel">
+    <div class="form-grid">
+      <label>Nombre completo<input id="profileName" name="name" maxlength="120" required autocomplete="name"></label>
+      <label>Usuario<input id="profileUsername" name="username" pattern="[A-Za-z0-9_.\-]{3,80}" maxlength="80" required autocomplete="username"></label>
+      <label>Correo electrónico<input id="profileEmail" name="email" type="email" maxlength="150" required autocomplete="email"></label>
+      <label>Puesto<input name="position" maxlength="100" autocomplete="organization-title"></label>
+      <label>Especialidad<input name="specialty" maxlength="100"></label>
+      <label>Número de certificación<input name="certification" maxlength="80"></label>
+      <label>Teléfono<input name="phone" type="tel" maxlength="40" autocomplete="tel"></label>
+    </div>
+    <p id="profileStatus" role="status" aria-live="polite"></p>
+    <div class="form-actions"><button type="reset" class="btn btn-secondary">Cancelar cambios</button><button id="saveProfile" type="submit" class="btn btn-primary">Guardar cambios</button></div>
+  </form>
+  <div class="panel form-panel"><div class="form-actions"><button id="openPasswordChange" class="btn btn-secondary" type="button">Cambiar contraseña</button><button id="openSessions" class="btn btn-secondary" type="button">Sesiones</button></div></div>
 </section>

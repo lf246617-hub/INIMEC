@@ -156,6 +156,7 @@ function showSection(name) {
   );
   const titles = {
     perfil: 'Configuración del perfil',
+    ayuda: 'Ayuda',
     usuarios: 'Usuarios',
     configuracion: 'Configuración',
     firmantes: 'Firmantes',

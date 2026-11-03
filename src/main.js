@@ -89,6 +89,7 @@ else {
         'status',
         'activity',
         'changePassword',
+        'saveProfile',
         'listUsers',
         'saveUser',
         'resetPassword',

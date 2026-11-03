@@ -13,7 +13,7 @@ function catalogRow(item = {}) {
     input.type = type;
     input.placeholder = placeholder;
     if (type === 'number') input.step = '0.001';
-    input.value = item[key] ?? '';
+    input.value = item[key] ?? (key === 'no_elemento' ? 'E-' : '');
     td.appendChild(input);
     tr.appendChild(td);
   }
@@ -45,6 +45,7 @@ function scheduleCatalogSave() {
       const vals = ['no_elemento', 'elemento'].map(
         k => tr.querySelector(`[data-field="${k}"]`)?.value.trim() || ''
       );
+      if (vals[0] === 'E-') vals[0] = '';
       return (vals[0] || vals[1]) && !(vals[0] && vals[1]);
     });
     if (!hasIncomplete) $('#catalogSave')?.click();
@@ -102,7 +103,9 @@ $('#catalogAdd')?.addEventListener('click', () => {
   const tr = catalogRow();
   $('#catalogTable tbody').appendChild(tr);
   updateCatalogCount();
-  tr.querySelector('input[data-field="no_elemento"]').focus();
+  const code = tr.querySelector('input[data-field="no_elemento"]');
+  code.focus();
+  code.setSelectionRange(code.value.length, code.value.length);
 });
 $('#catalogReload')?.addEventListener('click', loadB313Catalog);
 async function saveB313CatalogAndContinue() {
@@ -122,7 +125,7 @@ async function saveB313CatalogAndContinue() {
     }))
     .filter(
       r =>
-        r.no_elemento ||
+        (r.no_elemento && r.no_elemento !== 'E-') ||
         r.elemento ||
         r.diametro_nominal_pulg !== '' ||
         r.especificacion_material
@@ -135,7 +138,7 @@ async function saveB313CatalogAndContinue() {
     toast('Agrega al menos un elemento al catálogo.', true);
     return false;
   }
-  if (rows.some(r => !r.no_elemento || !r.elemento)) {
+  if (rows.some(r => !r.no_elemento || r.no_elemento === 'E-' || !r.elemento)) {
     toast('Completa el número y la descripción de cada elemento.', true);
     return false;
   }

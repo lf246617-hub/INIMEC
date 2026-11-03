@@ -21,7 +21,7 @@ const ELEMENT_COLUMNS = Object.freeze([
   ['P', 'technique', 'text'],
   ['Q', 'vcS', 'number'],
   ['R', 'vcL', 'number'],
-  ['S', 'life', 'number'],
+  ['S', 'life', 'remainingLife'],
   ['T', 'nextDate', 'date'],
   ['U', 'retireDate', 'date'],
   ['V', 'pmpo', 'number'],
@@ -29,6 +29,10 @@ const ELEMENT_COLUMNS = Object.freeze([
   ['X', 'verdict', 'text']
 ]);
 
+function remainingLifeValue(value) {
+  const numeric = number(value);
+  return numeric !== null && numeric > 10 ? '>10' : numeric;
+}
 function present(value) {
   return value !== undefined && value !== null && value !== '';
 }
@@ -104,5 +108,6 @@ module.exports = {
   ELEMENT_COLUMNS,
   headerValues,
   number,
+  remainingLifeValue,
   nominalDiameter
 };

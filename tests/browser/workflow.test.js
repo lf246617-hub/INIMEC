@@ -37,7 +37,7 @@ async function openApp({ offline = false, authRole = 'CAPTURISTA', signedIn = tr
     const copy = value => JSON.parse(JSON.stringify(value));
     const connected = () => { if (offline) throw new Error('MySQL no disponible (prueba simulada)'); };
     window.__ipcCalls = [];
-    const user = {id:1,name:'Usuario de prueba',username:'prueba',email:'prueba@example.test',role:authRole,active:true,mustChangePassword};
+    const user = {id:1,name:'Usuario de prueba',username:'prueba',email:'prueba@example.test',position:'',specialty:'',certification:'',phone:'',role:authRole,active:true,mustChangePassword};
     let authenticated = sessionStorage.getItem('__mock_logout') ? false : signedIn;
     const status = async () => { connected(); if(!authenticated) throw new Error('AUTH_REQUIRED: Inicia sesión.'); return {user:copy(user)}; };
     window.inimec = {
@@ -46,6 +46,7 @@ async function openApp({ offline = false, authRole = 'CAPTURISTA', signedIn = tr
       sessionActivity: status,
       login: async data => {connected(); if(data.password!=='Prueba-12345')throw new Error('Usuario o contraseña incorrectos.'); authenticated=true;sessionStorage.removeItem('__mock_logout');return {user:copy(user)};},
       logout: async () => {authenticated=false;sessionStorage.setItem('__mock_logout','1');return {loggedOut:true};},
+      saveProfile: async data => {window.__ipcCalls.push({method:'saveProfile',data:copy(data)});Object.assign(user,data);return {user:copy(user)};},
       changePassword: async () => {user.mustChangePassword=false;authenticated=false;sessionStorage.setItem('__mock_logout','1');return {changed:true};},
       listUsers: async () => [copy(user)],
       saveUser: async data => {window.__ipcCalls.push({method:'saveUser',data});return {id:data.id};},
@@ -262,8 +263,7 @@ test('La conexión fallida se informa y los datos no se presentan como guardados
 });
 
 async function chooseTheme(page, theme) {
-  await page.click('#toggleSidebar');
-  await page.click('#openSettings');
+  await page.evaluate(() => showSection('configuracion'));
   await page.selectOption('#themeSetting', theme);
   await page.click('#applySettings');
   await page.keyboard.press('Escape');
@@ -767,7 +767,7 @@ test('Espesor estructural D.2a completo, edición manual por elemento y recupera
     assert.equal(result.struct, 0.12);
     assert.equal(result.required, Math.max(result.tb, 0.12));
     assert.equal(result.alert, Math.max(result.tb, 0.12) + 0.02);
-    assert.equal(result.verdict, 'NO CUMPLE');
+    assert.equal(result.verdict, 'Alerta');
     assert.notEqual(result.life, automatic.life);
     assert.equal(result.tb, automatic.tb);
     assert.equal(result.pmpo, automatic.pmpo);
@@ -786,7 +786,7 @@ test('Espesor estructural D.2a completo, edición manual por elemento y recupera
         const result = calculateB313()[0];
         return { struct: Number.isNaN(result.struct), required: Number.isNaN(result.tRequired), alert: Number.isNaN(result.tAlert), life: Number.isNaN(result.life), tbFinite: Number.isFinite(result.tb), verdict: result.verdict };
       });
-      assert.deepEqual(missing, { struct: true, required: true, alert: true, life: true, tbFinite: true, verdict: 'PENDIENTE' });
+      assert.deepEqual(missing, { struct: true, required: true, alert: true, life: true, tbFinite: true, verdict: 'Alerta' });
       assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
     }
     await structural.fill('0.12');
@@ -881,7 +881,7 @@ test('La exportación envía todos los elementos y pagina la plantilla en grupos
   const { page, context, errors } = await openApp();
   try {
     await prepareExcelReport(page, 25);
-    await filterColumnValue(page, 'b313Table', 'DICTAMEN', 'NO CUMPLE');
+    await filterColumnValue(page, 'b313Table', 'DICTAMEN', 'Alerta');
     assert.equal(await page.locator('#b313Rows tr:visible').count(), 1);
     await page.evaluate(() => showSection('preview'));
     await expectSection(page, 'preview');
@@ -911,7 +911,7 @@ test('La exportación envía todos los elementos y pagina la plantilla en grupos
     await page.evaluate(draft => { applyB313Draft(draft); refreshPreview(); }, draft);
     assert.equal(await page.locator('[data-template-field="orden_compra"]').inputValue(), 'OC-EXCEL-01');
     await page.evaluate(() => showSection('b313'));
-    await filterColumnValue(page, 'b313Table', 'DICTAMEN', 'NO CUMPLE');
+    await filterColumnValue(page, 'b313Table', 'DICTAMEN', 'Alerta');
     assert.equal(await page.locator('#b313Rows tr:visible').count(), 1);
     await page.evaluate(() => showSection('preview'));
     await page.click('#printReport');
@@ -926,7 +926,7 @@ test('La exportación envía todos los elementos y pagina la plantilla en grupos
     assert.equal(exported.signatures.realizo.name, 'Ana de prueba');
     assert.equal(exported.elements[0].struct, 0.12, 'El Excel recibe el espesor manual que realmente se calculó');
     assert.equal(exported.elements[0].current, 0.1);
-    assert.equal(exported.elements[0].verdict, 'NO CUMPLE');
+    assert.equal(exported.elements[0].verdict, 'Alerta');
     assert(Number.isFinite(exported.elements[0].pmpo));
     assert.equal(Number(await page.locator('#reportPreview [data-excel-cell="J46"]').innerText()), Number(exported.elements[0].pmpoKg.toFixed(2)), 'La observación enlazada a W28 también debe verse en la celda J46 original');
     assert.equal(await page.evaluate(() => window.__htmlPrintCalls), 0, 'Guardar el Excel no debe imprimir ni generar PDF');
@@ -1132,10 +1132,10 @@ test('Un reporte anterior sin borrador conserva la precisión de PSI al mostrar 
   } finally { await context.close(); }
 });
 
-test('Menú de tres entradas, pasos directos, firmantes por reporte y filtros combinados sin modificar datos', async () => {
+test('Menú de módulos, pasos directos, firmantes por reporte y filtros combinados sin modificar datos', async () => {
   const { page, context, errors } = await openApp();
   try {
-    assert.deepEqual(await page.locator('#appSidebar .nav-item:not([hidden])').allTextContents(), ['Inicio', 'Firmantes', 'Configuración']);
+    assert.deepEqual(await page.locator('#appSidebar .nav-item:not([hidden])').allTextContents(), ['Inicio', 'Firmantes', 'Ayuda', 'Configuración']);
     await prepareExcelReport(page, 3);
     await page.locator('#section-b313 [data-report-step="generales"]').click();
     await expectSection(page, 'generales');
@@ -1500,7 +1500,7 @@ test('Menús: iconos, Configuración al pie, cierre fuera/al salir, perfil y log
     assert.equal(await page.locator('#statConnection,#dbStatus').count(),0);
     assert.equal(await page.locator('#section-inicio').innerText().then(s=>/conexión|conectado/i.test(s)),false);
     await page.click('#toggleSidebar');
-    assert.equal(await page.locator('#appSidebar .nav-item:not([hidden]) svg').count(),3);
+    assert.equal(await page.locator('#appSidebar .nav-item:not([hidden]) svg').count(),4);
     const settings=await page.locator('#openSettings').boundingBox();
     const signers=await page.locator('#appSidebar [data-section="firmantes"]').boundingBox();
     assert(settings.y>signers.y+300,'Configuración queda fijada al pie');
@@ -1520,7 +1520,7 @@ test('Menús: iconos, Configuración al pie, cierre fuera/al salir, perfil y log
     assert.equal(await menu.getAttribute('open'),null);
     await menu.locator('summary').click();await page.click('#openProfile');
     await expectSection(page,'perfil');
-    assert.equal(await page.locator('#profileName').innerText(),'Usuario de prueba');
+    assert.equal(await page.locator('#profileName').inputValue(),'Usuario de prueba');
     await page.click('#openSessions');assert.equal(await page.locator('#sessionsDialog').isVisible(),true);
     await page.click('#closeSessions');
     await page.click('#openPasswordChange');
@@ -1592,6 +1592,117 @@ test('Lector crea y exporta su reporte y agrega firmantes; abrir otro reporte bl
   assert.equal(await page.locator('#reportForm [name="cliente"]').isDisabled(),true);
   await page.evaluate(()=>showSection('inicio'));await page.click('#startReport');
   assert.equal(await page.locator('#reportForm [name="cliente"]').isEnabled(),true);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test('Perfil editable: guarda todos los datos, sincroniza encabezado y conserva ediciones durante sondeo',async()=>{
+ const {page,context,errors}=await openApp();
+ try {
+  await page.evaluate(()=>showSection('perfil'));
+  const fields={name:'Ana Pérez',username:'ana.perez',email:'ana@example.test',position:'Inspectora',specialty:'Integridad',certification:'CERT-12',phone:'+52 55 1234 5678'};
+  for(const [key,value]of Object.entries(fields))await page.fill(`#profileForm [name="${key}"]`,value);
+  await page.evaluate(()=>refreshSession());
+  assert.equal(await page.locator('#profileName').inputValue(),fields.name,'El sondeo no pisa lo escrito');
+  await page.click('#saveProfile');
+  await page.waitForFunction(()=>document.querySelector('#profileStatus').textContent==='Perfil actualizado.');
+  assert.equal(await page.locator('#activeUserName').innerText(),fields.name);
+  const saved=await page.evaluate(()=>window.__ipcCalls.find(c=>c.method==='saveProfile').data);
+  assert.deepEqual(saved,fields);
+  await screenshot(page,'perfil-editable-oscuro');
+  assert.equal(await page.locator('#profileForm [name="role"],#profileForm [name="active"]').count(),0);
+  await page.evaluate(()=>{showSection('inicio');showSection('perfil');});
+  for(const [key,value]of Object.entries(fields))assert.equal(await page.locator(`#profileForm [name="${key}"]`).inputValue(),value);
+  await page.fill('#profileName','Cambios sin guardar');
+  await page.click('#profileForm button[type="reset"]');
+  assert.equal(await page.locator('#profileName').inputValue(),fields.name);
+  await page.evaluate(()=>{window.inimec.saveProfile=async()=>{throw new Error('El usuario o correo ya está registrado.');};});
+  await page.fill('#profileUsername','ocupado');await page.click('#saveProfile');
+  await page.waitForFunction(()=>document.querySelector('#profileStatus').textContent.includes('ya está registrado'));
+  assert.equal(await page.locator('#profileUsername').inputValue(),'ocupado');
+  assert.equal(await page.locator('#saveProfile').isEnabled(),true);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test('Usuarios: búsqueda parcial por nombre y username, conservada al actualizar y exclusiva de ADMIN',async()=>{
+ const {page,context,errors}=await openApp({authRole:'ADMIN'});
+ try {
+  await page.evaluate(()=>{window.inimec.listUsers=async()=>[
+   {id:1,name:'Ana Flores',username:'aflores',email:'ana@example.test',role:'ADMIN'},
+   {id:2,name:'Roberto López',username:'operador.02',email:'roberto@example.test',role:'CAPTURISTA'},
+   {id:3,name:'Marta Flores',username:'marta',email:'marta@example.test',role:'LECTURA'}
+  ];showSection('usuarios');});
+  await page.waitForSelector('[data-edit-user="3"]');
+  await page.fill('#userSearch','FLORES');assert.equal(await page.locator('[data-edit-user]').count(),2);
+  await page.evaluate(()=>loadUsers());assert.equal(await page.locator('[data-edit-user]').count(),2);
+  await page.fill('#userSearch','rador.0');assert.equal(await page.locator('[data-edit-user]').count(),1);
+  assert.match(await page.locator('#userRows').innerText(),/Roberto López/);
+  await page.fill('#userSearch','sin coincidencia');assert.match(await page.locator('#userRows').innerText(),/Sin coincidencias/);
+  await page.fill('#userSearch','');assert.equal(await page.locator('[data-edit-user]').count(),3);
+  await page.evaluate(()=>{window.inimecUser.role='LECTURA';applyPermissions();showSection('inicio');showSection('usuarios');});
+  await expectSection(page,'inicio');assert.equal(await page.locator('#userSearch').isVisible(),false);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test('Ayuda disponible y prefijo E- con cursor al final en altas, sin alterar códigos guardados',async()=>{
+ const {page,context,errors}=await openApp();
+ try {
+  await page.click('#toggleSidebar');await page.click('[data-section="ayuda"]');
+  await expectSection(page,'ayuda');
+  assert.match(await page.locator('#section-ayuda').innerText(),/Usuarios · Administrador/);
+  await screenshot(page,'ayuda-oscuro');
+  await page.locator('#section-ayuda summary').filter({hasText:'¿Cómo edito y filtro'}).click();
+  assert.match(await page.locator('#section-ayuda details[open]').innerText(),/F2/);
+  await page.evaluate(()=>showSection('inicio'));await page.click('#startReport');
+  await page.fill('#reportForm [name="numero_reporte"]','PREFIJO');await page.fill('#reportForm [name="cliente"]','Cliente');
+  await page.click('#generalesNext');await page.click('#catalogAdd');
+  const code=page.locator('#catalogTable [data-field="no_elemento"]').first();
+  assert.equal(await code.inputValue(),'E-');
+  assert.deepEqual(await code.evaluate(el=>[document.activeElement===el,el.selectionStart,el.selectionEnd]),[true,2,2]);
+  await page.keyboard.type('4');assert.equal(await code.inputValue(),'E-4');
+  await page.fill('#catalogTable [data-field="elemento"]','Tramo');
+  await page.click('#continueB313');
+  await page.evaluate(async()=>{await openReport(currentReportId);showSection('catalogo');});
+  assert.equal(await code.inputValue(),'E-4');
+  await page.click('#catalogAdd');
+  assert.equal(await page.locator('#catalogTable [data-field="no_elemento"]').last().inputValue(),'E-');
+  await page.click('#continueB313');
+  await expectSection(page,'b313');
+  assert.equal(await page.evaluate(async()=> (await window.inimec.listReportB313Catalog(currentReportId)).length),1,'La fila vacía con prefijo no crea un elemento fantasma');
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test('Alerta por TVR bajo y sustitución de Pendiente, edición manual, guardado y reapertura',async()=>{
+ const {page,context,errors}=await openApp();
+ try {
+  await prepareExcelReport(page,1);
+  const verdict=page.locator('#b313Rows select[data-key="verdict"]').first();
+  assert.deepEqual(await verdict.locator('option').allTextContents(),['Alerta','CUMPLE','NO CUMPLE']);
+  const setLife=async current=>page.evaluate(current=>{
+    const tr=document.querySelector('#b313Rows tr');
+    tr.dataset.manualStruct='1';delete tr.dataset.manualVerdict;
+    for(const [key,value]of Object.entries({struct:0.05,current,previous:'NE',initial:0.05}))tr.querySelector(`[data-key="${key}"]`).value=value;
+    return calculateB313()[0].life;
+  },current);
+  assert.equal(await setLife(0.08125),5);assert.equal(await verdict.inputValue(),'CUMPLE');
+  assert(await setLife(0.0812499)<5);assert.equal(await verdict.inputValue(),'Alerta');
+  await verdict.selectOption('CUMPLE');
+  await page.locator('#b313Rows [data-key="current"]').first().fill('0.07');
+  assert.equal(await verdict.inputValue(),'CUMPLE');
+  await page.click('#b313Save');
+  await page.evaluate(async()=>{await openReport(currentReportId);showSection('b313');});
+  assert.equal(await verdict.inputValue(),'CUMPLE');
+  assert.equal(await verdict.isEnabled(),true);
+  await verdict.selectOption('Alerta');
+  const exported=await page.evaluate(()=>buildReportExportPayload());assert.equal(exported.elements[0].verdict,'Alerta');
+  assert.equal(await setLife(0.2)>10,true);
+  const exact=await page.evaluate(()=>calculateB313()[0].life);
+  await page.evaluate(()=>showSection('preview'));
+  assert.equal(await page.locator('#reportPreview [data-excel-cell="S28"]').innerText(),'>10');
+  assert.equal(await page.evaluate(()=>buildReportExportPayload().elements[0].life),exact);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });

@@ -352,3 +352,33 @@ Validación con Node 24.19.0 y Chromium en Linux:
 No se accedió a XAMPP/Synology del usuario ni se ejecutaron migraciones sobre sus
 bases. No se verificó entrega real de correo Gmail ni el escritorio Windows.
 Se conservan arquitectura, dependencias y configuración del empaquetador.
+
+## Entrega 1.8.5 — 3 de noviembre de 2026
+
+- `npm ci` completado con el lockfile; no se agregaron ni actualizaron dependencias.
+- `INIMEC_CHROMIUM_PATH=/usr/bin/chromium npm run validate`: sintaxis correcta,
+  89 pruebas Node y 31 de interfaz aprobadas, cero fallidas/omitidas. Después se
+  amplió únicamente la documentación visible de Ayuda y se repitió `npm run check`.
+- La referencia de cálculo no cambió. Sus 256 casos × 2 modos × 21 resultados
+  conservan el criterio base por espesor; pruebas adicionales verifican la nueva
+  propuesta de dictamen Alerta para TVR < 5 y la sustitución de Pendiente.
+- UI: límite exacto de 5 años, edición manual conservada durante recálculo y
+  reapertura, dictamen exportado, TVR >10 solo en Excel/previsualización, búsqueda
+  de ADMIN por nombre/usuario, Ayuda navegable y prefijo E- con caret al final.
+  Una fila sin datos salvo el prefijo no se guarda como elemento.
+- Perfil: edición de los siete campos, nombre actualizado en encabezado, cancelar
+  restaura los datos guardados y el sondeo no borra cambios sin guardar. El rol
+  no es editable desde el perfil. Capturas de perfil y ayuda revisadas.
+- `INIMEC_TEST_DB_PORT=23316 npm run test:auth-db`: 8 pruebas aprobadas en
+  MariaDB 11.8.6 aislada. Guardado transaccional del perfil, nuevo login recupera
+  todos sus campos, validación y duplicados sin cambios parciales, rechazo de
+  sesión inválida y protección ante intentos de cambiar otro usuario, rol o estado.
+  Cambiar usuario/correo revoca los códigos de recuperación pendientes anteriores.
+- Excel: valores mayores a 10 como texto >10; 10, decimales, cero y negativos
+  como números completos; vacíos/no finitos en blanco. Se conserva el estilo de
+  las celdas, paginación y hash de PLANTILLA.xlsx. La vista previa es reproducible.
+
+Las pruebas UI usan IPC simulado; las de persistencia usan MariaDB de ensayo.
+No se conectó a XAMPP/Synology del usuario ni se ejecutó SQL en su base. No hay
+migración nueva para 1.8.5. No se probó entrega real de correo o escritorio Windows
+como parte de esta actualización.

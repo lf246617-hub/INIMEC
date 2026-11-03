@@ -120,3 +120,9 @@ test('La vista utiliza formatos numéricos y de fecha de la plantilla y conserva
   assert.equal(display('2026-10-26', 'date', 'mm-dd-yy'), '10-26-26');
   assert.equal(display('2026-02-31', 'date', 'mm-dd-yy'), '');
 });
+
+test('TVR de previsualización coincide con Excel: umbral estricto y decimales originales',async()=>{
+ const context=await previewContext();
+ for(const [value,expected] of [[10.000001,'>10'],[12,'>10'],[10,'10.00'],[9.123456789,'9.12'],[0,'0.00'],[-1.25,'-1.25'],[null,''],['',''],[NaN,'']])
+  assert.equal(context.workbookPreviewValue(value,'remainingLife','0.00'),expected);
+});

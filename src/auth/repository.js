@@ -27,7 +27,7 @@ function createAuthRepository(pool) {
       )[0].now_ms
     );
   const userSql =
-    'SELECT u.*, p.nombre, p.correo, p.activo AS personal_activo FROM usuarios u LEFT JOIN personal p ON p.id_personal=u.id_personal';
+    'SELECT u.*, p.nombre, p.correo, p.puesto, p.especialidad, p.numero_certificacion, p.telefono, p.activo AS personal_activo FROM usuarios u LEFT JOIN personal p ON p.id_personal=u.id_personal';
   return { pool, transaction, rows, now, userSql };
 }
 module.exports = { createAuthRepository };

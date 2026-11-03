@@ -145,3 +145,9 @@ function calculateB313Element(values, parameters) {
     retireDate
   };
 }
+
+function defaultB313Verdict({ life, computedVerdict }) {
+  if ((Number.isFinite(life) && life < 5) || computedVerdict === 'PENDIENTE')
+    return 'Alerta';
+  return computedVerdict;
+}

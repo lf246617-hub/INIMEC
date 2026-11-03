@@ -10,6 +10,7 @@ const {
   ELEMENT_COLUMNS,
   headerValues,
   number,
+  remainingLifeValue,
   nominalDiameter
 } = require('./template-map');
 
@@ -129,6 +130,7 @@ function writeCell(doc, address, rawValue, kind = 'text') {
   clearCell(cell);
   let value = rawValue;
   if (kind === 'number') value = number(value);
+  if (kind === 'remainingLife') value = remainingLifeValue(value);
   if (kind === 'nps') value = nominalDiameter(value);
   if (kind === 'date') value = excelDate(value);
   if (kind === 'previous') {

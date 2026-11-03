@@ -2,7 +2,7 @@
 
 Aplicación de escritorio Electron para capturar reportes de integridad mecánica,
 organizar elementos y consultar cálculos B31.3. Interfaz en español, temas claro y
-oscuro y exportación del reporte. Versión de mantenimiento: **1.8.4**.
+oscuro y exportación del reporte. Versión de mantenimiento: **1.8.5**.
 
 ## Desarrollo
 
@@ -181,3 +181,12 @@ iconos y Configuración al pie. Inicio ya no muestra el estado de conexión.
 Lector puede crear reportes propios y agregar firmantes; los reportes de otros
 usuarios son de solo visualización. Requiere una columna nueva de autoría:
 [alcance y pasos de actualización](docs/CAMBIOS_1_8_4.md).
+
+
+## Perfil, ayuda y TVR 1.8.5
+
+Perfil personal editable, búsqueda de usuarios para ADMIN, sección Ayuda y
+prefijo E- al agregar elementos. Dictamen Alerta predeterminado para TVR < 5,
+con edición manual conservada. Excel y previsualización muestran >10 cuando
+TVR supera 10; los cálculos mantienen sus valores completos. No requiere SQL
+nuevo desde 1.8.4. Consulta [cambios y actualización](docs/CAMBIOS_1_8_5.md).

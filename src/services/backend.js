@@ -26,6 +26,7 @@ const authOperations = new Set([
   'activity',
   'logout',
   'changePassword',
+  'saveProfile',
   'listUsers',
   'saveUser',
   'resetPassword',

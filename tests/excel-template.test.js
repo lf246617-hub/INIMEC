@@ -122,7 +122,7 @@ test('El mapa de campos corresponde a las celdas originales, con números y fech
       E12: 'Inspección de líneas', X12: 'AC-003', D13: 2.5, J13: 2, L13: 28.4466, Q13: 30, R13: 86, V13: 2000,
       D28: 2.5, E28: 2.875, F28: '1', G28: 'A-106 Gr. B and A-234 Gr. WPB', H28: 20000, I28: 0.85,
       J28: 0.203, L28: 0.00240501, M28: 0.08, N28: 0.1, O28: 0.15, P28: 'ME', Q28: 0.00625,
-      R28: 0.00203846, S28: 11.2, T28: excelDate('2031-10-25'), U28: excelDate('2037-12-30'), V28: 1798.5783, W28: 126.4528, X28: 'CUMPLE'
+      R28: 0.00203846, S28: '>10', T28: excelDate('2031-10-25'), U28: excelDate('2037-12-30'), V28: 1798.5783, W28: 126.4528, X28: 'CUMPLE'
     };
     for (const [address, value] of Object.entries(expected)) {
       assert.equal(data.cell(sheet, address).value, value, `${sheet.name}!${address}`);
@@ -216,4 +216,22 @@ test('Las firmas van solo a sus campos de plantilla y los caracteres de control 
       assert.equal(data.cell(sheet, col + '56').value, request.signatures[role].qualification);
     }
   }
+});
+
+test('TVR en Excel: >10 es texto y hasta 10 conserva valor numérico exacto y formato de plantilla',async()=>{
+ const values=[10.000001,11.2,10,9.123456789,0,-1.25,null,'',NaN,Infinity];
+ const data=payload(values.length);data.elements.forEach((element,index)=>element.life=values[index]);
+ const before=structuredClone(data.elements);
+ const exported=await workbook(await createReportWorkbook(data));
+ const original=await workbook(await fs.readFile(templatePath));
+ for(const [index,value] of values.entries()) {
+  const address=`S${28+index}`;
+  const cell=exported.cell(exported.sheets[0],address);
+  const expected=typeof value==='number'&&Number.isFinite(value)?value>10?'>10':value:'';
+  assert.equal(cell.value,expected,address);
+  assert.equal(cell.style,original.cell(original.sheets[0],address).style);
+  if(expected==='>10')assert.equal(cell.type,'inlineStr');
+  else if(typeof expected==='number')assert.notEqual(cell.type,'inlineStr');
+ }
+ assert.deepEqual(data.elements,before);
 });

@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('inimec', {
+  saveProfile: data => ipcRenderer.invoke('auth:saveProfile', data),
   onAuthInvalid: callback => {
     const handler = (_event, message) => callback(message);
     ipcRenderer.on('auth:invalid', handler);

@@ -182,7 +182,7 @@ function addB313Row(values = {}) {
       select.setAttribute('aria-label', 'DICTAMEN');
       select.className = 'verdict-select';
       [
-        ['PENDIENTE', 'PENDIENTE'],
+        ['Alerta', 'Alerta'],
         ['CUMPLE', 'CUMPLE'],
         ['NO CUMPLE', 'NO CUMPLE']
       ].forEach(([value, label]) => {
@@ -191,11 +191,11 @@ function addB313Row(values = {}) {
         option.textContent = label;
         select.appendChild(option);
       });
-      select.value = ['NO CUMPLE', 'CUMPLE', 'PENDIENTE'].includes(
+      select.value = ['NO CUMPLE', 'CUMPLE', 'Alerta'].includes(
         values.verdict
       )
         ? values.verdict
-        : 'PENDIENTE';
+        : 'Alerta';
       if (values.manualVerdict === true || values.manualVerdict === '1')
         tr.dataset.manualVerdict = '1';
       select.addEventListener('change', () => {
@@ -659,8 +659,7 @@ function calculateB313(targetRow = null) {
       longYears,
       lastYear,
       nextDate,
-      retireDate,
-      computedVerdict
+      retireDate
     } = result;
     v.struct = struct;
     const structInput = tr.querySelector('input[data-key="struct"]');
@@ -682,10 +681,10 @@ function calculateB313(targetRow = null) {
     const verdictSelect = tr.querySelector('select[data-key="verdict"]');
     if (verdictSelect) {
       if (tr.dataset.manualVerdict !== '1')
-        verdictSelect.value = computedVerdict;
+        verdictSelect.value = defaultB313Verdict(result);
       updateVerdictStyle(verdictSelect);
     }
-    const verdict = verdictSelect?.value || computedVerdict;
+    const verdict = verdictSelect?.value || defaultB313Verdict(result);
     setResult(tr, 'tb', fmt(tb, 3));
     setResult(tr, 'tAlert', fmt(tAlert, 3));
     setResult(tr, 'vcShort', fmt(vcS, 5));
@@ -701,7 +700,7 @@ function calculateB313(targetRow = null) {
       verdict,
       verdict.startsWith('NO')
         ? 'calc-bad'
-        : verdict.startsWith('ALERTA')
+        : verdict === 'Alerta'
           ? 'calc-warn'
           : verdict.startsWith('CUMPLE')
             ? 'calc-good'
@@ -791,7 +790,9 @@ document.addEventListener('click', e => {
     addB313Row();
     calculateB313();
     const last = $$('#b313Rows tr').at(-1);
-    last?.querySelector('input[data-key="no"]')?.focus();
+    const code = last?.querySelector('input[data-key="no"]');
+    code?.focus();
+    code?.setSelectionRange(code.value.length, code.value.length);
   } catch (err) {
     console.error('No se pudo agregar elemento B31.3:', err);
     toast('No se pudo agregar el elemento: ' + (err.message || err), true);
