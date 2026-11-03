@@ -54,6 +54,7 @@ async function openApp({ offline = false, authRole = 'CAPTURISTA', signedIn = tr
       resetUserAccess: async data => {window.__ipcCalls.push({method:'resetUserAccess',data});return {sent:true};},
       resendInvitation: async data => {window.__ipcCalls.push({method:'resendInvitation',data});return {sent:true};},
       inviteUser: async data => {window.__ipcCalls.push({method:'inviteUser',data});return {sent:true};},
+      requestPasswordReset: async data => {window.__ipcCalls.push({method:'requestPasswordReset',data});return {message:'Si existe una cuenta habilitada, recibirás un código en su correo.'};},
       redeemInvitation: async data => {window.__ipcCalls.push({method:'redeemInvitation',data});return {activated:true};},
       listSessions: async () => [],
       revokeSession: async () => ({revoked:true}),
@@ -66,9 +67,10 @@ async function openApp({ offline = false, authRole = 'CAPTURISTA', signedIn = tr
       saveReport: async data => {
         connected();
         const id = Number(data.report.id_reporte) || nextId++;
-        reports.set(id, copy({ ...data, report: { ...data.report, id_reporte: id } }));
+        const owner = reports.get(id)?.report.autor_usuario_id || user.id;
+        reports.set(id, copy({ ...data, report: { ...data.report, id_reporte: id, autor_usuario_id: owner } }));
         window.__ipcCalls.push({ method: 'saveReport', id, data: copy(data) });
-        return { id, numero_reporte: data.report.numero_reporte };
+        return { id, numero_reporte: data.report.numero_reporte, autor_usuario_id:owner };
       },
       getReport: async id => copy(reports.get(Number(id)) || null),
       getElements: async () => [],
@@ -1133,7 +1135,7 @@ test('Un reporte anterior sin borrador conserva la precisión de PSI al mostrar 
 test('Menú de tres entradas, pasos directos, firmantes por reporte y filtros combinados sin modificar datos', async () => {
   const { page, context, errors } = await openApp();
   try {
-    assert.deepEqual(await page.locator('#appSidebar .nav-item:not([hidden])').allTextContents(), ['⌂ Inicio', 'Configuración', 'Firmantes']);
+    assert.deepEqual(await page.locator('#appSidebar .nav-item:not([hidden])').allTextContents(), ['Inicio', 'Firmantes', 'Configuración']);
     await prepareExcelReport(page, 3);
     await page.locator('#section-b313 [data-report-step="generales"]').click();
     await expectSection(page, 'generales');
@@ -1318,13 +1320,13 @@ test('Login: contraseña visible/oculta, temas, errores y cierre sin reiniciar E
   await page.fill('#loginPassword','incorrecta');
   await page.click('#togglePassword');assert.equal(await page.locator('#loginPassword').getAttribute('type'),'text');
   await page.click('#togglePassword');assert.equal(await page.locator('#loginPassword').getAttribute('type'),'password');
-  await page.click('#loginForm button[type="submit"]');assert.match(await page.locator('#authMessage').innerText(),/incorrectos/);
-  await page.selectOption('#loginTheme','light');await screenshot(page,'login-claro');
-  await page.selectOption('#loginTheme','dark');await screenshot(page,'login-oscuro');
+  await page.click('#loginForm button[type="submit"]');assert.match(await page.locator('#loginMessage').innerText(),/incorrectos/);
+  await page.evaluate(()=>applyTheme('light'));await screenshot(page,'login-claro');
+  await page.evaluate(()=>applyTheme('dark'));await screenshot(page,'login-oscuro');
   await page.fill('#loginPassword','Prueba-12345');await page.click('#loginForm button[type="submit"]');
   await expectSection(page,'inicio');assert.equal(await page.locator('#activeUserRole').innerText(),'CAPTURISTA');
   await page.evaluate(()=>window.__sameDocument=true);
-  await page.locator('.user-menu summary').click();await page.click('#logoutButton');
+  await page.locator('.user-menu summary').click();await page.click('#logoutButton');await page.click('#confirmLogout');
   await page.waitForFunction(()=>!document.querySelector('#loginForm').hidden);
   assert.equal(await page.locator('#startReport').isVisible(),false);
   assert.equal(await page.evaluate(()=>window.inimecUser),null);
@@ -1332,7 +1334,7 @@ test('Login: contraseña visible/oculta, temas, errores y cierre sin reiniciar E
   for(let i=0;i<2;i++){
     await page.fill('#loginForm [name="username"]','prueba');await page.fill('#loginPassword','Prueba-12345');
     await page.click('#loginForm button[type="submit"]');await expectSection(page,'inicio');
-    await page.locator('.user-menu summary').click();await page.click('#logoutButton');
+    await page.locator('.user-menu summary').click();await page.click('#logoutButton');await page.click('#confirmLogout');
     await page.waitForFunction(()=>!document.querySelector('#loginForm').hidden);
     assert.equal(await page.locator('#loginForm button[type="submit"]').isEnabled(),true);
   }
@@ -1366,7 +1368,7 @@ test('ADMIN administra usuarios; LECTURA conserva filtros y consulta sin habilit
   await page.waitForFunction(()=>window.__ipcCalls.some(c=>c.method==='resetUserAccess'));
   assert.equal(await page.locator('#resetAccessForm').count(),0);
   await page.evaluate(()=>showSection('inicio'));await prepareExcelReport(page,3);
-  await page.evaluate(()=>{window.inimecUser.role='LECTURA';applyPermissions();});
+  await page.evaluate(()=>{window.inimecUser.role='LECTURA';reportRecord.autor_usuario_id=99;applyPermissions();});
   assert.equal(await page.locator('#b313Rows [data-key="average"]').first().isDisabled(),true);
   assert.equal(await page.locator('#b313AddRow').isDisabled(),true);
   await filterColumnText(page,'b313Table','No.','E-002');assert.equal(await page.locator('#b313Rows tr:visible').count(),1);
@@ -1490,4 +1492,106 @@ test('Usuarios muestra presencia y elimina el acceso elegido con confirmación c
   assert.match(await page.locator('#userRows').innerText(),/Sin comprobar/);
   assert.deepEqual(errors,[]);
  } finally {await context.close();}
+});
+
+test('Menús: iconos, Configuración al pie, cierre fuera/al salir, perfil y logout con confirmación', async () => {
+  const {page,context,errors}=await openApp();
+  try {
+    assert.equal(await page.locator('#statConnection,#dbStatus').count(),0);
+    assert.equal(await page.locator('#section-inicio').innerText().then(s=>/conexión|conectado/i.test(s)),false);
+    await page.click('#toggleSidebar');
+    assert.equal(await page.locator('#appSidebar .nav-item:not([hidden]) svg').count(),3);
+    const settings=await page.locator('#openSettings').boundingBox();
+    const signers=await page.locator('#appSidebar [data-section="firmantes"]').boundingBox();
+    assert(settings.y>signers.y+300,'Configuración queda fijada al pie');
+    await page.locator('#appSidebar').hover();
+    await page.mouse.move(900,600);
+    assert.equal(await page.locator('#toggleSidebar').getAttribute('aria-expanded'),'false');
+    await page.click('#toggleSidebar');
+    await page.locator('#pageTitle').evaluate(el=>el.click());
+    assert.equal(await page.locator('#toggleSidebar').getAttribute('aria-expanded'),'false');
+    const menu=page.locator('.user-menu');
+    await menu.locator('summary').click();
+    assert.deepEqual(await menu.locator('button').allTextContents(),['Configuración del perfil','Cerrar sesión']);
+    await page.mouse.move(900,600);
+    assert.equal(await menu.getAttribute('open'),null);
+    await menu.locator('summary').click();
+    await page.locator('#pageTitle').evaluate(el=>el.click());
+    assert.equal(await menu.getAttribute('open'),null);
+    await menu.locator('summary').click();await page.click('#openProfile');
+    await expectSection(page,'perfil');
+    assert.equal(await page.locator('#profileName').innerText(),'Usuario de prueba');
+    await page.click('#openSessions');assert.equal(await page.locator('#sessionsDialog').isVisible(),true);
+    await page.click('#closeSessions');
+    await page.click('#openPasswordChange');
+    for(const toggle of await page.locator('#passwordForm [data-password-toggle]').all()) {
+      const input=page.locator('#'+await toggle.getAttribute('aria-controls'));
+      await toggle.click();assert.equal(await input.getAttribute('type'),'text');
+      await toggle.click();assert.equal(await input.getAttribute('type'),'password');
+    }
+    await page.click('#cancelPasswordChange');
+    await menu.locator('summary').click();await page.click('#logoutButton');
+    assert.equal(await page.locator('#logoutDialog').isVisible(),true);
+    assert.equal(await page.evaluate(()=>Boolean(window.inimecUser)),true);
+    await page.click('#cancelLogout');
+    assert.equal(await page.evaluate(()=>Boolean(window.inimecUser)),true);
+    await menu.locator('summary').click();await page.click('#logoutButton');
+    await page.click('#confirmLogout');
+    await page.waitForFunction(()=>!window.inimecUser&&!document.querySelector('#loginForm').hidden);
+    assert.deepEqual(errors,[]);
+  } finally {await context.close();}
+});
+
+test('Recuperación desde enlace tipográfico y toggles en activación sin avisos invasivos',async()=>{
+ const {page,context,errors}=await openApp({signedIn:false});
+ try {
+  const link=page.locator('#openForgotPassword');
+  assert.equal(await link.evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+  await link.click();
+  await page.fill('#forgotPasswordForm input','prueba@example.test');
+  await page.click('#forgotPasswordForm button[type="submit"]');
+  assert.match(await page.locator('#forgotMessage').innerText(),/Si existe una cuenta/);
+  const call=await page.evaluate(()=>window.__ipcCalls.find(c=>c.method==='requestPasswordReset'));
+  assert.deepEqual(call.data,{identifier:'prueba@example.test'});
+  await page.click('#forgotCode');
+  for(const toggle of await page.locator('#invitationForm [data-password-toggle]').all()) {
+    const input=page.locator('#'+await toggle.getAttribute('aria-controls'));
+    await toggle.click();assert.equal(await input.getAttribute('type'),'text');
+    await toggle.click();assert.equal(await input.getAttribute('type'),'password');
+  }
+  await page.click('#cancelInvitation');
+  assert.equal(await page.locator('#loginForm').isVisible(),true);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test('Lector crea y exporta su reporte y agrega firmantes; abrir otro reporte bloquea cambios y Nuevo los restablece',async()=>{
+ const {page,context,errors}=await openApp({authRole:'LECTURA'});
+ try {
+  await prepareExcelReport(page,2);
+  assert.equal(await page.locator('#b313Save').isEnabled(),true);
+  await page.click('#b313Save');
+  const own=await page.evaluate(()=>currentReportId);
+  await page.evaluate(async()=>{await openReport(currentReportId);showSection('b313');});
+  assert.equal(await page.locator('#b313Rows [data-key="average"]').first().isEnabled(),true);
+  await page.click('#b313Finish');await page.click('#signersNext');
+  await page.click('#printReport');
+  await page.waitForFunction(()=>window.__ipcCalls.some(c=>c.method==='exportReport'));
+  assert.equal(await page.evaluate(()=>window.__ipcCalls.find(c=>c.method==='exportReport').payload.report.id_reporte),own);
+  await page.evaluate(()=>showSection('firmantes'));
+  await page.fill('#signerCatalogForm [name="nombre"]','Firmante de Lector');
+  await page.click('#signerCatalogForm button[type="submit"]');
+  await page.waitForSelector('#signerCatalogRows [data-edit-person]');
+  assert.equal(await page.locator('#signerCatalogRows [data-edit-person]').isDisabled(),true);
+  assert.equal(await page.locator('#signerCatalogRows [data-delete-person]').isDisabled(),true);
+  await page.evaluate(async()=>{
+    const original=window.inimec.getReport;
+    window.inimec.getReport=async id=>{const data=await original(id);data.report.autor_usuario_id=42;return data;};
+    await openReport(currentReportId);
+  });
+  assert.equal(await page.locator('#reportForm [name="cliente"]').isDisabled(),true);
+  await page.evaluate(()=>showSection('inicio'));await page.click('#startReport');
+  assert.equal(await page.locator('#reportForm [name="cliente"]').isEnabled(),true);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
 });

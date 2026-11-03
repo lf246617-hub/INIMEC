@@ -67,6 +67,7 @@ before(async () => {
         'utf8'
       )
     );
+    await root.query(await fs.readFile(path.join(__dirname,'../../database/migracion_v1_8_4_autor_reporte.sql'),'utf8'));
     assert.equal(
       (
         await root.query(
@@ -87,6 +88,7 @@ before(async () => {
     auth = createAuthService(createAuthRepository(pool));
     backend = createBackend(auth, {
       listReports: async () => ['reporte'],
+      getReport: async () => ({report:{id_reporte:1,autor_usuario_id:admin.user.id}}),
       saveReport: async () => ({ saved: true })
     });
   } finally {
@@ -201,7 +203,7 @@ test(
       'reporte'
     ]);
     await assert.rejects(
-      backend.call('saveReport', [{ role: 'ADMIN' }], session.token),
+      backend.call('saveReport', [{ report: {id_reporte:1, autor_usuario_id:worker.id}, role: 'ADMIN' }], session.token),
       /FORBIDDEN/
     );
     await assert.rejects(
@@ -788,3 +790,93 @@ test(
     await assert.rejects(service.status(finalSession.token), /AUTH_EXPIRED/);
   }
 );
+
+test('MariaDB real: Lector conserva autoría, modifica solo reportes propios y agrega firmantes', {skip:!enabled}, async()=>{
+  const {hashPassword}=require('../../src/auth/passwords');
+  const vm=require('node:vm');
+  const context=vm.createContext({module:{exports:{}}, require:name=>{
+    if(name==='mysql2/promise')return {createPool:()=>pool};
+    if(name==='../config/db-config')return {};
+    throw new Error(name);
+  }});
+  vm.runInContext(await fs.readFile(path.join(__dirname,'../../src/database/index.js'),'utf8'),context);
+  const db=context.module.exports;
+  const api=createBackend(auth,db);
+  const [person]=await pool.execute("INSERT INTO personal(nombre,correo,activo) VALUES ('Lector autor','lectorautor@example.test',1)");
+  const [created]=await pool.execute("INSERT INTO usuarios(id_personal,nombre_usuario,hash_contrasena,rol,activo,cambio_clave_obligatorio) VALUES (?,?,?,'LECTURA',1,0)",[person.insertId,'lectorautor',await hashPassword('Lector-123')]);
+  const session=await auth.login({username:'lectorautor',password:'Lector-123',device:'PC-lector'});
+  const [previous]=await pool.execute("SELECT * FROM reportes WHERE numero_reporte='CONSERVAR-1'");
+  const oldId=previous[0].id_reporte;
+  assert.equal(previous[0].autor_usuario_id,null);
+  assert.equal((await api.call('getReport',[oldId],session.token)).report.cliente,'Cliente existente');
+  const own=await api.call('saveReport',[{report:{numero_reporte:'AUTOR-LECTOR',estado:'BORRADOR',cliente:'Cliente lector',autor_usuario_id:999,creado_por:999}}],session.token);
+  assert.equal(own.autor_usuario_id,created.insertId);
+  const saved=await api.call('getReport',[own.id],session.token);
+  assert.equal(saved.report.creado_por,person.insertId);
+  assert.equal(saved.report.autor_usuario_id,created.insertId);
+  await api.call('saveReport',[{...saved,report:{...saved.report,cliente:'Cliente actualizado',autor_usuario_id:999}}],session.token);
+  const reopened=await api.call('getReport',[own.id],session.token);
+  assert.equal(reopened.report.cliente,'Cliente actualizado');
+  assert.equal(reopened.report.autor_usuario_id,created.insertId);
+  assert.equal(await api.call('authorizeExport',[own.id],session.token),true);
+  const catalog={rows:[{no_elemento:'E-1',elemento:'Tramo',diametro_nominal_pulg:2}]};
+  await api.call('saveReportB313Catalog',[{reportId:own.id,...catalog}],session.token);
+  await api.call('saveReportB313Draft',[{reportId:own.id,draft:{rows:[{no:'E-1',previousYear:'2020',buildYear:'2000'}]}}],session.token);
+  const draft=await api.call('getReportB313Draft',[own.id],session.token);
+  assert.equal(draft.rows[0].buildYear,'2000');
+  await api.call('saveElements',[{reportId:own.id,elements:[{numero_elemento:'E-1',descripcion_elemento:'Tramo propio'}]}],session.token);
+  await api.call('saveB313Averages',[{reportId:own.id,elements:[{no:'E-1',average:0.12}]}],session.token);
+  for(const [method,args] of [
+    ['saveReport',[{report:{id_reporte:oldId,numero_reporte:'NO',autor_usuario_id:created.insertId}}]],
+    ['saveReportB313Catalog',[{reportId:oldId,...catalog}]],
+    ['saveReportB313Draft',[{reportId:oldId,draft}]],
+    ['saveElements',[{reportId:oldId,elements:[]}]],
+    ['saveB313Averages',[{reportId:oldId,elements:[]}]],
+    ['deleteReport',[oldId]],['authorizeExport',[oldId]]
+  ])await assert.rejects(api.call(method,args,session.token),/FORBIDDEN/);
+  const [after]=await pool.execute('SELECT * FROM reportes WHERE id_reporte=?',[oldId]);
+  assert.deepEqual(after,previous);
+  const signer=await api.call('saveSignerPerson',[{nombre:'Firmante Lector',puesto:'Inspector',empresa:'INIMEC',rol:'realizo'}],session.token);
+  assert((await api.call('listSignerCatalog',[],session.token)).some(p=>p.id===signer.id));
+  await assert.rejects(api.call('saveSignerPerson',[{id:signer.id,nombre:'Otro',rol:'realizo'}],session.token),/FORBIDDEN/);
+  await assert.rejects(api.call('deleteSignerPerson',[signer.id],session.token),/FORBIDDEN/);
+  await api.call('deleteReport',[own.id],session.token);
+  assert.equal(await api.call('getReport',[own.id],session.token),null);
+});
+
+test('MariaDB real: Olvidé mi contraseña envía al correo registrado, limita reintentos y mantiene respuestas uniformes', {skip:!enabled}, async()=>{
+  const outbox=[];
+  const service=createAuthService(createAuthRepository(pool),{mailer:{assertConfigured(){},async sendInvitation(mail){outbox.push(mail);}}});
+  const api=createBackend(service,{});
+  const [users]=await pool.execute("SELECT * FROM usuarios WHERE nombre_usuario='lectorautor'");
+  const user=users[0];
+  const oldSession=await service.login({username:'lectorautor',password:'Lector-123',device:'PC-recuperacion'});
+  const unknown=await api.call('requestPasswordReset',[{identifier:'desconocido@example.test'}]);
+  assert.equal(outbox.length,0);
+  const known=await api.call('requestPasswordReset',[{identifier:'lectorautor',email:'otro@example.test'}]);
+  assert.deepEqual(known,unknown);
+  assert.equal(outbox.length,1);
+  assert.equal(outbox[0].email,'lectorautor@example.test');
+  assert.equal(outbox[0].username,'lectorautor');
+  assert.equal(outbox[0].recovery,true);
+  await api.call('requestPasswordReset',[{identifier:'LECTORAUTOR'}]);
+  assert.equal(outbox.length,1,'El límite no distingue mayúsculas');
+  const [unchanged]=await pool.execute('SELECT hash_contrasena,activo FROM usuarios WHERE id_usuario=?',[user.id_usuario]);
+  assert.equal(unchanged[0].hash_contrasena,user.hash_contrasena);
+  assert.equal(unchanged[0].activo,1);
+  await service.validate(oldSession.token);
+  const [entries]=await pool.execute("SELECT * FROM auth_invitaciones WHERE id_usuario=? AND estado='enviada'",[user.id_usuario]);
+  const remaining=Number(entries[0].expira_ms)-await createAuthRepository(pool).now();
+  assert(remaining>86390000&&remaining<=86400000);
+  assert(!JSON.stringify(entries).includes(outbox[0].code));
+  await api.call('redeemInvitation',[{username:'lectorautor',code:outbox[0].code,password:'Personal-56'}]);
+  await assert.rejects(service.validate(oldSession.token),/AUTH_EXPIRED/);
+  await assert.rejects(api.call('redeemInvitation',[{username:'lectorautor',code:outbox[0].code,password:'Personal-78'}]),/inválido/);
+  await service.login({username:'lectorautor',password:'Personal-56',device:'PC-nueva'});
+  await api.call('requestPasswordReset',[{identifier:'lectorautor@example.test'}]);
+  assert.equal(outbox.length,2,'También admite correo');
+  await pool.execute('UPDATE usuarios SET activo=0 WHERE id_usuario=?',[user.id_usuario]);
+  await pool.execute('UPDATE auth_intentos SET bloqueo_hasta_ms=0');
+  assert.deepEqual(await api.call('requestPasswordReset',[{identifier:'lectorautor'}]),unknown);
+  assert.equal(outbox.length,2,'Las cuentas desactivadas no reciben recuperación pública');
+});

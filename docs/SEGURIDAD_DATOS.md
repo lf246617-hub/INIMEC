@@ -84,3 +84,14 @@ sesión elimina los borradores locales heredados y limpia la memoria del rendere
 La lectura de borradores anteriores queda disponible solo después de autenticarse.
 Para empresa, usar la API centralizada: las contraseñas de conexión MariaDB no se
 empaquetan ni se distribuyen a los clientes Windows.
+
+
+## Autoría y permisos 1.8.4
+
+La migración `migracion_v1_8_4_autor_reporte.sql` añade únicamente
+`reportes.autor_usuario_id` nullable. El backend asigna el usuario de la sesión al
+crear un reporte y conserva la autoría al modificarlo. Lector solo escribe en sus
+propios reportes; la comprobación abarca todos los endpoints de escritura y
+exportación. Los reportes anteriores sin autor permanecen consultables, sin
+asignación automática. No se aplica ningún cambio sobre la base existente durante
+el desarrollo. Consultar [actualización 1.8.4](CAMBIOS_1_8_4.md).

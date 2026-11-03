@@ -12,12 +12,14 @@ const invalid = () =>
   );
 function createInvitations({ repo, validate, createUser, audit, mailer }) {
   async function issue(token, data, mode) {
-    await validate(token, { permission: 'admin' });
+    const self = mode === 'self';
+    if (!self) await validate(token, { permission: 'admin' });
     if (mode === 'new' && data.id)
       throw new Error(
         'Para una invitación nueva pulsa Nuevo / cancelar. Para una cuenta existente usa su acción de la tabla.'
       );
     if (
+      !self &&
       mode !== 'new' &&
       (!Number.isSafeInteger(Number(data.id)) || Number(data.id) <= 0)
     )
@@ -33,9 +35,40 @@ function createInvitations({ repo, validate, createUser, audit, mailer }) {
         [],
         conn
       );
-      await validate(token, { permission: 'admin' }, conn);
+      if (!self) await validate(token, { permission: 'admin' }, conn);
       let user;
-      if (mode !== 'new') {
+      if (self) {
+        const key = digest('forgot:' + data.identifier.toLowerCase());
+        await repo.rows(
+          'INSERT IGNORE INTO auth_intentos (clave) VALUES (?)',
+          [key],
+          conn
+        );
+        const attempt = (
+          await repo.rows(
+            'SELECT bloqueo_hasta_ms FROM auth_intentos WHERE clave=? FOR UPDATE',
+            [key],
+            conn
+          )
+        )[0];
+        const now = await repo.now(conn);
+        if (Number(attempt.bloqueo_hasta_ms) > now) return null;
+        await repo.rows(
+          'UPDATE auth_intentos SET bloqueo_hasta_ms=? WHERE clave=?',
+          [now + 5 * 60000, key],
+          conn
+        );
+        user = (
+          await repo.rows(
+            repo.userSql +
+              ' WHERE (u.nombre_usuario=? OR p.correo=?) AND u.activo=1 LIMIT 1 FOR UPDATE',
+            [data.identifier, data.identifier],
+            conn
+          )
+        )[0];
+        if (!user?.correo) return null;
+      }
+      if (mode !== 'new' && !self) {
         user = (
           await repo.rows(
             repo.userSql + ' WHERE u.id_usuario=? FOR UPDATE',
@@ -62,7 +95,7 @@ function createInvitations({ repo, validate, createUser, audit, mailer }) {
           throw new Error(
             'La cuenta no tiene correo electrónico. Edita sus datos primero.'
           );
-      } else {
+      } else if (!self) {
         const userId = await createUser(
           {
             ...data,
@@ -98,11 +131,12 @@ function createInvitations({ repo, validate, createUser, audit, mailer }) {
       await audit('INVITACION_CREADA', user.id_usuario, null, conn);
       return {
         userId: user.id_usuario,
-        recovery: mode === 'recover',
+        recovery: mode === 'recover' || self,
         email: user.correo,
         username: user.nombre_usuario
       };
     });
+    if (!invitation) return { sent: false };
     try {
       await mailer.sendInvitation({
         ...invitation,
@@ -196,6 +230,22 @@ function createInvitations({ repo, validate, createUser, audit, mailer }) {
     return { activated: true };
   }
   return {
+    requestPasswordReset: async data => {
+      const message =
+        'Si existe una cuenta habilitada, recibirás un código en su correo. Puedes solicitar otro después de 5 minutos.';
+      if (
+        typeof data.identifier === 'string' &&
+        data.identifier.trim().length >= 3 &&
+        data.identifier.length <= 150
+      ) {
+        try {
+          await issue(null, { identifier: data.identifier.trim() }, 'self');
+        } catch {
+          /* Respuesta uniforme para no revelar cuentas ni fallos SMTP. */
+        }
+      }
+      return { message };
+    },
     inviteUser: (token, data) => issue(token, data, 'new'),
     resendInvitation: (token, data) => issue(token, data, 'resend'),
     resetUserAccess: (token, data) => issue(token, data, 'recover'),

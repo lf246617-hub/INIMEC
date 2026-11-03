@@ -34,7 +34,7 @@ function buildReportExportPayload() {
   }));
   const signatures = reportSignatures();
   return {
-    report,
+    report: {...report, id_reporte: currentReportId},
     equipment,
     operation,
     parameters,

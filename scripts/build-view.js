@@ -4,14 +4,13 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const viewDir = path.join(root, 'src/render/views');
 const sectionsDir = path.join(viewDir, 'sections');
-const sectionNames = ['inicio', 'generales', 'equipo', 'elementos', 'catalogo', 'b313', 'preview', 'consultar', 'configuracion', 'firmantes', 'usuarios'];
+const sectionNames = ['inicio', 'generales', 'equipo', 'elementos', 'catalogo', 'b313', 'preview', 'consultar', 'configuracion', 'firmantes', 'usuarios', 'perfil'];
 const marker = '<!-- SECTIONS_INJECT_HERE -->';
 let html = fs.readFileSync(path.join(viewDir, 'shell.html'), 'utf8');
 if (html.split(marker).length !== 2) throw new Error('La plantilla debe contener un único marcador de secciones.');
 const sections = sectionNames.map(name => fs.readFileSync(path.join(sectionsDir, `${name}.html`), 'utf8')).join('\n');
 html = html.replace(marker, () => sections);
 
-// The source manifest is the single source of truth for renderer load order.
 const manifestPath = path.join(root, 'src/render/js/manifest.json');
 if (fs.existsSync(manifestPath)) {
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));

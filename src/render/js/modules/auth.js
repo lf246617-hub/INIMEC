@@ -2,9 +2,10 @@ let endingSession = false;
 let sessionGeneration = 0;
 let users = [];
 const writeButtons = [
-  'startReport',
-  'newReport',
   'generalesNext',
+  'saveEquipment',
+  'saveElements',
+  'addRow',
   'catalogAdd',
   'catalogSave',
   'continueB313',
@@ -24,7 +25,7 @@ const writeButtons = [
 function applyPermissions() {
   const user = window.inimecUser;
   for (const el of $$('[data-admin-only]')) el.hidden = user?.role !== 'ADMIN';
-  const readonly = user?.role === 'LECTURA';
+  const readonly = Boolean(user && !canEditReport());
   document.body.classList.toggle('read-only', readonly);
   for (const id of writeButtons) {
     const el = document.getElementById(id);
@@ -39,7 +40,7 @@ function applyPermissions() {
     }
   }
   const selector =
-    '#reportForm input,#reportForm textarea,#reportForm select,#equipmentForm input,#operationForm input,#catalogTable input,#b313GeneralPanel input,#b313Rows input,#b313Rows select,#signerCatalogForm input,#signerCatalogForm select,#signerCatalogForm button,[data-signer-role],#templateHeaderFields input,#templateHeaderFields textarea,#templateHeaderFields select,[data-template-field]';
+    '#reportForm input,#reportForm textarea,#reportForm select,#equipmentForm input,#equipmentForm select,#operationForm input,#operationForm select,#elementsTable input,#catalogTable input,#b313GeneralPanel input,#b313Rows input,#b313Rows select,[data-signer-role],#templateHeaderFields input,#templateHeaderFields textarea,#templateHeaderFields select,[data-template-field]';
   for (const el of $$(selector)) {
     if (readonly && !el.disabled) {
       el.dataset.authDisabled = '1';
@@ -50,13 +51,24 @@ function applyPermissions() {
     }
   }
   for (const el of $$(
-    '#catalogTable .row-delete,#b313Rows .row-delete,#b313Rows .b313-struct-toggle,[data-edit-person],[data-delete-person]'
+    '#catalogTable .row-delete,#b313Rows .row-delete,#elementsTable .row-delete,#b313Rows .b313-struct-toggle'
   ))
     el.disabled = readonly;
+  for (const el of $$('[data-edit-person],[data-delete-person]'))
+    el.disabled = user?.role === 'LECTURA';
   if ($('#activeUserName').textContent !== (user?.name || ''))
     $('#activeUserName').textContent = user?.name || '';
   if ($('#activeUserRole').textContent !== (user?.role || ''))
     $('#activeUserRole').textContent = user?.role || '';
+  for (const [id, value] of Object.entries({
+    profileName: user?.name,
+    profileUsername: user?.username,
+    profileEmail: user?.email,
+    profileRole: user?.role === 'LECTURA' ? 'Lector' : user?.role
+  })) {
+    if ($('#' + id).textContent !== (value || ''))
+      $('#' + id).textContent = value || '';
+  }
 }
 new MutationObserver(applyPermissions).observe($('#mainContent'), {
   childList: true,
@@ -65,6 +77,8 @@ new MutationObserver(applyPermissions).observe($('#mainContent'), {
 function passwordScreen() {
   document.body.classList.add('auth-locked');
   $('#loginForm').hidden = true;
+  $('#forgotPasswordForm').hidden = true;
+  $('#invitationForm').hidden = true;
   $('#passwordForm').hidden = false;
   $('#authMessage').textContent = window.inimecUser?.mustChangePassword
     ? 'Cambia tu contraseña temporal para continuar.'
@@ -86,11 +100,15 @@ function clearSensitiveState() {
   for (const dialog of $$('dialog[open]')) dialog.close();
   for (const menu of $$('.user-menu')) menu.open = false;
   $('#invitationForm').hidden = true;
+  $('#forgotPasswordForm').hidden = true;
+  $('#forgotPasswordForm').reset();
+  $('#loginMessage').textContent = '';
+  $('#forgotMessage').textContent = '';
   $('#invitationForm').reset();
   $('#loginForm').reset();
   $('#passwordForm').reset();
   $('#loginPassword').type = 'password';
-  $('#togglePassword').textContent = 'Mostrar';
+  $('#togglePassword').setAttribute('aria-label', 'Mostrar contraseña');
   $('#togglePassword').setAttribute('aria-pressed', 'false');
   currentReportId = null;
   reportRecord = {};
@@ -156,23 +174,49 @@ async function acceptSession(result) {
       true
     );
 }
-$('#togglePassword').addEventListener('click', () => {
-  const visible = $('#loginPassword').type === 'password';
-  $('#loginPassword').type = visible ? 'text' : 'password';
-  $('#togglePassword').textContent = visible ? 'Ocultar' : 'Mostrar';
-  $('#togglePassword').setAttribute('aria-pressed', String(visible));
-});
+for (const button of $$('[data-password-toggle]')) {
+  const input = document.getElementById(button.getAttribute('aria-controls'));
+  button.addEventListener('click', () => {
+    const visible = input.type === 'password';
+    input.type = visible ? 'text' : 'password';
+    button.setAttribute('aria-pressed', String(visible));
+    button.setAttribute(
+      'aria-label',
+      visible ? 'Ocultar contraseña' : 'Mostrar contraseña'
+    );
+  });
+  input.form.addEventListener('reset', () => {
+    input.type = 'password';
+    button.setAttribute('aria-pressed', 'false');
+    button.setAttribute('aria-label', 'Mostrar contraseña');
+  });
+}
 $('#loginForm').addEventListener('submit', async event => {
   event.preventDefault();
   const button = event.currentTarget.querySelector('button[type="submit"]');
   button.disabled = true;
+  $('#loginMessage').textContent = '';
+  $('#authMessage').textContent = '';
+  for (const input of $$('#loginForm input'))
+    input.removeAttribute('aria-invalid');
   try {
     await acceptSession(
       await window.inimec.login(formObject(event.currentTarget))
     );
     $('#loginForm').reset();
   } catch (error) {
-    $('#authMessage').textContent = error.message;
+    const invalid = /LOGIN_FAILED|Usuario o contraseña incorrectos/.test(
+      error.message
+    );
+    $('#loginMessage').textContent = invalid
+      ? 'Usuario o contraseña incorrectos.'
+      : error.message.replace(
+          /^Error invoking remote method '[^']+': (?:Error: )?/,
+          ''
+        );
+    if (invalid)
+      for (const input of $$('#loginForm input'))
+        input.setAttribute('aria-invalid', 'true');
     $('#loginPassword').value = '';
   } finally {
     button.disabled = false;
@@ -194,8 +238,20 @@ async function logout() {
       : 'Sesión cerrada.'
   );
 }
-$('#logoutButton').addEventListener('click', logout);
-$('#passwordLogout').addEventListener('click', logout);
+function requestLogout() {
+  if (!endingSession) $('#logoutDialog').showModal();
+}
+$('#logoutButton').addEventListener('click', requestLogout);
+$('#passwordLogout').addEventListener('click', requestLogout);
+$('#cancelLogout').addEventListener('click', () => $('#logoutDialog').close());
+$('#confirmLogout').addEventListener('click', () => {
+  $('#logoutDialog').close();
+  logout();
+});
+$('#openProfile').addEventListener('click', () => {
+  $('.user-menu').open = false;
+  showSection('perfil');
+});
 $('#openPasswordChange').addEventListener('click', passwordScreen);
 $('#cancelPasswordChange').addEventListener('click', () => {
   if (!window.inimecUser?.mustChangePassword)
@@ -216,16 +272,6 @@ $('#passwordForm').addEventListener('submit', async event => {
   } catch (error) {
     $('#authMessage').textContent = error.message;
   }
-});
-$('#loginTheme').value = readSettings().theme || 'dark';
-$('#loginTheme').addEventListener('change', event => {
-  const theme = event.target.value;
-  localStorage.setItem(
-    'inimec_settings',
-    JSON.stringify({ ...readSettings(), theme })
-  );
-  applyTheme(theme);
-  themeSetting.value = theme;
 });
 async function refreshSession(activity = false) {
   if (!window.inimecUser || endingSession) return;
@@ -453,11 +499,44 @@ window.inimec
     $('#authMessage').textContent = error.message;
   });
 
-$('#openInvitation').addEventListener('click', () => {
-  $('#loginForm').hidden = true;
-  $('#invitationForm').hidden = false;
-  $('#invitationForm').reset();
+function showAccessForm(name) {
+  for (const id of [
+    'loginForm',
+    'invitationForm',
+    'forgotPasswordForm',
+    'passwordForm'
+  ])
+    $('#' + id).hidden = id !== name;
   $('#authMessage').textContent = '';
+  $('#loginMessage').textContent = '';
+  $('#forgotMessage').textContent = '';
+  $('#' + name).reset();
+}
+$('#openInvitation').addEventListener('click', () =>
+  showAccessForm('invitationForm')
+);
+$('#openForgotPassword').addEventListener('click', () =>
+  showAccessForm('forgotPasswordForm')
+);
+$('#forgotBack').addEventListener('click', () => showAccessForm('loginForm'));
+$('#forgotCode').addEventListener('click', () =>
+  showAccessForm('invitationForm')
+);
+$('#forgotPasswordForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = event.submitter;
+  button.disabled = true;
+  try {
+    const result = await window.inimec.requestPasswordReset(
+      formObject(event.currentTarget)
+    );
+    $('#forgotMessage').textContent = result.message;
+  } catch {
+    $('#forgotMessage').textContent =
+      'No se pudo conectar con el servidor. Inténtalo de nuevo.';
+  } finally {
+    button.disabled = false;
+  }
 });
 $('#cancelInvitation').addEventListener('click', () => exitToLogin(''));
 $('#invitationForm').addEventListener('submit', async event => {

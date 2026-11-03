@@ -8,8 +8,8 @@
 .auth-card form { gap: 6px; }
 .auth-card label { font-size: 12px; font-weight: 600; }
 
-.password-field { display: flex; gap: 8px; }
-.password-field input { min-width: 0; }
+.password-field { display: flex; position: relative; }
+.password-field input { min-width: 0; padding-right: 44px; }
 body.auth-locked > .main, body.auth-locked > .sidebar, body.auth-locked > .sidebar-scrim, body.auth-locked > .skip-link { display: none !important; }
 body:not(.auth-locked) > #authScreen { display: none; }
 .official-logo { object-fit: contain; background: white; padding: 3px; border-radius: 4px; }
@@ -25,5 +25,20 @@ body:not(.auth-locked) > #authScreen { display: none; }
 #authMessage { color: var(--muted); font-size: 13px; }
 #sessionsDialog { width: min(850px,95vw); background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 24px; }
 #sessionsDialog::backdrop { background: rgb(0 0 0 / 45%); }
-body.read-only #startReport, body.read-only #newReport { display: none; }
 @media print { .user-menu, .auth-screen, #sessionsDialog { display: none !important; } }
+
+.password-toggle { position: absolute; right: 4px; top: 4px; bottom: 4px; width: 36px; display: grid; place-items: center; background: transparent; color: var(--muted); border: 0; border-radius: 5px; }
+.password-toggle:hover { color: var(--ink); background: var(--surface-hover); }
+.password-toggle svg { width: 20px; height: 20px; }
+.password-toggle .eye-slash { display: none; }
+.password-toggle[aria-pressed="true"] .eye-slash { display: block; }
+.auth-feedback { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 4px 0 10px; }
+.auth-feedback:empty { display: none; }
+.access-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.text-link { color: var(--ink); background: none; border: 0; padding: 3px 0; font: inherit; font-size: 12px; font-weight: 600; text-underline-offset: 4px; }
+.text-link:hover { color: var(--blue); text-decoration: underline; }
+#logoutDialog { width: min(420px,90vw); background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 24px; }
+#logoutDialog::backdrop { background: rgb(0 0 0 / 35%); }
+.profile-details { display: grid; grid-template-columns: max-content 1fr; gap: 12px 24px; padding: 24px; }
+.profile-details dt { color: var(--muted); }
+.profile-details dd { margin: 0; overflow-wrap: anywhere; }

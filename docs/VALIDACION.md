@@ -319,3 +319,36 @@ Los correos de integración están simulados. No se enviaron correos reales, no 
 eliminaron usuarios ni se migró la base XAMPP/Synology del usuario. La prueba de
 escritorio Electron en su equipo es independiente de las pruebas de Chromium.
 La plantilla Excel fuente y los SQL anteriores permanecen intactos.
+
+
+## Entrega 1.8.4 — 3 de noviembre de 2026
+
+Validación con Node 24.19.0 y Chromium en Linux:
+
+- `npm ci` completado; dependencias sin cambios (solo versión 1.8.4 en package y lock).
+- `INIMEC_CHROMIUM_PATH=/usr/bin/chromium npm run validate`: sintaxis correcta,
+  85 pruebas Node y 27 pruebas UI aprobadas, sin fallidas ni omitidas.
+- Regresión de cálculo intacta: 256 casos × 2 modos × 21 resultados coinciden
+  con la referencia. No se modificó la línea base, el dominio ni la plantilla Excel.
+- Autorización directa de todos los guardados por reporte, eliminación y
+  exportación; no se confía en autor o rol enviado por el renderer. Lector puede
+  agregar firmantes, sin editar/eliminar personas existentes.
+- UI con API simulada: creación, reapertura y exportación de reporte propio por
+  Lector; reportes ajenos deshabilitados; nuevo reporte recupera edición;
+  filtros consultables; menús se cierran fuera/al salir; configuración al pie;
+  perfil, toggles de todas las contraseñas, recuperación, confirmación/cancelación
+  del logout y nuevo login sin recarga. Capturas de login claro/oscuro revisadas.
+- `INIMEC_TEST_DB_PORT=23316 npm run test:auth-db`: 7 pruebas aprobadas en
+  MariaDB 11.8.6 aislada. La migración 1.8.4 conserva un reporte previo sin autor;
+  creación y reapertura guardan el autor auténtico, los intentos de modificar
+  reportes ajenos se rechazan y los datos permanecen idénticos.
+- Recuperación por usuario/correo con códigos de 24 horas: destino tomado de la
+  base, reintentos limitados, cuentas desactivadas/ausentes sin envío, contraseñas
+  y sesiones conservadas hasta confirmar; código de un solo uso y revocación de
+  sesiones al cambiar contraseña. El transporte de correo está simulado.
+- `instalacion_v1_8_4.sql` importado correctamente en otra base nueva de ensayo,
+  verificando la columna nullable de autor.
+
+No se accedió a XAMPP/Synology del usuario ni se ejecutaron migraciones sobre sus
+bases. No se verificó entrega real de correo Gmail ni el escritorio Windows.
+Se conservan arquitectura, dependencias y configuración del empaquetador.

@@ -75,7 +75,7 @@ function registerExportHandlers({
     if (busy.has(id)) throw new Error('Ya hay una exportación en curso.');
     busy.add(id);
     try {
-      // Validar y preparar la copia antes de solicitar un destino de guardado.
+      await authorize(payload.report?.id_reporte);
       const buffer = await createReportWorkbook(payload);
       const owner = BrowserWindow.fromWebContents(event.sender);
       const choice = await dialog.showSaveDialog(owner, {
@@ -95,12 +95,12 @@ function registerExportHandlers({
         path.extname(xlsxPath).toLowerCase() !== '.xlsx'
       )
         throw new Error('Selecciona una ruta de archivo con extensión .xlsx.');
-      await authorize();
+      await authorize(payload.report?.id_reporte);
       if (revision !== sessionRevision)
         throw new Error('La sesión cambió. Inicia nuevamente la exportación.');
       await atomicWrite(xlsxPath, buffer);
       const files = { xlsxPath };
-      lastFiles.set(id, files);
+      lastFiles.set(id, { ...files, reportId: payload.report?.id_reporte });
       if (!observedSenders.has(event.sender)) {
         observedSenders.add(event.sender);
         event.sender.once('destroyed', () => lastFiles.delete(id));
@@ -123,6 +123,7 @@ function registerExportHandlers({
     const id = senderId(event);
     if (kind !== 'xlsx') throw new Error('Tipo de archivo inválido.');
     const file = lastFiles.get(id)?.xlsxPath;
+    await authorize(lastFiles.get(id)?.reportId);
     if (!file || !(await exists(file)))
       throw new Error('No hay un archivo generado disponible.');
     const error = await shell.openPath(file);

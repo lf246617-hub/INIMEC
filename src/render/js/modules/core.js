@@ -1,5 +1,12 @@
 window.inimecUser = null;
-function canEditReport() { return Boolean(window.inimecUser && !window.inimecUser.mustChangePassword && ['ADMIN','CAPTURISTA'].includes(window.inimecUser.role)); }
+function canEditReport() {
+  const user = window.inimecUser;
+  return Boolean(user && !user.mustChangePassword && (
+    ['ADMIN', 'CAPTURISTA'].includes(user.role) ||
+    (user.role === 'LECTURA' && (!currentReportId ||
+      Number(reportRecord.autor_usuario_id) === Number(user.id)))
+  ));
+}
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 let currentReportId = null;
@@ -27,8 +34,6 @@ function escapeHtml(value) {
 }
 const reportFlow = ['generales', 'catalogo', 'b313', 'seleccion-firmantes', 'preview'];
 function syncReportFlowNav(name) {
-  // La pantalla de Inicio tiene la única acción Nuevo reporte.
-  // Los pasos de captura usan su botón contextual Guardar y continuar.
   document.body.dataset.activeSection = name;
 }
 async function advanceReportFlow() {
@@ -86,7 +91,6 @@ async function advanceReportFlow() {
   return false;
 }
 
-// Menú desplegable: solo controla presentación; no modifica datos ni guardados.
 const sidebarToggle = $('#toggleSidebar');
 const sidebarScrim = $('#sidebarScrim');
 const sidebar = $('#appSidebar');
@@ -107,6 +111,13 @@ sidebarToggle?.addEventListener('click', () =>
   setSidebarOpen(!document.body.classList.contains('menu-open'))
 );
 sidebarScrim?.addEventListener('click', () => setSidebarOpen(false));
+sidebar?.addEventListener('mouseleave', () => setSidebarOpen(false));
+const accountMenu = $('.user-menu');
+accountMenu.addEventListener('mouseleave', () => { accountMenu.open = false; });
+document.addEventListener('click', event => {
+  if (!sidebar.contains(event.target) && !sidebarToggle.contains(event.target)) setSidebarOpen(false);
+  if (!accountMenu.contains(event.target)) accountMenu.open = false;
+});
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape') setSidebarOpen(false);
 });
@@ -144,6 +155,7 @@ function showSection(name) {
     b.classList.toggle('active', b.dataset.section === name)
   );
   const titles = {
+    perfil: 'Configuración del perfil',
     usuarios: 'Usuarios',
     configuracion: 'Configuración',
     firmantes: 'Firmantes',
@@ -165,8 +177,6 @@ function showSection(name) {
   if (name === 'consultar') loadReports($('#searchReports').value);
   if (name === 'inicio') loadReports();
 }
-// La barra lateral se expande únicamente mientras el cursor está encima.
-// La expansión y retracción se controlan con :hover en CSS.
 $$('[data-section]').forEach(b =>
   b.addEventListener('click', () => {
     const destination = b.dataset.section;
@@ -255,6 +265,7 @@ function resetEditor() {
   }
   currentReportId = null;
   reportRecord = {};
+  if (typeof applyPermissions === 'function') applyPermissions();
   b313CatalogCache = [];
   $('#catalogTable tbody')?.replaceChildren();
   $('#b313Rows')?.replaceChildren();
@@ -304,7 +315,8 @@ async function saveReportData() {
     const result = await window.inimec.saveReport(data);
     if (revision !== editorRevision) return false;
     currentReportId = result.id;
-    reportRecord = { ...data.report, ...result.signers, id_reporte: result.id };
+    reportRecord = { ...data.report, ...result.signers, id_reporte: result.id, autor_usuario_id: result.autor_usuario_id };
+    applyPermissions();
     $('#id_reporte').value = currentReportId;
     $('#reportBadge').textContent = `Reporte: ${result.numero_reporte}`;
     // Los campos sin columna propia (p. ej. orden de compra) usan el JSON existente.
@@ -539,6 +551,7 @@ async function openReport(id) {
     }
     currentReportId = Number(data.report.id_reporte);
     reportRecord = { ...data.report };
+    applyPermissions();
     resetFields($('#reportForm'));
     resetFields($('#equipmentForm'));
     resetFields($('#operationForm'));
@@ -558,7 +571,7 @@ async function openReport(id) {
     );
     $('#reportBadge').textContent = `Reporte: ${data.report.numero_reporte}`;
     $('#saveHint').textContent =
-      'Reporte cargado. Puedes editarlo y guardar los cambios.';
+      canEditReport() ? 'Reporte cargado. Puedes editarlo y guardar los cambios.' : 'Reporte de otro usuario: solo visualización.';
     await Promise.all([
       loadElements(),
       loadB313Catalog(),
@@ -577,23 +590,8 @@ function refreshPreview() {
   renderTemplatePreview();
 }
 async function initialize() {
-  try {
-    await window.inimec.sessionStatus();
-    const status = {database: "INIMEC"};
-    $('#dbStatus').textContent = `MySQL conectado · ${status.database}`;
-    $('#statConnection').textContent = 'Conectado';
-    $('#statConnection').style.color = 'var(--green)';
-    await loadReports();
-  } catch (err) {
-    $('#dbStatus').textContent = 'MySQL sin conexión';
-    $('#statConnection').textContent = 'Sin conexión';
-    $('#statConnection').style.color = 'var(--red)';
-    toast(
-      'No se pudo conectar a MySQL. Revisa puerto, usuario y contraseña.',
-      true
-    );
-    console.error(err);
-  }
+  await window.inimec.sessionStatus();
+  await loadReports();
   addElementRow();
 }
 

@@ -52,7 +52,7 @@ else {
       const secureIpc = createSecureIpc(
         ipcMain,
         () => win?.webContents,
-        () => client.call('authorizeExport')
+        () => client.call('status')
       );
       const facade = Object.fromEntries(
         Object.keys(operations).map(method => [
@@ -68,7 +68,7 @@ else {
         BrowserWindow,
         app,
         shell,
-        authorize: () => client.call('authorizeExport')
+        authorize: reportId => client.call('authorizeExport', [reportId])
       });
       secureIpc.handle('auth:restore', () => client.restore());
       secureIpc.handle('auth:login', (_event, data) => {
@@ -79,6 +79,9 @@ else {
         exportState.clearSession();
         return client.logout();
       });
+      secureIpc.handle('auth:requestPasswordReset', (_event, data) =>
+        client.call('requestPasswordReset', [data])
+      );
       secureIpc.handle('auth:redeemInvitation', (_event, data) =>
         client.call('redeemInvitation', [data])
       );

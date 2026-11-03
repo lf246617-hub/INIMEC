@@ -2,7 +2,7 @@
 
 Aplicación de escritorio Electron para capturar reportes de integridad mecánica,
 organizar elementos y consultar cálculos B31.3. Interfaz en español, temas claro y
-oscuro y exportación del reporte. Versión de mantenimiento: **1.8.3**.
+oscuro y exportación del reporte. Versión de mantenimiento: **1.8.4**.
 
 ## Desarrollo
 
@@ -171,3 +171,13 @@ Formulario sin estado ni contraseña temporal, invitación nueva independiente d
 la cuenta antes editada, recuperación por correo, presencia de sesiones simultáneas
 y eliminación de accesos conservando reportes. Requiere aplicar una vez la
 [migración de presencia y los pasos de actualización](docs/CAMBIOS_1_8_3.md).
+
+
+## Acceso, perfil y permisos 1.8.4
+
+Login con controles de visibilidad y recuperación por código; perfil con cambio
+de contraseña y sesiones; logout con confirmación; menús con cierre automático,
+iconos y Configuración al pie. Inicio ya no muestra el estado de conexión.
+Lector puede crear reportes propios y agregar firmantes; los reportes de otros
+usuarios son de solo visualización. Requiere una columna nueva de autoría:
+[alcance y pasos de actualización](docs/CAMBIOS_1_8_4.md).

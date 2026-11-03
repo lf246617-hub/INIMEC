@@ -166,10 +166,29 @@ test('Varias exportaciones registran una sola limpieza por ventana real de Event
 });
 
 test('Una sesión revocada durante el diálogo impide escribir el Excel',async()=>{
- await fixture(async({service,event,xlsxPath})=>{
+ let checks=0;
+ await fixture(async({service,event,xlsxPath,calls})=>{
   await assert.rejects(service.exportReport(event,request),/AUTH_EXPIRED/);
+  assert.equal(calls.dialogs.length,1);
+  assert.equal(checks,2);
   await assert.rejects(fs.access(xlsxPath),/ENOENT/);
- },{authorize:async()=>{throw new Error('AUTH_EXPIRED');}});
+ },{authorize:async()=>{if(++checks===2)throw new Error('AUTH_EXPIRED');}});
+});
+test('Exportación valida autor antes de generar y conserva el ID al abrir el archivo',async()=>{
+ const ids=[];
+ let allowed=false;
+ await fixture(async({service,event,calls})=>{
+  const payload={...request,report:{...request.report,id_reporte:17}};
+  await assert.rejects(service.exportReport(event,payload),/FORBIDDEN/);
+  assert.equal(calls.workbook.length,0);assert.equal(calls.dialogs.length,0);
+  allowed=true;
+  await service.exportReport(event,payload);
+  await service.openExportedFile(event,'xlsx');
+  assert.deepEqual(ids,[17,17,17,17]);
+  allowed=false;
+  await assert.rejects(service.openExportedFile(event,'xlsx'),/FORBIDDEN/);
+  assert.equal(calls.opened.length,1);
+ },{authorize:async id=>{ids.push(id);if(!allowed)throw new Error('FORBIDDEN');}});
 });
 test('Cerrar sesión limpia el acceso al archivo generado',async()=>{
  await fixture(async({service,event})=>{

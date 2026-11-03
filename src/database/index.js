@@ -11,7 +11,7 @@ async function testConnection() {
 async function listReports(term = '') {
   const like = `%${term}%`;
   const [rows] = await pool.execute(
-    `SELECT id_reporte, numero_reporte, udc, cliente, obra, fecha_reporte, estado
+    `SELECT id_reporte, numero_reporte, udc, cliente, obra, fecha_reporte, estado, autor_usuario_id
      FROM reportes
      WHERE numero_reporte LIKE ? OR udc LIKE ? OR cliente LIKE ? OR obra LIKE ?
      ORDER BY actualizado_en DESC LIMIT 200`,
@@ -55,6 +55,8 @@ async function saveReport(data) {
     if (id) {
       await conn.execute(`UPDATE reportes SET ${reportFields.map(k => `\`${k}\` = ?`).join(', ')} WHERE id_reporte = ?`, [...vals, id]);
     } else {
+      reportFields.push('creado_por','autor_usuario_id');
+      vals.push(r.creado_por ?? null, r.autor_usuario_id ?? null);
       const [result] = await conn.execute(
         `INSERT INTO reportes (${reportFields.map(k => `\`${k}\``).join(', ')}) VALUES (${reportFields.map(() => '?').join(', ')})`,
         vals
@@ -91,7 +93,7 @@ async function saveReport(data) {
     }
 
     await conn.commit();
-    return { id, numero_reporte: r.numero_reporte, signers: Object.fromEntries(reportFields.filter(key => key.startsWith('firmante_')).map(key => [key,r[key] ?? null])) };
+    return { id, numero_reporte: r.numero_reporte, autor_usuario_id: r.autor_usuario_id, signers: Object.fromEntries(reportFields.filter(key => key.startsWith('firmante_')).map(key => [key,r[key] ?? null])) };
   } catch (err) {
     await conn.rollback();
     throw err;

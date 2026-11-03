@@ -86,6 +86,7 @@ async function loadSignerCatalog() {
     .join('');
   renderSignerSelectors();
 }
+$('#signerCatalogForm').addEventListener('reset',()=>{ $('#signerCatalogForm [name="id"]').value = ''; });
 $('#signerCatalogForm').addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.currentTarget;

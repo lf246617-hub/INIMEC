@@ -1,7 +1,11 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('inimec', {
-  onAuthInvalid: callback => { const handler = (_event, message) => callback(message); ipcRenderer.on('auth:invalid',handler); return () => ipcRenderer.removeListener('auth:invalid',handler); },
+  onAuthInvalid: callback => {
+    const handler = (_event, message) => callback(message);
+    ipcRenderer.on('auth:invalid', handler);
+    return () => ipcRenderer.removeListener('auth:invalid', handler);
+  },
   restoreSession: () => ipcRenderer.invoke('auth:restore'),
   login: data => ipcRenderer.invoke('auth:login', data),
   logout: () => ipcRenderer.invoke('auth:logout'),
@@ -14,6 +18,8 @@ contextBridge.exposeInMainWorld('inimec', {
   resetUserAccess: data => ipcRenderer.invoke('auth:resetUserAccess', data),
   deleteUser: data => ipcRenderer.invoke('auth:deleteUser', data),
   inviteUser: data => ipcRenderer.invoke('auth:inviteUser', data),
+  requestPasswordReset: data =>
+    ipcRenderer.invoke('auth:requestPasswordReset', data),
   redeemInvitation: data => ipcRenderer.invoke('auth:redeemInvitation', data),
   resetPassword: data => ipcRenderer.invoke('auth:resetPassword', data),
   listSessions: () => ipcRenderer.invoke('auth:listSessions'),
