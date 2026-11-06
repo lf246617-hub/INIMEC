@@ -320,3 +320,19 @@ test('Cambiar un predeterminado es transaccional y un error revierte el reemplaz
   assert.deepEqual(calls.slice(-2), ['rollback','release']);
   assert.equal(calls.includes('commit'), false);
 });
+
+test('La estrella cambia solo la preferencia del rol, preserva datos personales y revierte si el firmante no existe',async()=>{
+  const calls=[];let missing=false;
+  const conn={beginTransaction:async()=>calls.push('begin'),commit:async()=>calls.push('commit'),rollback:async()=>calls.push('rollback'),release:()=>calls.push('release'),
+    execute:async(sql,values)=>{calls.push({sql,values});return sql.startsWith('SELECT')?[missing?[]:[{id:3,rol:'realizo'}]]:[{affectedRows:1}];}};
+  const db=databaseWithPool({getConnection:async()=>conn});
+  await db.setDefaultSigner({id:3,enabled:true});
+  assert.equal(calls[2].values[0],'realizo');
+  assert.deepEqual(Array.from(calls[3].values),[1,3]);
+  assert(calls.filter(item=>item.sql?.startsWith('UPDATE')).every(item=>!item.sql.includes('nombre=')));
+  calls.length=0;await db.setDefaultSigner({id:3,enabled:false});
+  assert.equal(calls.filter(item=>item.sql?.startsWith('UPDATE')).length,1);
+  calls.length=0;missing=true;
+  await assert.rejects(db.setDefaultSigner({id:3,enabled:true}),/disponible/);
+  assert.deepEqual(calls.slice(-2),['rollback','release']);
+});

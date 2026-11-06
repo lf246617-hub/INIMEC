@@ -26,6 +26,9 @@ const writeButtons = [
 ];
 function applyPermissions() {
   const user = window.inimecUser;
+  for (const input of $$('[data-formula]')) input.disabled = user?.role !== 'ADMIN';
+  $('#restoreFormulas').disabled = user?.role !== 'ADMIN';
+  if (user?.role !== 'ADMIN') $('#saveFormulas').disabled = true;
   for (const el of $$('[data-admin-only]')) el.hidden = user?.role !== 'ADMIN';
   const readonly = Boolean(user && !canEditReport());
   document.body.classList.toggle('read-only', readonly);
@@ -57,7 +60,7 @@ function applyPermissions() {
   ))
     el.disabled = readonly;
   $('#defaultSignerToggle').disabled = user?.role === 'LECTURA';
-  for (const el of $$('[data-edit-person],[data-delete-person]'))
+  for (const el of $$('[data-edit-person],[data-delete-person],[data-default-person]'))
     el.disabled = user?.role === 'LECTURA';
   if ($('#activeUserName').textContent !== (user?.name || ''))
     $('#activeUserName').textContent = user?.name || '';
@@ -93,6 +96,8 @@ function clearSensitiveState() {
   $('#authMessage').textContent = 'Cerrando sesión…';
   ++sessionGeneration;
   window.inimecUser = null;
+  FormulaEngine.set(FormulaEngine.defaults);
+  resetFormulaEditor();
   users = [];
   profileDirty = false;
   $('#profileStatus').textContent = '';
@@ -137,7 +142,7 @@ function clearSensitiveState() {
   for (const form of $$('#mainContent form')) form.reset();
   for (const panel of ['#b313GeneralPanel', '#templateFields'])
     resetFields($(panel));
-  resetColumnFilters();
+  resetColumnFilters(true);
   renderSignerSelectors();
   resetB313Parameters();
   markReportProgress('inicio');
@@ -170,8 +175,8 @@ async function acceptSession(result) {
     passwordScreen();
     return;
   }
-  document.body.classList.remove('auth-locked');
   await initialize();
+  document.body.classList.remove('auth-locked');
   showSection('inicio');
   if (result.persistent === false)
     toast(
@@ -336,13 +341,10 @@ function sessionLabel(user) {
 }
 function renderUserRows() {
   if (window.inimecUser?.role !== 'ADMIN') return;
-  const query = $('#userSearch').value.trim().toLocaleLowerCase('es');
+  const signature = JSON.stringify(users);
+  if ($('#userRows').children.length && $('#userRows').dataset.signature === signature) {sheetFilters.get('usuarios')?.refresh();return;}
+  $('#userRows').dataset.signature = signature;
   $('#userRows').innerHTML = users
-    .filter(user =>
-      [user.name, user.username].some(value =>
-        value.toLocaleLowerCase('es').includes(query)
-      )
-    )
     .map(
       user =>
         `<tr><td>${escapeHtml(user.name)}</td><td>${escapeHtml(user.username)}</td><td>${escapeHtml(user.email)}</td><td>${escapeHtml(user.role)}</td><td data-user-presence>${escapeHtml(sessionLabel(user))}</td><td><button type="button" class="btn btn-secondary" data-edit-user="${Number(user.id)}">Editar</button><button type="button" class="btn btn-secondary" data-${user.invitationPending ? 'invite' : 'reset'}-user="${Number(user.id)}">${user.invitationPending ? 'Reenviar invitación' : 'Restablecer acceso por correo'}</button>${user.id !== window.inimecUser.id ? `<button type="button" class="btn btn-secondary" data-delete-user="${Number(user.id)}">Eliminar</button>` : ''}</td></tr>`
@@ -352,7 +354,6 @@ function renderUserRows() {
     $('#userRows').innerHTML =
       '<tr><td colspan="6">Sin coincidencias.</td></tr>';
 }
-$('#userSearch').addEventListener('input', renderUserRows);
 async function loadUsers() {
   const request = ++usersRequest;
   const generation = sessionGeneration;

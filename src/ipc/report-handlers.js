@@ -1,4 +1,5 @@
 module.exports = function registerReportHandlers(db, ipcMain = require('electron').ipcMain) {
+  ipcMain.handle('signers:default', (_e, data) => db.setDefaultSigner(data));
   ipcMain.handle('signers:list', () => db.listSignerCatalog());
   ipcMain.handle('signers:save', (_e, person) => db.saveSignerPerson(person));
   ipcMain.handle('signers:delete', (_e, id) => db.deleteSignerPerson(id));

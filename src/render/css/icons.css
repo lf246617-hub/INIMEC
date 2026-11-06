@@ -1,0 +1,7 @@
+.app-icon, .nav-item .app-icon, .password-toggle .app-icon { width: 20px; height: 20px; flex-shrink: 0; vertical-align: middle; stroke-width: 1.75; }
+.btn .app-icon { margin-inline-end: 6px; }
+.signer-star .app-icon, .filter-chip .app-icon { margin: 0; }
+.eye-slash { display: none; }
+[aria-pressed="true"] > svg .eye-slash { display: block; }
+
+.home-hero-icon .app-icon { width: 72px; height: 72px; }

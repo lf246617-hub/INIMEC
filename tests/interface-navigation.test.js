@@ -12,7 +12,7 @@ assert.ok(!shell.includes('id="newReport"'), 'No debe existir botón Nuevo repor
 assert.ok(core.includes("$('#refreshPreview')?.addEventListener"), 'El controlador opcional no debe impedir registrar los siguientes botones');
 assert.ok(core.includes("document.body.dataset.activeSection = name"));
 assert.ok(generated.indexOf('<header class="topbar"') < generated.indexOf('id="section-inicio"'));
-for (const id of ['startReport','generalesNext','continueB313','b313Finish','previewBack','printReport','searchButton']) {
+for (const id of ['startReport','generalesNext','continueB313','b313Finish','previewBack','printReport']) {
   assert.ok(generated.includes(`id="${id}"`), `Falta botón funcional ${id}`);
 }
 assert.ok(core.includes("showSection('generales')"));

@@ -393,3 +393,21 @@ estrella por rol, conservación de firmas históricas y filtros combinados.
 Los tests SQL usan un pool simulado; no se ejecutó la migración sobre MariaDB
 ni se modificó la base del usuario. Las preferencias y la escritura del Excel
 se verifican con archivos temporales reales. No se generó instalador Windows.
+
+
+## Entrega 1.9.0
+
+`INIMEC_CHROMIUM_PATH=/usr/bin/chromium npm run validate`: sintaxis y ensamblado,
+100 pruebas Node y 33 de navegador aprobadas. El motor con expresiones originales
+mantiene paridad exacta de 256 casos × 2 modos × 21 resultados con la referencia
+original, sin editar la línea base. Se verifica parser restringido, errores de
+sintaxis/dominio, división entre cero, variables ausentes, persistencia atómica,
+permisos IPC de fórmulas, guardado/restauración explícitos, aplicación de expresiones
+personalizadas y estrella transaccional por rol. Filtros: teclado, chips, vacíos,
+persistencia de navegación y guardado de filas ocultas.
+
+Electron Builder generó `dist/linux-unpacked` para Linux x64. Las salidas quedan
+excluidas de Git. No se generó ni ejecutó instalador Windows. Las pruebas de
+interfaz simulan IPC y las SQL usan un pool simulado: no se modificó ni se migró
+la base del usuario. Los tests de archivos/configuración sí escriben temporales
+reales. Logotipos, plantilla original y siete SQL históricos conservan integridad.

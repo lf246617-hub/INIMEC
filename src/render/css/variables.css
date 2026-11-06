@@ -32,8 +32,13 @@
   --red: #ad342b;
   --red-bg: #ffefec;
   --focus: #087e85;
-  --radius: 12px;
-  --shadow: 0 4px 18px rgb(17 45 60 / 4%);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --radius: 10px;
+  --shadow: 0 2px 8px rgb(17 45 60 / 5%);
   --font: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
 }
 body.theme-dark {
@@ -66,5 +71,5 @@ body.theme-dark {
   --red: #ffb0a7;
   --red-bg: #482d30;
   --focus: #7ce2d8;
-  --shadow: 0 4px 18px rgb(0 0 0 / 10%);
+  --shadow: 0 2px 8px rgb(0 0 0 / 12%);
 }

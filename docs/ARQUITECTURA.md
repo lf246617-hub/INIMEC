@@ -112,3 +112,21 @@ archivos exportados. La exportación revalida antes de escribir tras el diálogo
 userData, accesible por IPC autenticado y elegida mediante diálogo nativo.
 `firmantes_catalogo.predeterminado` es global; un índice sobre el rol generado
 impide dos predeterminados activos del mismo rol. La migración es manual.
+
+
+## Interfaz y fórmulas 1.9.0
+
+`data/formula-defaults.js` es la fuente única de expresiones originales.
+`domain/expression-parser.js` genera AST aritméticos restringidos;
+`domain/formulas.js` valida y compila la configuración usada por el motor,
+conversiones y recomendaciones. `services/formula-settings.js` guarda el archivo
+local atómicamente, mediante IPC autenticado y escritura exclusiva para ADMIN.
+El renderer carga las fórmulas antes de mostrar los módulos. El editor se crea
+al abrir su sección; su borrador no modifica el registro activo hasta guardar.
+La exportación recibe las expresiones guardadas desde el proceso principal.
+
+Los filtros se construyen en una barra común sobre cada tabla, agrupan eventos
+y solo ocultan filas. Su estado dura hasta cerrar sesión. Los iconos SVG se
+centralizan en `ui/icons.js`, sin red. Las filas del catálogo de firmantes
+reutilizan nodos y la estrella dispone de una operación transaccional que cambia
+solo la preferencia de ese rol. El XLSX se carga bajo demanda al exportar.

@@ -2,17 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const context = vm.createContext({});
-vm.runInContext(
-  fs.readFileSync(
-    require('node:path').join(
-      __dirname,
-      '../src/render/js/domain/b313-calculation.js'
-    ),
-    'utf8'
-  ),
-  context
-);
+const context = require('./helpers/renderer-source').loadDomainContext();
 const verdict = context.defaultB313Verdict;
 test('Dictamen por defecto: TVR menor a 5 es Alerta, incluido cero o negativo, sin redondear el umbral', () => {
   for (const life of [-1, 0, 4.999999])

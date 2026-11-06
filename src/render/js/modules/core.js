@@ -145,8 +145,7 @@ function showSection(name) {
   const back = $('#contextBack');
   if (back) {
     back.hidden = !backTargets[name] || name === 'preview';
-    back.textContent =
-      name === 'generales' || name === 'consultar' ? '← Inicio' : '← Regresar';
+    back.innerHTML = iconMarkup('back') + (name === 'generales' || name === 'consultar' ? 'Inicio' : 'Regresar');
   }
   $$('.section').forEach(s =>
     s.classList.toggle('show', s.id === `section-${name}`)
@@ -176,7 +175,7 @@ function showSection(name) {
   if (name === 'configuracion') loadExportFolder();
   if (name === 'usuarios') loadUsers().catch(e => toast(e.message,true));
   if (name === 'preview') refreshPreview();
-  if (name === 'consultar') loadReports($('#searchReports').value);
+  if (name === 'consultar') loadReports();
   if (name === 'inicio') loadReports();
 }
 $$('[data-section]').forEach(b =>
@@ -351,12 +350,6 @@ $('#saveElements').addEventListener('click', saveElements);
 $('#loadElements').addEventListener('click', loadElements);
 $('#refreshPreview')?.addEventListener('click', refreshPreview);
 
-$('#searchButton').addEventListener('click', () =>
-  loadReports($('#searchReports').value)
-);
-$('#searchReports').addEventListener('keydown', e => {
-  if (e.key === 'Enter') loadReports(e.target.value);
-});
 
 const elementFields = [
   ['numero_elemento', 'N.º', true],
@@ -407,7 +400,8 @@ function addElementRow(data = {}) {
   const action = document.createElement('td');
   const del = document.createElement('button');
   del.className = 'row-delete';
-  del.textContent = '×';
+  del.innerHTML = iconMarkup('trash');
+  del.setAttribute('aria-label','Eliminar elemento');
   del.title = 'Quitar fila';
   del.addEventListener('click', () => {
     tr.remove();
@@ -513,6 +507,9 @@ async function loadReports(term = '') {
   try {
     cachedReports = await window.inimec.listReports(term);
     const all = $('#allReportRows');
+    const signature = JSON.stringify(cachedReports);
+    if (all.children.length && all.dataset.signature === signature) {sheetFilters.get('consultar')?.refresh(); return;}
+    all.dataset.signature = signature;
     all.replaceChildren();
     const recent = $('#recentRows');
     recent.replaceChildren();
@@ -595,6 +592,7 @@ function refreshPreview() {
 }
 async function initialize() {
   await window.inimec.sessionStatus();
+  await initializeFormulas();
   await loadReports();
   addElementRow();
 }

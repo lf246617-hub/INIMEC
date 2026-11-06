@@ -28,7 +28,9 @@ function headerNumber(value) {
 }
 function headerConverted(value, convert) {
   const number = headerNumber(value);
-  return number === null ? '' : String(convert(number));
+  if (number === null) return '';
+  const converted = convert(number);
+  return Number.isFinite(converted) ? String(converted) : '';
 }
 function readTemplateHeader() {
   const values = Object.fromEntries(
@@ -121,25 +123,17 @@ function hydrateTemplateHeaderFromRecord(
     temperature === null
       ? ''
       : operation.unidad_temperatura === 'F'
-        ? ((temperature - 32) * 5) / 9
+        ? formulaValue('fToC', {value:temperature})
         : temperature;
   const pressure = headerNumber(operation.presion_operacion);
-  const toKg = {
-    'kg/cm2': 1,
-    psi: 1 / 14.2233,
-    bar: 1.01971621298,
-    kPa: 0.01019716213,
-    MPa: 10.1971621298
-  };
-  const kg =
-    pressure === null
-      ? ''
-      : pressure * (toKg[operation.unidad_presion || 'kg/cm2'] ?? 1);
+  const converters = {psi:'psiToKg',bar:'barToKg',kPa:'kpaToKg',MPa:'mpaToKg'};
+  const converter = converters[operation.unidad_presion];
+  const kg = pressure === null ? '' : converter ? formulaValue(converter, {value:pressure}) : pressure;
   const psi =
     headerNumber(operation.presion_operacion_psi) ??
     (operation.unidad_presion === 'psi' && pressure !== null
       ? pressure
-      : headerConverted(kg, value => value * 14.2233));
+      : headerConverted(kg, value => formulaValue('kgToPsi', {value})));
   writeHeaderValues({
     ...Object.fromEntries(
       templateHeaderFields
@@ -153,8 +147,9 @@ function hydrateTemplateHeaderFromRecord(
     pressureKg: kg,
     pressurePsi: psi,
     temperatureC: celsius,
-    temperatureF: headerConverted(celsius, value => (value * 9) / 5 + 32)
+    temperatureF: headerConverted(celsius, value => formulaValue('cToF', {value}))
   });
+  applySavedConversionRules();
   syncHeaderCalculation();
 }
 function applyTemplateExportFields(values = {}, calculationFields = {}) {
@@ -171,13 +166,13 @@ function applyTemplateExportFields(values = {}, calculationFields = {}) {
       templateExportValues.unidad_temperatura === 'F'
         ? headerConverted(
             templateExportValues.temperatura_operacion,
-            value => ((value - 32) * 5) / 9
+            value => formulaValue('fToC', {value})
           )
         : templateExportValues.temperatura_operacion;
     templateExportValues.temperatureC = celsius;
     templateExportValues.temperatureF = headerConverted(
       celsius,
-      value => (value * 9) / 5 + 32
+      value => formulaValue('cToF', {value})
     );
   }
   const recovered = {};
@@ -204,8 +199,19 @@ function applyTemplateExportFields(values = {}, calculationFields = {}) {
     if (!templateHeaderKeys.has(field.dataset.templateField))
       field.value = templateExportValues[field.dataset.templateField] ?? '';
   }
+  applySavedConversionRules();
   syncHeaderCalculation();
   hydrateSigners();
+}
+function applySavedConversionRules() {
+  const header = readTemplateHeader();
+  const converted = {};
+  if (FormulaEngine.current.values.kgToPsi !== FormulaEngine.defaults.kgToPsi)
+    converted.pressurePsi = headerConverted(header.pressureKg, value => formulaValue('kgToPsi', {value}));
+  if (FormulaEngine.current.values.cToF !== FormulaEngine.defaults.cToF)
+    converted.temperatureF = headerConverted(header.temperatureC, value => formulaValue('cToF', {value}));
+  Object.assign(templateExportValues, converted);
+  writeHeaderValues(converted);
 }
 function readGeneralReport() {
   const values = readTemplateHeader();
@@ -247,20 +253,21 @@ function headerOperationValues() {
 function updateTemplateHeader(key, value, { fromCalculation = false } = {}) {
   const changes = { [key]: value };
   if (key === 'pressureKg')
-    changes.pressurePsi = headerConverted(value, number => number * 14.2233);
+    changes.pressurePsi = headerConverted(value, number => formulaValue('kgToPsi', {value:number}));
   if (key === 'pressurePsi')
-    changes.pressureKg = headerConverted(value, number => number / 14.2233);
+    changes.pressureKg = headerConverted(value, number => formulaValue('psiToKg', {value:number}));
   if (key === 'temperatureC')
     changes.temperatureF = headerConverted(
       value,
-      number => (number * 9) / 5 + 32
+      number => formulaValue('cToF', {value:number})
     );
   if (key === 'temperatureF')
     changes.temperatureC = headerConverted(
       value,
-      number => ((number - 32) * 5) / 9
+      number => formulaValue('fToC', {value:number})
     );
   Object.assign(templateExportValues, changes);
+  if (typeof showFormulaErrors === 'function') showFormulaErrors();
   writeHeaderValues(changes);
   if (['pressureKg', 'pressurePsi', 'anio_construccion'].includes(key)) {
     syncHeaderCalculation({ notify: !fromCalculation, key });

@@ -20,7 +20,8 @@ function catalogRow(item = {}) {
   const action = document.createElement('td'),
     del = document.createElement('button');
   del.className = 'row-delete';
-  del.textContent = '×';
+  del.innerHTML = iconMarkup('trash');
+  del.setAttribute('aria-label','Eliminar elemento');
   del.title = 'Eliminar del catálogo';
   del.addEventListener('click', () => {
     tr.remove();

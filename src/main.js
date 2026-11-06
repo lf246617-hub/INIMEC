@@ -62,6 +62,12 @@ else {
       );
       require('./ipc/report-handlers')(facade, secureIpc);
       require('./ipc/catalog-handlers')(facade, secureIpc);
+      const {createFormulaSettings, registerFormulaSettings} = require('./services/formula-settings');
+      const formulaSettings = createFormulaSettings(app.getPath('userData'));
+      registerFormulaSettings(secureIpc, formulaSettings, async write => {
+        const {user} = await client.call('status');
+        if (write && user.role !== 'ADMIN') throw new Error('FORBIDDEN: Solo Administrador puede guardar fórmulas.');
+      });
       const exportSettings = require('./services/export-settings').createExportSettings(app.getPath('userData'));
       secureIpc.handle('settings:excel-folder', async () => {
         await client.call('status');
@@ -87,6 +93,7 @@ else {
         BrowserWindow,
         app,
         shell,
+        getFormulas: () => formulaSettings.read(),
         getExportFolder: () => exportSettings.getFolder(),
         authorize: reportId => client.call('authorizeExport', [reportId])
       });

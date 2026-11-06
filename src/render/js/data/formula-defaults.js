@@ -1,0 +1,31 @@
+/* Única fuente de expresiones originales. Variables y unidades pertenecen al contrato del motor. */
+const formulaDefinitions = Object.freeze([
+  ['denTb', 'Denominador de espesor', '2 * S * E * W + Y * P', 'S E W Y P', 'psi'],
+  ['tb', 'Espesor por presión interna', 'P * D / denTb', 'P D denTb', 'in'],
+  ['required', 'Espesor mínimo requerido', 'max(tb, te)', 'tb te', 'in'],
+  ['alertThickness', 'Espesor de alerta', 'max(tb, te) + 0.02', 'tb te', 'in'],
+  ['denPmpo', 'Denominador PMPO', 'D - 2 * Y * tm', 'D Y tm', 'in'],
+  ['pmpo', 'Presión máxima permisible', '2 * tm * S * E * W / denPmpo', 'tm S E W denPmpo', 'psi'],
+  ['shortYears', 'Años desde inspección previa', 'lastYear - previousYear', 'lastYear previousYear', 'años'],
+  ['longYears', 'Años desde construcción', 'lastYear - buildYear', 'lastYear buildYear', 'años'],
+  ['corrosionNE', 'Corrosión sin espesor previo (NE)', '0.00625', '', 'in/año'],
+  ['corrosionShort', 'Velocidad de corrosión ST', '(previous - tm) / shortYears', 'previous tm shortYears', 'in/año'],
+  ['corrosionLong', 'Velocidad de corrosión LT', '(initial - tm) / longYears', 'initial tm longYears', 'in/año'],
+  ['corrosionUsed', 'Corrosión gobernante (tasas positivas)', 'max(ST, LT)', 'ST LT', 'in/año; tasa no disponible = 0'],
+  ['life', 'Tiempo de vida remanente', '(tm - required) / vc', 'tm required vc', 'años'],
+  ['nextDays', 'Días hasta próxima inspección', 'floor(min(max(0, life / 2), 5) * 365)', 'life', 'días desde última inspección'],
+  ['retireDays', 'Días hasta retiro probable', 'max(0, floor(life * 365))', 'life', 'días desde última inspección'],
+  ['compliance', 'Dictamen por espesor', 'gte(tm, required)', 'tm required', '1 = CUMPLE; 0 = NO CUMPLE'],
+  ['lifeAlert', 'Alerta por vida remanente', 'lt(life, 5)', 'life', '1 = Alerta; 0 = dictamen por espesor'],
+  ['nominalTarget', 'Objetivo para espesor nominal', 'average + 0.02', 'average', 'in; se busca el siguiente espesor del catálogo'],
+  ['structural', 'Espesor estructural automático', 'tableValue', 'tableValue', 'in; valor de tabla D.2a según NPS y presión'],
+  ['allowable', 'Esfuerzo permisible automático', 'catalogStress', 'catalogStress', 'psi; A105: 23300, A106/A234: 20000'],
+  ['kgToPsi', 'Presión kg/cm² a PSI', 'value * 14.2233', 'value', 'psi'],
+  ['psiToKg', 'Presión PSI a kg/cm²', 'value / 14.2233', 'value', 'kg/cm²'],
+  ['barToKg', 'Presión bar a kg/cm²', 'value * 1.01971621298', 'value', 'kg/cm²'],
+  ['kpaToKg', 'Presión kPa a kg/cm²', 'value * 0.01019716213', 'value', 'kg/cm²'],
+  ['mpaToKg', 'Presión MPa a kg/cm²', 'value * 10.1971621298', 'value', 'kg/cm²'],
+  ['cToF', 'Temperatura °C a °F', 'value * 9 / 5 + 32', 'value', '°F'],
+  ['fToC', 'Temperatura °F a °C', '(value - 32) * 5 / 9', 'value', '°C']
+].map(([id, label, expression, names, unit]) => Object.freeze({id,label,expression,variables:Object.freeze(names ? names.split(' ') : []),unit})));
+if (typeof module !== 'undefined') module.exports = formulaDefinitions;

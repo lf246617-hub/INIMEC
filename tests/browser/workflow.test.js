@@ -59,6 +59,9 @@ async function openApp({ offline = false, authRole = 'CAPTURISTA', signedIn = tr
       redeemInvitation: async data => {window.__ipcCalls.push({method:'redeemInvitation',data});return {activated:true};},
       listSessions: async () => [],
       revokeSession: async () => ({revoked:true}),
+      getFormulas: async () => JSON.parse(localStorage.getItem('__formulas') || 'null') || {...FormulaEngine.defaults},
+      saveFormulas: async values => { localStorage.setItem('__formulas',JSON.stringify(values)); return copy(values); },
+      setDefaultSigner: async ({id,enabled}) => {const person=people.get(id);if(enabled)for(const other of people.values())if(other.rol===person.rol)other.predeterminado=0;person.predeterminado=Number(enabled);return copy(person);},
       getExcelFolder: async () => localStorage.getItem('__excelFolder') || '',
       chooseExcelFolder: async () => { localStorage.setItem('__excelFolder','C:\\Reportes'); return 'C:\\Reportes'; },
       clearExcelFolder: async () => { localStorage.removeItem('__excelFolder'); return ''; },
@@ -120,22 +123,21 @@ async function screenshot(page, name, fullPage = true) {
 }
 
 async function openColumnFilter(page, table, label) {
-  const buttons = page.locator(`#${table} .column-filter-button`);
-  const index = await buttons.evaluateAll((buttons, label) => buttons.findIndex(b => b.dataset.columnLabel === label), label);
-  assert(index >= 0, 'Columna disponible: ' + label);
-  await buttons.nth(index).click();
-  return page.getByRole('dialog', {name:`Filtro: ${label}`, exact:true});
+  const toolbar = page.locator(`[data-filter-table="${table}"]`);
+  await toolbar.locator('[data-filter-field]').selectOption({label});
+  return toolbar;
 }
 async function filterColumnText(page, table, label, query) {
-  const popup = await openColumnFilter(page, table, label);
-  await popup.getByRole('searchbox').fill(query);
-  await popup.getByRole('button', {name:'Aplicar',exact:true}).click();
+  const toolbar = await openColumnFilter(page, table, label);
+  await toolbar.locator('[data-filter-query]').fill(query);
+  await toolbar.locator('[data-filter-query]').press('Enter');
 }
 async function filterColumnValue(page, table, label, value) {
-  const popup = await openColumnFilter(page, table, label);
-  await popup.getByLabel('Seleccionar todos los resultados', {exact:true}).uncheck();
-  await popup.getByLabel(value, {exact:true}).check();
-  await popup.getByRole('button', {name:'Aplicar',exact:true}).click();
+  const toolbar = await openColumnFilter(page, table, label);
+  if (!(await toolbar.locator('details').evaluate(el => el.open))) await toolbar.locator('summary').click();
+  await toolbar.getByLabel('Seleccionar todos',{exact:true}).uncheck();
+  await toolbar.getByLabel(value,{exact:true}).check();
+  await toolbar.locator('summary').click();
 }
 
 test('Flujo de reporte: captura, catálogo, cálculo, dictamen manual, vista final y reporte independiente', async () => {
@@ -1250,67 +1252,48 @@ test('Ediciones de años recalculan solamente su fila, equivalen al cálculo com
   } finally {await context.close();}
 });
 
-test('Autofiltros de encabezado en ambas tablas: selección múltiple, vacíos, cancelar y guardado completo', async () => {
-  const {page,context,errors}=await openApp({viewport:{width:900,height:760}});
+test('Filtros visibles: aplicación inmediata, chips, teclado, vacíos y persistencia sin cambiar cálculos', async () => {
+  const {page,context,errors}=await openApp({viewport:{width:1100,height:900}});
   try {
     await prepareExcelReport(page,3);
-    assert.equal(await page.locator('#b313FilterMaterial, #b313FilterVerdict, .b313-column-filters').count(),0);
-    assert.equal(await page.locator('#b313Table .column-filter-button').count(),26);
-    assert.equal(await page.locator('#catalogTable .column-filter-button').count(),4);
-    const original=await page.evaluate(()=>({draft:collectB313Draft(),results:baseCalculateB313().map(r=>[r.tb,r.vcS,r.vcL,r.life,r.pmpo,r.verdict])}));
-    let popup=await openColumnFilter(page,'b313Table','No.');
-    await popup.getByLabel('Seleccionar todos los resultados',{exact:true}).uncheck();
-    await popup.getByLabel('E-001',{exact:true}).check();
-    await popup.getByLabel('E-003',{exact:true}).check();
-    await popup.getByRole('button',{name:'Aplicar',exact:true}).click();
-    assert.equal(await page.locator('#b313Rows tr:visible').count(),2);
-    assert.equal(await page.locator('#b313Table .is-filtered').count(),1);
-    popup=await openColumnFilter(page,'b313Table','No.');
-    await popup.getByRole('searchbox').fill('inexistente');
-    await popup.getByRole('button',{name:'Cancelar',exact:true}).click();
-    assert.equal(await page.locator('#b313Rows tr:visible').count(),2);
-    popup=await openColumnFilter(page,'b313Table','No.');
-    assert.equal(await popup.getByLabel('E-001',{exact:true}).isChecked(),true);
-    assert.equal(await popup.getByLabel('E-002',{exact:true}).isChecked(),false);
-    await page.keyboard.press('Escape');
-    assert.equal(await page.locator('.column-filter-popup').count(),0);
-    assert.equal(await page.locator('#b313Table .column-filter-button').first().evaluate(b=>b===document.activeElement),true);
-    await page.click('#b313ResetFilters');
+    const original=await page.evaluate(()=>JSON.stringify(collectB313Draft().rows));
+    const toolbar=await openColumnFilter(page,'b313Table','No.');
+    await toolbar.locator('[data-filter-query]').fill('E-002');
+    await page.waitForFunction(()=>[...document.querySelectorAll('#b313Rows tr')].filter(row=>!row.hidden).length===1);
+    assert.equal(await toolbar.locator('.filter-chip').count(),1);
+    await toolbar.locator('[data-filter-query]').fill('NO EXISTE');
+    await toolbar.locator('[data-filter-query]').press('Enter');
+    assert.equal(await toolbar.locator('.filter-empty').isVisible(),true);
+    await toolbar.locator('[data-filter-query]').press('Escape');
+    assert.equal(await page.locator('#b313Rows tr:visible').count(),3);
+    await filterColumnValue(page,'b313Table','No.','E-002');
+    await page.evaluate(()=>showSection('inicio'));
+    await page.evaluate(()=>showSection('b313'));
+    assert.equal(await page.locator('#b313Rows tr:visible').count(),1);
+    await toolbar.locator('.filter-chip').click();
+    assert.equal(await page.locator('#b313Rows tr:visible').count(),3);
+    assert.equal(await page.evaluate(()=>JSON.stringify(collectB313Draft().rows)),original);
     for (const theme of ['light','dark']) {
       await chooseTheme(page,theme);
-      popup=await openColumnFilter(page,'b313Table','Año de construcción');
-      const rect=await popup.boundingBox();
-      assert(rect.x>=0 && rect.y>=0 && rect.x+rect.width<=900 && rect.y+rect.height<=760);
-      const colors=await renderedColors(popup.locator('.column-filter-title'));
-      assert(contrastRatio(colors.foreground,colors.background)>=4.5);
-      await screenshot(page,`filtro-columna-${theme}`,false);
-      await page.keyboard.press('Escape');
+      await page.evaluate(()=>showSection('b313'));
+      await page.locator('[data-filter-table="b313Table"]').scrollIntoViewIfNeeded();
+      await screenshot(page,`filtros-toolbar-${theme}`,false);
     }
-    const after=await page.evaluate(()=>({draft:collectB313Draft(),results:baseCalculateB313().map(r=>[r.tb,r.vcS,r.vcL,r.life,r.pmpo,r.verdict])}));
-    assert.deepEqual(after,original);
     await page.evaluate(async()=>{
-      showSection('catalogo'); await loadB313Catalog();
-      const body=document.querySelector('#catalogTable tbody'); body.replaceChildren();
-      for(const [no,name,nps,material] of [['E-1','Tubo',2,'Acero'],['E-2','tubo',2,''],['E-3','Codo',4,'Acero'],['E-4','Tubo',2,'Acero']]) body.append(catalogRow({no_elemento:no,elemento:name,diametro_nominal_pulg:nps,especificacion_material:material}));
+      showSection('catalogo');await loadB313Catalog();
+      const body=document.querySelector('#catalogTable tbody');body.replaceChildren();
+      for(const [no,name,nps,material] of [['E-1','Tubo',2,'Acero'],['E-2','tubo',2,''],['E-3','Codo',4,'Acero'],['E-4','Tubo',2,'Acero']])body.append(catalogRow({no_elemento:no,elemento:name,diametro_nominal_pulg:nps,especificacion_material:material}));
       updateCatalogCount();
     });
     await filterColumnValue(page,'catalogTable','Espec. de Material','(Vacías)');
     assert.equal(await page.locator('#catalogTable tbody tr:visible [data-field="no_elemento"]').inputValue(),'E-2');
     await page.click('#catalogResetFilters');
-    for(const [label,query] of [['No.','e-'],['Elemento','TuBo'],['D (Pulg.)','2'],['Espec. de Material','acer']]) await filterColumnText(page,'catalogTable',label,query);
+    for(const [label,query] of [['No.','e-'],['Elemento','TuBo'],['D (Pulg.)','2'],['Espec. de Material','acer']])await filterColumnText(page,'catalogTable',label,query);
     assert.equal(await page.locator('#catalogTable tbody tr:visible').count(),2);
-    assert.equal(await page.locator('#catalogTable .is-filtered').count(),4);
-    await page.locator('#catalogTable tbody tr:visible [data-field="elemento"]').first().focus();
-    await page.keyboard.press('Enter');
-    assert.equal(await page.evaluate(()=>document.activeElement.closest('tr').querySelector('[data-field="no_elemento"]').value),'E-4','Enter salta filas ocultas');
-    popup=await openColumnFilter(page,'catalogTable','Espec. de Material');
-    await popup.getByRole('button',{name:'Borrar filtro de esta columna',exact:true}).click();
-    assert.equal(await page.locator('#catalogTable tbody tr:visible').count(),3);
-    await page.click('#continueB313'); await expectSection(page,'b313');
-    const stored=await page.evaluate(()=>window.inimec.listReportB313Catalog(currentReportId));
-    assert.equal(stored.length,4,'Guardar incluye también las filas ocultas');
-    await page.evaluate(()=>resetEditor());
-    assert.equal(await page.locator('.column-filter-button.is-filtered').count(),0);
+    await page.locator('#catalogTable tbody tr:visible [data-field="elemento"]').first().focus();await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(()=>document.activeElement.closest('tr').querySelector('[data-field="no_elemento"]').value),'E-4');
+    await page.click('#continueB313');
+    assert.equal(await page.evaluate(()=>window.inimec.listReportB313Catalog(currentReportId).then(rows=>rows.length)),4);
     assert.deepEqual(errors,[]);
   } finally {await context.close();}
 });
@@ -1637,12 +1620,12 @@ test('Usuarios: búsqueda parcial por nombre y username, conservada al actualiza
    {id:3,name:'Marta Flores',username:'marta',email:'marta@example.test',role:'LECTURA'}
   ];showSection('usuarios');});
   await page.waitForSelector('[data-edit-user="3"]');
-  await page.fill('#userSearch','FLORES');assert.equal(await page.locator('[data-edit-user]').count(),2);
-  await page.evaluate(()=>loadUsers());assert.equal(await page.locator('[data-edit-user]').count(),2);
-  await page.fill('#userSearch','rador.0');assert.equal(await page.locator('[data-edit-user]').count(),1);
+  await page.fill('#userSearch','FLORES');await page.press('#userSearch','Enter');assert.equal(await page.locator('[data-edit-user]:visible').count(),2);
+  await page.evaluate(()=>loadUsers());assert.equal(await page.locator('[data-edit-user]:visible').count(),2);
+  await page.fill('#userSearch','rador.0');await page.press('#userSearch','Enter');assert.equal(await page.locator('[data-edit-user]:visible').count(),1);
   assert.match(await page.locator('#userRows').innerText(),/Roberto López/);
-  await page.fill('#userSearch','sin coincidencia');assert.match(await page.locator('#userRows').innerText(),/Sin coincidencias/);
-  await page.fill('#userSearch','');assert.equal(await page.locator('[data-edit-user]').count(),3);
+  await page.fill('#userSearch','sin coincidencia');await page.press('#userSearch','Enter');assert.equal(await page.locator('[data-filter-table="usersTable"] .filter-empty').isVisible(),true);
+  await page.fill('#userSearch','');await page.press('#userSearch','Enter');assert.equal(await page.locator('[data-edit-user]:visible').count(),3);
   await page.evaluate(()=>{window.inimecUser.role='LECTURA';applyPermissions();showSection('inicio');showSection('usuarios');});
   await expectSection(page,'inicio');assert.equal(await page.locator('#userSearch').isVisible(),false);
   assert.deepEqual(errors,[]);
@@ -1767,7 +1750,59 @@ test('Preferencia Excel, estrellas por rol y filtros de consulta conservan datos
     await page.click('#reportsResetFilters');
     await page.waitForFunction(() => [...document.querySelectorAll('#allReportRows tr')].filter(row=>!row.hidden).length === 2);
     assert.equal(await page.evaluate(() => window.inimec.listReports().then(rows=>rows.length)),2);
-    assert.equal(await page.locator('.column-filter-button svg circle').count() > 0, true);
+    assert.equal(await page.locator('[data-filter-field]').count(),5);
     assert.deepEqual(errors,[]);
   } finally {await context.close();}
+});
+
+test('Estrellas directas por rol, editor matemático explícito, validación, restauración y persistencia',async()=>{
+ const {page,context,errors}=await openApp({authRole:'ADMIN'});
+ try {
+  await page.evaluate(async()=>{
+   for(const [nombre,rol] of [['Ana','realizo'],['Beto','realizo'],['Celia','reviso']])await window.inimec.saveSignerPerson({nombre,rol,puesto:'Inspectora',empresa:'INIMEC'});
+   showSection('firmantes');await loadSignerCatalog();
+  });
+  await page.click('[data-default-person="1"]');
+  await page.waitForFunction(()=>document.querySelector('[data-default-person="1"]').getAttribute('aria-pressed')==='true');
+  await page.click('[data-default-person="2"]');
+  await page.waitForFunction(()=>document.querySelector('[data-default-person="2"]').getAttribute('aria-pressed')==='true');
+  assert.equal(await page.locator('[data-default-person="1"]').getAttribute('aria-pressed'),'false');
+  await page.click('[data-default-person="3"]');
+  await page.waitForFunction(()=>document.querySelector('[data-default-person="3"]').getAttribute('aria-pressed')==='true');
+  assert.equal(await page.locator('[data-default-person][aria-pressed="true"]').count(),2);
+  assert.equal(await page.locator('[data-default-person="2"]').textContent(),'');
+  await page.evaluate(()=>showSection('inicio'));
+  await prepareExcelReport(page,1);
+  const beforeTb = await page.evaluate(()=>baseCalculateB313()[0].tb);
+  await page.evaluate(()=>showSection('configuracion'));
+  assert.equal(await page.locator('[data-formula]').count(),0,'Editor poco usado se construye al abrir');
+  await page.click('#formulasSection summary');
+  await page.waitForSelector('#formula-tb');
+  const original=await page.locator('#formula-tb').inputValue();
+  await page.fill('#formula-tb','1 / (');
+  assert.equal(await page.locator('#saveFormulas').isDisabled(),true);
+  assert.equal(await page.locator('#formula-tb').getAttribute('aria-invalid'),'true');
+  await page.fill('#formula-tb','P * D / denTb * 2');
+  await page.fill('#formula-kgToPsi','value * 10');
+  assert.equal(await page.evaluate(()=>FormulaEngine.current.values.tb),original);
+  await page.click('#saveFormulas');
+  await page.waitForFunction(()=>FormulaEngine.current.values.tb.endsWith('* 2'));
+  assert.equal(await page.locator('#saveFormulas').isDisabled(),true);
+  const customTb = await page.evaluate(()=>baseCalculateB313()[0].tb);
+  assert.notEqual(customTb,beforeTb);
+  const reportId = await page.evaluate(()=>currentReportId);
+  await page.evaluate(async id=>{await openReport(id);},reportId);
+  assert.equal(await page.evaluate(()=>readPressurePsi()),await page.evaluate(()=>readPressureField('b313_pressure_kg')*10));
+  await page.reload();await page.waitForFunction(()=>!document.body.classList.contains('auth-locked'));
+  assert.equal(await page.evaluate(()=>FormulaEngine.current.values.tb),'P * D / denTb * 2');
+  await page.evaluate(()=>showSection('configuracion'));await page.click('#formulasSection summary');
+  page.once('dialog',dialog=>dialog.dismiss());await page.click('#restoreFormulas');
+  assert.equal(await page.locator('#formula-tb').inputValue(),'P * D / denTb * 2');
+  page.once('dialog',dialog=>dialog.accept());await page.click('#restoreFormulas');
+  assert.equal(await page.locator('#formula-tb').inputValue(),original);
+  assert.equal(await page.evaluate(()=>FormulaEngine.current.values.tb),'P * D / denTb * 2');
+  await page.click('#saveFormulas');await page.waitForFunction(()=>FormulaEngine.current.values.tb===FormulaEngine.defaults.tb);
+  await screenshot(page,'formulas-configuracion',false);
+  assert.deepEqual(errors,[]);
+ } finally {await context.close();}
 });

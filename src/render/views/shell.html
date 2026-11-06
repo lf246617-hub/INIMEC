@@ -16,16 +16,16 @@
 
       <form id="loginForm" hidden>
         <label>Usuario<input name="username" autocomplete="username" aria-describedby="loginMessage" required maxlength="80"></label>
-        <label>Contraseña<div class="password-field"><input id="loginPassword" aria-describedby="loginMessage" name="password" type="password" autocomplete="current-password" required maxlength="128"><button class="password-toggle" type="button" id="togglePassword" aria-controls="loginPassword" aria-label="Mostrar contraseña" aria-pressed="false" data-password-toggle><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="m3 3 18 18"/></svg></button></div></label>
+        <label>Contraseña<div class="password-field"><input id="loginPassword" aria-describedby="loginMessage" name="password" type="password" autocomplete="current-password" required maxlength="128"><button class="password-toggle" type="button" id="togglePassword" aria-controls="loginPassword" aria-label="Mostrar contraseña" aria-pressed="false" data-password-toggle><span data-icon="eye"></span></button></div></label>
         <p id="loginMessage" class="auth-feedback" role="status" aria-live="polite"></p>
         <button class="btn btn-primary" type="submit">Iniciar sesión</button>
         <div class="access-links"><button class="text-link" type="button" id="openInvitation">Activar con código</button><button class="text-link" type="button" id="openForgotPassword">Olvidé mi contraseña</button></div>
       </form>
       <form id="passwordForm" hidden>
         <h2>Cambiar contraseña</h2>
-        <label>Contraseña actual<div class="password-field"><input id="authPassword1" name="currentPassword" type="password" autocomplete="current-password" required maxlength="128"><button class="password-toggle" type="button" data-password-toggle aria-controls="authPassword1" aria-label="Mostrar contraseña" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="m3 3 18 18"/></svg></button></div></label>
-        <label>Nueva contraseña<div class="password-field"><input id="authPassword2" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="12" required><button class="password-toggle" type="button" data-password-toggle aria-controls="authPassword2" aria-label="Mostrar contraseña" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="m3 3 18 18"/></svg></button></div></label>
-        <label>Confirmar contraseña<div class="password-field"><input id="authPassword3" name="confirmation" type="password" autocomplete="new-password" minlength="8" maxlength="12" required><button class="password-toggle" type="button" data-password-toggle aria-controls="authPassword3" aria-label="Mostrar contraseña" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="m3 3 18 18"/></svg></button></div></label>
+        <label>Contraseña actual<div class="password-field"><input id="authPassword1" name="currentPassword" type="password" autocomplete="current-password" required maxlength="128"><button class="password-toggle" type="button" data-password-toggle aria-controls="authPassword1" aria-label="Mostrar contraseña" aria-pressed="false"><span data-icon="eye"></span></button></div></label>
+        <label>Nueva contraseña<div class="password-field"><input id="authPassword2" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="12" required><button class="password-toggle" type="button" data-password-toggle aria-controls="authPassword2" aria-label="Mostrar contraseña" aria-pressed="false"><span data-icon="eye"></span></button></div></label>
+        <label>Confirmar contraseña<div class="password-field"><input id="authPassword3" name="confirmation" type="password" autocomplete="new-password" minlength="8" maxlength="12" required><button class="password-toggle" type="button" data-password-toggle aria-controls="authPassword3" aria-label="Mostrar contraseña" aria-pressed="false"><span data-icon="eye"></span></button></div></label>
         <div class="form-actions"><button class="btn btn-secondary" type="button" id="cancelPasswordChange">Cancelar</button><button class="btn btn-primary" type="submit">Cambiar contraseña</button></div>
         <button class="btn btn-secondary" type="button" id="passwordLogout">Cerrar sesión</button>
       </form>
@@ -33,8 +33,8 @@
         <h2>Activar o recuperar acceso</h2>
         <label>Usuario<input name="username" autocomplete="username" maxlength="80" required></label>
         <label>Código del correo<input name="code" autocomplete="one-time-code" maxlength="40" required></label>
-        <label>Contraseña personal (8–12 caracteres)<div class="password-field"><input id="authPassword4" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="12" required><button class="password-toggle" type="button" data-password-toggle aria-controls="authPassword4" aria-label="Mostrar contraseña" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="m3 3 18 18"/></svg></button></div></label>
-        <label>Confirmar contraseña<div class="password-field"><input id="authPassword5" name="confirmation" type="password" autocomplete="new-password" minlength="8" maxlength="12" required><button class="password-toggle" type="button" data-password-toggle aria-controls="authPassword5" aria-label="Mostrar contraseña" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="m3 3 18 18"/></svg></button></div></label>
+        <label>Contraseña personal (8–12 caracteres)<div class="password-field"><input id="authPassword4" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="12" required><button class="password-toggle" type="button" data-password-toggle aria-controls="authPassword4" aria-label="Mostrar contraseña" aria-pressed="false"><span data-icon="eye"></span></button></div></label>
+        <label>Confirmar contraseña<div class="password-field"><input id="authPassword5" name="confirmation" type="password" autocomplete="new-password" minlength="8" maxlength="12" required><button class="password-toggle" type="button" data-password-toggle aria-controls="authPassword5" aria-label="Mostrar contraseña" aria-pressed="false"><span data-icon="eye"></span></button></div></label>
         <div class="form-actions"><button class="btn btn-secondary" type="button" id="cancelInvitation">Volver al login</button><button class="btn btn-primary" type="submit">Confirmar acceso</button></div>
       </form>
       <form id="forgotPasswordForm" hidden>
@@ -52,23 +52,24 @@
   <aside class="sidebar" id="appSidebar" aria-label="Módulos" aria-hidden="true">
     <div class="brand"><img class="official-logo brand-logo" src="../../../assets/branding/logo.png" alt="INIMEC"><div><b>INIMEC</b><small>INTEGRIDAD MECÁNICA</small></div></div>
     <div class="nav-label">ESPACIO DE TRABAJO</div>
-<button class="nav-item active" data-section="inicio"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10H3Z"/><path d="M9 20v-7h6v7"/></svg>Inicio</button>
-<button class="nav-item" data-section="firmantes"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 16 11-11 3 3L8 19l-5 2Z"/><path d="M13 21h8"/></svg>Firmantes</button>
-<button class="nav-item" data-section="usuarios" data-admin-only hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 4a4 4 0 0 1 0 8M18 15a5 5 0 0 1 3 5"/></svg>Usuarios</button>
-<button class="nav-item" data-section="ayuda"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4M12 17h.01"/></svg>Ayuda</button>
-<button class="nav-item" id="openSettings" data-section="configuracion"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></svg>Configuración</button>
-    <div class="sidebar-bottom"><small>v1.8.6</small></div>
+<button class="nav-item active" data-section="inicio"><span data-icon="home"></span>Inicio</button>
+<button class="nav-item" data-section="firmantes"><span data-icon="pen"></span>Firmantes</button>
+<button class="nav-item" data-section="usuarios" data-admin-only hidden><span data-icon="users"></span>Usuarios</button>
+<button class="nav-item" data-section="ayuda"><span data-icon="help"></span>Ayuda</button>
+<button class="nav-item" id="openSettings" data-section="configuracion"><span data-icon="sliders"></span>Configuración</button>
+    <div class="sidebar-bottom"><small>v1.9.0</small></div>
   </aside>
 
   <main class="main" id="mainContent" tabindex="-1">
     <header class="topbar" aria-label="Encabezado de la sección"><img class="official-logo header-logo" src="../../../assets/branding/logo.png" alt="INIMEC">
-      <button class="menu-toggle" id="toggleSidebar" type="button" aria-label="Abrir menú de módulos" aria-expanded="false" aria-controls="appSidebar"><span aria-hidden="true">☰</span><span>Menú</span></button>
-      <button type="button" class="btn btn-secondary step-back" id="contextBack" hidden>← Regresar</button>
+      <button class="menu-toggle" id="toggleSidebar" type="button" aria-label="Abrir menú de módulos" aria-expanded="false" aria-controls="appSidebar"><span data-icon="menu"></span><span>Menú</span></button>
+      <button type="button" class="btn btn-secondary step-back" id="contextBack" hidden><span data-icon="back"></span>Regresar</button>
       <div class="topbar-heading"><div class="eyebrow">INTEGRIDAD MECÁNICA / B31.3</div><h1 id="pageTitle" tabindex="-1">Panel principal</h1></div>
       <span id="reportBadge" class="draft-pill" role="status" hidden>Sin reporte seleccionado</span>
       <details class="user-menu"><summary><span id="activeUserName"></span><small id="activeUserRole"></small></summary><div><button id="openProfile" type="button">Configuración del perfil</button><button id="logoutButton" type="button">Cerrar sesión</button></div></details>
     </header>
     <dialog id="sessionsDialog"><h2>Sesiones activas</h2><div class="table-wrap"><table><thead><tr><th>Usuario</th><th>Equipo</th><th>Inicio</th><th>Acciones</th></tr></thead><tbody id="sessionRows"></tbody></table></div><button id="closeSessions" class="btn btn-secondary" type="button">Cerrar</button></dialog>
+    <p id="formulaRuntimeStatus" class="formula-runtime-error" role="status" hidden></p>
     <!-- SECTIONS_INJECT_HERE -->
 
 

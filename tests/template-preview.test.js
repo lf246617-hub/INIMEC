@@ -20,6 +20,9 @@ async function previewContext() {
     $$: () => []
   });
   for (const filename of [
+    'src/render/js/data/formula-defaults.js',
+    'src/render/js/domain/expression-parser.js',
+    'src/render/js/domain/formulas.js',
     'src/render/js/data/excel-template-preview.js',
     'src/render/js/modules/template-preview.js'
   ]) {

@@ -1,0 +1,13 @@
+#formulasSection { padding: 24px; }
+#formulasSection > p { color: var(--muted); font-size: 13px; max-width: 90ch; line-height: 1.6; }
+#formulasSection summary { cursor: pointer; font-weight: 600; }
+#formulaEditors { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,360px),1fr)); gap: 24px; }
+.formula-editor { display: grid; gap: 8px; align-content: start; }
+.formula-editor label { font-size: 13px; font-weight: 600; }
+.formula-editor input { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font: 14px Consolas,monospace; }
+.formula-editor small { font-size: 12px; color: var(--muted); }
+.formula-editor input[aria-invalid="true"] { border-color: var(--red); }
+.formula-editor .field-error { color: var(--red); }
+.formula-math { font-family: Cambria,serif; overflow-wrap: anywhere; }
+
+.formula-runtime-error { margin: 12px 0; padding: 12px 16px; color: var(--red); background: var(--red-bg); border-radius: 8px; overflow-wrap: anywhere; }

@@ -1,10 +1,14 @@
 [
+  "data/formula-defaults.js",
   "data/nominal-pipe-catalog.js",
   "data/structural-thickness.js",
   "data/template-header-fields.js",
   "data/excel-template-preview.js",
+  "domain/expression-parser.js",
+  "domain/formulas.js",
   "domain/pipe-properties.js",
   "domain/b313-calculation.js",
+  "ui/icons.js",
   "modules/core.js",
   "modules/calculos.b313.js",
   "modules/grid-navigation.js",
@@ -15,5 +19,6 @@
   "modules/report-controls.js",
   "modules/column-filters.js",
   "modules/report-export.js",
+  "modules/formula-settings.js",
   "modules/auth.js"
 ]

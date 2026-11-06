@@ -2,9 +2,7 @@ const fsDefault = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { fileURLToPath } = require('node:url');
-const {
-  createReportWorkbook: workbookDefault
-} = require('../export/excel-template');
+const workbookDefault = (...args) => require('../export/excel-template').createReportWorkbook(...args);
 
 function safeFileName(value) {
   let name = String(value || 'INIMEC-B31-3')
@@ -26,6 +24,7 @@ function registerExportHandlers({
   createReportWorkbook = workbookDefault,
   fs = fsDefault,
   getExportFolder = async () => '',
+  getFormulas = async () => require('../render/js/domain/formulas').defaults,
   authorize = async () => {}
 }) {
   const lastFiles = new Map();
@@ -77,7 +76,7 @@ function registerExportHandlers({
     busy.add(id);
     try {
       await authorize(payload.report?.id_reporte);
-      const buffer = await createReportWorkbook(payload);
+      const buffer = await createReportWorkbook({...payload, formulas:await getFormulas()});
       const owner = BrowserWindow.fromWebContents(event.sender);
       const folder = await getExportFolder();
       let xlsxPath;

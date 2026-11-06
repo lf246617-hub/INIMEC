@@ -29,7 +29,7 @@ function buildReportExportPayload() {
     nextDate: row.nextDate,
     retireDate: row.retireDate,
     pmpo: row.pmpo,
-    pmpoKg: row.pmpo / 14.2233,
+    pmpoKg: formulaValue('psiToKg', {value:row.pmpo}),
     verdict: row.verdict
   }));
   const signatures = reportSignatures();

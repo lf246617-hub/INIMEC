@@ -69,6 +69,9 @@ function reportSignatures() {
 function renderSignerSelectors() {
   for (const role of signerRoles) {
     const select = $(`[data-signer-role="${role}"]`);
+    const optionsKey = JSON.stringify([signerCatalog.filter(person => person.rol === role),selectedSigners[role] || '',selectedSigner(role)]);
+    if (select.dataset.optionsKey === optionsKey) { select.value = String(selectedSigners[role] || ''); continue; }
+    select.dataset.optionsKey = optionsKey;
     select.replaceChildren(new Option('Sin seleccionar', ''));
     for (const person of signerCatalog.filter(person => person.rol === role))
       select.add(
@@ -93,18 +96,38 @@ async function loadSignerCatalog() {
   const people = await window.inimec.listSignerCatalog();
   if (revision !== editorRevision || !window.inimecUser) return;
   signerCatalog = people;
-  $('#signerCatalogRows').innerHTML = signerCatalog
-    .map(
-      person =>
-        `<tr><td>${escapeHtml(person.nombre)}</td><td>${escapeHtml(person.puesto)}</td><td>${escapeHtml(person.empresa)}</td><td>${signerLabels[signerRoles.indexOf(person.rol)]}</td><td>${Number(person.predeterminado) === 1 ? 'Sí' : 'No'}</td><td><button type="button" class="btn btn-secondary" data-edit-person="${Number(person.id)}">Editar</button><button type="button" class="btn btn-secondary" data-delete-person="${Number(person.id)}">Eliminar</button></td></tr>`
-    )
-    .join('');
+  const body = $('#signerCatalogRows');
+  const existing = new Map([...body.children].map(row => [Number(row.dataset.personId), row]));
+  signerCatalog.forEach((person, index) => {
+    let row = existing.get(Number(person.id));
+    if (!row) {
+      row = document.createElement('tr'); row.dataset.personId = person.id;
+      row.innerHTML = '<td></td><td></td><td></td><td></td><td><button type="button" class="signer-star" data-default-person="'+Number(person.id)+'">'+iconMarkup('star')+'</button></td><td><button type="button" class="btn btn-secondary" data-edit-person="'+Number(person.id)+'">Editar</button><button type="button" class="btn btn-secondary" data-delete-person="'+Number(person.id)+'">Eliminar</button></td>';
+    }
+    const signature = JSON.stringify(person);
+    if (row.dataset.signature !== signature) {
+      [person.nombre,person.puesto,person.empresa,signerLabels[signerRoles.indexOf(person.rol)]].forEach((value,i) => {row.cells[i].textContent = value || '';});
+      const active = Number(person.predeterminado) === 1;
+      row.cells[4].dataset.filterValue = active ? 'Sí' : 'No';
+      const star = row.querySelector('[data-default-person]');
+      star.setAttribute('aria-pressed', String(active));
+      star.setAttribute('aria-label', `${active ? 'Firmante predeterminado' : 'Establecer como predeterminado'}: ${person.nombre}`);
+      star.title = active ? 'Firmante predeterminado' : 'Establecer como predeterminado';
+      row.dataset.signature = signature;
+    }
+    if (body.children[index] !== row) body.insertBefore(row, body.children[index] || null);
+    existing.delete(Number(person.id));
+  });
+  for (const row of existing.values()) row.remove();
+  if (typeof sheetFilters !== 'undefined') sheetFilters.get('firmantes')?.refresh();
   renderSignerSelectors();
 }
 function setDefaultSignerToggle(value) {
   const enabled = Number(value) === 1;
   $('#signerCatalogForm [name="predeterminado"]').value = enabled ? '1' : '0';
   $('#defaultSignerToggle').setAttribute('aria-pressed', String(enabled));
+  $('#defaultSignerToggle').setAttribute('aria-label', enabled ? 'Firmante predeterminado' : 'Establecer como predeterminado');
+  $('#defaultSignerToggle').title = $('#defaultSignerToggle').getAttribute('aria-label');
 }
 $('#defaultSignerToggle').addEventListener('click', () => {
   setDefaultSignerToggle($('#defaultSignerToggle').getAttribute('aria-pressed') === 'true' ? 0 : 1);
@@ -129,6 +152,19 @@ $('#cancelSignerEdit').addEventListener('click', () =>
   $('#signerCatalogForm').reset()
 );
 $('#signerCatalogRows').addEventListener('click', async event => {
+  const star = event.target.closest('[data-default-person]');
+  if (star) {
+    if (star.disabled) return;
+    star.disabled = true;
+    try {
+      await window.inimec.setDefaultSigner({id:Number(star.dataset.defaultPerson),enabled:star.getAttribute('aria-pressed') !== 'true'});
+      await loadSignerCatalog();
+      const editing = signerCatalog.find(person => person.id == $('#signerCatalogForm [name="id"]').value);
+      if (editing) setDefaultSignerToggle(editing.predeterminado);
+    } catch (error) { toast(error.message,true); }
+    finally {star.disabled = window.inimecUser?.role === 'LECTURA';}
+    return;
+  }
   const edit = event.target.closest('[data-edit-person]');
   if (edit) {
     const person = signerCatalog.find(person => person.id == edit.dataset.editPerson);

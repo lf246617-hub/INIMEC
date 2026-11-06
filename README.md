@@ -2,7 +2,7 @@
 
 Aplicación de escritorio Electron para capturar reportes de integridad mecánica,
 organizar elementos y consultar cálculos B31.3. Interfaz en español, temas claro y
-oscuro y exportación del reporte. Versión de mantenimiento: **1.8.6**.
+oscuro y exportación del reporte. Versión de mantenimiento: **1.9.0**.
 
 ## Desarrollo
 
@@ -203,3 +203,14 @@ Antes de usar los predeterminados, respaldar y aplicar una vez la migración
 [1.8.6](database/migracion_v1_8_6_firmantes_predeterminados.sql) sobre 1.8.4/1.8.5.
 La aplicación no aplica migraciones automáticamente. Consulta
 [alcance, actualización y pruebas](docs/CAMBIOS_1_8_6.md).
+
+
+## Interfaz y fórmulas editables 1.9.0
+
+Estrella directa por rol en Firmantes, filtros inmediatos con chips y teclado,
+iconos SVG locales y editor de expresiones en Configuración. ADMIN guarda fórmulas
+locales por equipo; todos los cálculos usan las expresiones guardadas. Restaurar
+prepara los originales y requiere guardar. Los resultados originales siguen
+verificados contra la regresión sin modificar su referencia.
+No hay dependencias ni migraciones nuevas desde 1.8.6. Consulta
+[alcance, supuestos y actualización](docs/CAMBIOS_1_9_0.md).

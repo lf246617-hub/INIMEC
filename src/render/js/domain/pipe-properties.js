@@ -17,8 +17,8 @@ function allowableStressByMaterial(material) {
     /\bA\s?234\s+GR\s+WPB\b/.test(normalized) ||
     /\bA\s?234\s+WPB\b/.test(normalized);
   const has105 = /\bA\s?105\b/.test(normalized);
-  if (has105 && !(has106 || has234)) return 23300;
-  if ((has106 || has234) && !has105) return 20000;
+  if (has105 && !(has106 || has234)) return formulaValue('allowable', {catalogStress:23300});
+  if ((has106 || has234) && !has105) return formulaValue('allowable', {catalogStress:20000});
   return null; // Sin coincidencia o especificación ambigua: no inventar S.
 }
 
@@ -54,7 +54,7 @@ function chooseNominalCandidate(nps, minimumThickness) {
 
 // Criterio original del proyecto: promedio actual + margen de 0.020 pulgadas.
 function nominalTargetFromCurrent(promedio) {
-  return Number(promedio) + 0.02;
+  return formulaValue('nominalTarget', {average:Number(promedio)});
 }
 
 function normalizeNps(value) {
@@ -102,7 +102,7 @@ function getStructuralThickness(nps, pressureKg) {
     };
   }
   return {
-    value: values[idx],
+    value: formulaValue('structural', {tableValue:values[idx]}),
     pressureClass: structuralPressureClasses[idx],
     nps: key
   };

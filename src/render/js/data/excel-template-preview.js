@@ -34,17 +34,19 @@ function headerValues(payload, page, total) {
     operation = {},
     parameters = {}
   } = payload;
+  const engine = typeof FormulaEngine !== 'undefined' ? FormulaEngine : formulaEngine;
+  const formulas = payload.formulas ? engine.create(payload.formulas) : engine.current;
   const temperature = number(operation.temperatura_operacion);
   const unit = String(operation.unidad_temperatura || 'C').toUpperCase();
   const celsius =
     temperature === null
       ? null
       : unit === 'F'
-        ? ((temperature - 32) * 5) / 9
+        ? formulas.evaluate('fToC', {value:temperature})
         : temperature;
   const fahrenheit = first(
     number(operation.temperatura_operacion_f),
-    celsius === null ? null : (celsius * 9) / 5 + 32
+    celsius === null ? null : formulas.evaluate('cToF', {value:celsius})
   );
   return [
     ['E8', report.numero_reporte, 'text'],

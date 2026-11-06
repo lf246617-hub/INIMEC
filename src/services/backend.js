@@ -17,6 +17,7 @@ const operations = {
   deleteB313Catalog: 'write',
   getB313Diameter: 'read',
   listSignerCatalog: 'read',
+  setDefaultSigner: 'write',
   saveSignerPerson: 'write',
   deleteSignerPerson: 'write'
 };

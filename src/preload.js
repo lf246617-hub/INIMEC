@@ -1,6 +1,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('inimec', {
+  getFormulas: () => ipcRenderer.invoke('formulas:get'),
+  saveFormulas: values => ipcRenderer.invoke('formulas:save', values),
   getExcelFolder: () => ipcRenderer.invoke('settings:excel-folder'),
   chooseExcelFolder: () => ipcRenderer.invoke('settings:choose-excel-folder'),
   clearExcelFolder: () => ipcRenderer.invoke('settings:clear-excel-folder'),
@@ -29,6 +31,7 @@ contextBridge.exposeInMainWorld('inimec', {
   listSessions: () => ipcRenderer.invoke('auth:listSessions'),
   revokeSession: data => ipcRenderer.invoke('auth:revokeSession', data),
   connectionInfo: () => ipcRenderer.invoke('auth:connection-info'),
+  setDefaultSigner: data => ipcRenderer.invoke('signers:default', data),
   listSignerCatalog: () => ipcRenderer.invoke('signers:list'),
   saveSignerPerson: person => ipcRenderer.invoke('signers:save', person),
   deleteSignerPerson: id => ipcRenderer.invoke('signers:delete', id),

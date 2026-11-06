@@ -340,6 +340,27 @@ async function saveSignerPerson(person) {
   finally { conn.release(); }
 }
 
+async function setDefaultSigner({id, enabled}) {
+  if (!Number.isSafeInteger(Number(id)) || Number(id) <= 0 || typeof enabled !== 'boolean')
+    throw new Error('Firmante o selección inválidos.');
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [people] = await conn.execute('SELECT id,rol FROM firmantes_catalogo WHERE id=? AND activo=1 FOR UPDATE', [Number(id)]);
+    if (!people.length) throw new Error('La persona ya no está disponible.');
+    if (enabled) await conn.execute('UPDATE firmantes_catalogo SET predeterminado=0 WHERE rol=? AND predeterminado=1', [people[0].rol]);
+    await conn.execute('UPDATE firmantes_catalogo SET predeterminado=? WHERE id=? AND activo=1', [Number(enabled),Number(id)]);
+    await conn.commit();
+    return {id:Number(id),predeterminado:Number(enabled)};
+  } catch (error) {
+    await conn.rollback();
+    if (['ER_DUP_ENTRY','ER_LOCK_DEADLOCK'].includes(error.code))
+      throw new Error('Otro cambio de firmantes ocurrió al guardar. Actualiza el catálogo y vuelve a intentar.');
+    throw error;
+  }
+  finally { conn.release(); }
+}
+module.exports.setDefaultSigner = setDefaultSigner;
 async function deleteSignerPerson(id) {
   await pool.execute('UPDATE firmantes_catalogo SET activo=0,predeterminado=0 WHERE id=?', [Number(id)]);
   return { deleted: true };
