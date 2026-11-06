@@ -62,12 +62,32 @@ else {
       );
       require('./ipc/report-handlers')(facade, secureIpc);
       require('./ipc/catalog-handlers')(facade, secureIpc);
+      const exportSettings = require('./services/export-settings').createExportSettings(app.getPath('userData'));
+      secureIpc.handle('settings:excel-folder', async () => {
+        await client.call('status');
+        return exportSettings.getFolder();
+      });
+      secureIpc.handle('settings:choose-excel-folder', async () => {
+        await client.call('status');
+        const choice = await dialog.showOpenDialog(win, {
+          title: 'Carpeta predeterminada para Excel',
+          properties: ['openDirectory', 'createDirectory']
+        });
+        await client.call('status');
+        if (choice.canceled || !choice.filePaths[0]) return null;
+        return exportSettings.setFolder(choice.filePaths[0]);
+      });
+      secureIpc.handle('settings:clear-excel-folder', async () => {
+        await client.call('status');
+        return exportSettings.setFolder('');
+      });
       exportState = require('./ipc/export-handlers').registerExportHandlers({
         ipcMain: secureIpc,
         dialog,
         BrowserWindow,
         app,
         shell,
+        getExportFolder: () => exportSettings.getFolder(),
         authorize: reportId => client.call('authorizeExport', [reportId])
       });
       secureIpc.handle('auth:restore', () => client.restore());

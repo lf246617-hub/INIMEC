@@ -77,7 +77,7 @@ async function exportCurrentReport() {
   $('#printReport').disabled = true;
   $('#openExcel').disabled = true;
   $('#exportStatus').textContent =
-    `Preparando ${payload.elements.length} elementos en ${Math.ceil(payload.elements.length / 15)} hojas. Selecciona dónde guardar el Excel…`;
+    `Preparando ${payload.elements.length} elementos en ${Math.ceil(payload.elements.length / 15)} hojas. Guardando Excel…`;
   try {
     const result = await window.inimec.exportReport(payload);
     if (revision !== editorRevision) return;

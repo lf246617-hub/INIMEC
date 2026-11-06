@@ -124,6 +124,7 @@ test('Lector agrega firmantes, pero no cambia ni elimina existentes; no administ
     'testConnection'
   ])
     await assert.rejects(backend.call(method, [5], 'valid'), /FORBIDDEN/);
+  await assert.rejects(backend.call('saveSignerPerson', [{nombre:'Otra',rol:'realizo',predeterminado:'1'}], 'valid'), /FORBIDDEN/);
   assert.equal(writes.length, 1);
 });
 

@@ -632,3 +632,20 @@ CREATE TABLE auth_invitaciones (
  FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario) ON DELETE CASCADE,
  INDEX idx_invitacion_usuario (id_usuario,estado)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Aplicar UNA VEZ después de 1.8.1/1.8.2, primero sobre una copia respaldada.
+-- Presencia de la aplicación; no prolonga actividad ni duración de la sesión.
+ALTER TABLE auth_sesiones ADD COLUMN presencia_ms BIGINT NOT NULL DEFAULT 0;
+
+-- Aplicar una vez sobre 1.8.3, primero en una copia respaldada.
+-- No asigna reportes históricos a un usuario sin evidencia de autoría.
+-- Se conserva el ID incluso si se elimina el acceso del creador.
+ALTER TABLE reportes ADD COLUMN autor_usuario_id BIGINT UNSIGNED NULL;
+
+-- Respaldar antes. Aplicar una vez después de 1.8.4. No elimina datos.
+USE reportes_b31_3;
+ALTER TABLE firmantes_catalogo
+  ADD COLUMN predeterminado TINYINT(1) NOT NULL DEFAULT 0,
+  ADD COLUMN rol_predeterminado VARCHAR(16)
+    GENERATED ALWAYS AS (CASE WHEN activo=1 AND predeterminado=1 THEN rol ELSE NULL END) STORED,
+  ADD UNIQUE KEY uq_firmante_predeterminado (rol_predeterminado);

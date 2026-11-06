@@ -1,6 +1,9 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('inimec', {
+  getExcelFolder: () => ipcRenderer.invoke('settings:excel-folder'),
+  chooseExcelFolder: () => ipcRenderer.invoke('settings:choose-excel-folder'),
+  clearExcelFolder: () => ipcRenderer.invoke('settings:clear-excel-folder'),
   saveProfile: data => ipcRenderer.invoke('auth:saveProfile', data),
   onAuthInvalid: callback => {
     const handler = (_event, message) => callback(message);

@@ -27,3 +27,21 @@ document.querySelector('#applySettings')?.addEventListener('click', () => {
 
 applyTheme(readSettings().theme || 'dark');
 themeSetting.value = readSettings().theme || 'dark';
+
+async function loadExportFolder() {
+  try { $('#excelFolder').value = await window.inimec.getExcelFolder(); }
+  catch (error) { $('#excelFolderStatus').textContent = error.message; }
+}
+for (const [id, method] of [['chooseExcelFolder', 'chooseExcelFolder'], ['clearExcelFolder', 'clearExcelFolder']]) {
+  document.getElementById(id).addEventListener('click', async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const folder = await window.inimec[method]();
+      if (folder === null) return;
+      $('#excelFolder').value = folder;
+      $('#excelFolderStatus').textContent = folder ? 'Carpeta guardada en este equipo.' : 'Se preguntará el destino al exportar.';
+    } catch (error) { $('#excelFolderStatus').textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+}

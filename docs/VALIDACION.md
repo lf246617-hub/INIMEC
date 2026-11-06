@@ -382,3 +382,14 @@ Las pruebas UI usan IPC simulado; las de persistencia usan MariaDB de ensayo.
 No se conectó a XAMPP/Synology del usuario ni se ejecutó SQL en su base. No hay
 migración nueva para 1.8.5. No se probó entrega real de correo o escritorio Windows
 como parte de esta actualización.
+
+
+## Entrega 1.8.6
+
+Verificados sintaxis, regresión original de cálculo sin cambios y 93 pruebas Node,
+además de 32 pruebas de interfaz con Chromium e IPC simulado. Cobertura nueva:
+carpeta local persistente, Excel directo, cancelación y reemplazo, autorización,
+estrella por rol, conservación de firmas históricas y filtros combinados.
+Los tests SQL usan un pool simulado; no se ejecutó la migración sobre MariaDB
+ni se modificó la base del usuario. Las preferencias y la escritura del Excel
+se verifican con archivos temporales reales. No se generó instalador Windows.

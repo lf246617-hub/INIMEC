@@ -88,6 +88,8 @@ function createBackend(auth, db) {
       if (publicUser(user).role !== 'LECTURA')
         await auth.validate(token, { permission: 'write' });
       if (method === 'saveSignerPerson') {
+        if (publicUser(user).role === 'LECTURA' && [true, 1, '1'].includes(args[0]?.predeterminado))
+          throw fail('FORBIDDEN', 'Solo Administrador y Capturista pueden cambiar firmantes predeterminados.');
         if (publicUser(user).role === 'LECTURA' && args[0]?.id)
           throw fail(
             'FORBIDDEN',
@@ -128,7 +130,7 @@ function createLocalBackend() {
 }
 function publicError(error) {
   if (['ER_NO_SUCH_TABLE', 'ER_BAD_FIELD_ERROR'].includes(error.code))
-    return 'Falta aplicar la migración correspondiente (autenticación 1.8.0, invitaciones 1.8.1, presencia 1.8.3 y autor de reporte 1.8.4). Solicita la actualización al administrador.';
+    return 'Falta aplicar la migración correspondiente (autenticación 1.8.0, invitaciones 1.8.1, presencia 1.8.3, autor de reporte 1.8.4 y firmantes predeterminados 1.8.6). Solicita la actualización al administrador.';
   if (error.code === 'ER_DUP_ENTRY')
     return 'El usuario o correo ya está registrado.';
   if (/ECONN|ETIMEDOUT|EHOST|ENOTFOUND|ER_ACCESS_DENIED/.test(error.code || ''))

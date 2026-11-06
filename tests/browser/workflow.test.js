@@ -59,9 +59,12 @@ async function openApp({ offline = false, authRole = 'CAPTURISTA', signedIn = tr
       redeemInvitation: async data => {window.__ipcCalls.push({method:'redeemInvitation',data});return {activated:true};},
       listSessions: async () => [],
       revokeSession: async () => ({revoked:true}),
+      getExcelFolder: async () => localStorage.getItem('__excelFolder') || '',
+      chooseExcelFolder: async () => { localStorage.setItem('__excelFolder','C:\\Reportes'); return 'C:\\Reportes'; },
+      clearExcelFolder: async () => { localStorage.removeItem('__excelFolder'); return ''; },
       connectionInfo: async () => ({mode:'MariaDB',server:'prueba'}),
       listSignerCatalog: async () => copy([...people.values()]),
-      saveSignerPerson: async person => { const id = Number(person.id) || nextPerson++; people.set(id, {...copy(person),id}); return {id}; },
+      saveSignerPerson: async person => { if(Number(person.predeterminado) === 1) for (const old of people.values()) if(old.rol === person.rol) old.predeterminado = 0; const id = Number(person.id) || nextPerson++; people.set(id, {...copy(person),id}); return {id}; },
       deleteSignerPerson: async id => { people.delete(Number(id)); return {deleted:true}; },
       testConnection: async () => { connected(); return { connected: true, database: 'prueba_simulada' }; },
       listReports: async () => { connected(); return [...reports.values()].map(data => data.report); },
@@ -1705,4 +1708,66 @@ test('Alerta por TVR bajo y sustitución de Pendiente, edición manual, guardado
   assert.equal(await page.evaluate(()=>buildReportExportPayload().elements[0].life),exact);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
+});
+
+test('Preferencia Excel, estrellas por rol y filtros de consulta conservan datos y selecciones históricas', async () => {
+  const {page,context,errors} = await openApp();
+  try {
+    await page.evaluate(() => showSection('configuracion'));
+    await page.click('#chooseExcelFolder');
+    assert.equal(await page.locator('#excelFolder').inputValue(), 'C:\\Reportes');
+    await page.reload();
+    await page.waitForFunction(() => !document.body.classList.contains('auth-locked'));
+    await page.evaluate(() => showSection('configuracion'));
+    await page.waitForFunction(() => document.querySelector('#excelFolder').value === 'C:\\Reportes');
+    await page.click('#clearExcelFolder');
+    assert.equal(await page.locator('#excelFolder').inputValue(), '');
+    await page.evaluate(() => showSection('firmantes'));
+    for (const [name,role,company] of [['Ana','realizo','INIMEC'],['Ana revisión','reviso','INIMEC'],['Beto','realizo','Otra']]) {
+      await page.fill('#signerCatalogForm [name="nombre"]',name);
+      await page.fill('#signerCatalogForm [name="empresa"]',company);
+      await page.selectOption('#signerCatalogForm [name="rol"]',role);
+      if (name === 'Ana') await page.click('#defaultSignerToggle');
+      await page.click('#signerCatalogForm button[type="submit"]');
+      await page.waitForFunction(name => [...document.querySelectorAll('#signerCatalogRows tr')].some(row => row.cells[0].textContent === name), name);
+    }
+    await page.fill('#signerSearch','aNA');
+    await filterColumnText(page,'signerCatalogTable','Rol','real');
+    await filterColumnText(page,'signerCatalogTable','Empresa','inimec');
+    await filterColumnValue(page,'signerCatalogTable','Predeterminado','Sí');
+    assert.equal(await page.locator('#signerCatalogRows tr:visible').count(),1);
+    await page.click('#signerResetFilters');
+    assert.equal(await page.locator('#signerCatalogRows tr:visible').count(),3);
+    await page.evaluate(async () => {resetEditor(); await signerDefaultsReady;});
+    assert.equal(await page.evaluate(() => selectedSigners.realizo),1);
+    await page.fill('#reportForm [name="numero_reporte"]','PREFERIDO-1');
+    await page.fill('#reportForm [name="cliente"]','Cliente A');
+    await page.evaluate(() => saveReportData());
+    const id = await page.evaluate(() => currentReportId);
+    await page.evaluate(() => showSection('firmantes'));
+    await page.click('[data-edit-person="3"]');
+    await page.click('#defaultSignerToggle');
+    await page.click('#signerCatalogForm button[type="submit"]');
+    await page.waitForFunction(() => signerCatalog.find(person => person.id === 3).predeterminado === '1');
+    await page.evaluate(async id => { await openReport(id); },id);
+    assert.equal(await page.evaluate(() => Number(selectedSigners.realizo)),1);
+    await page.evaluate(async () => {resetEditor();await signerDefaultsReady;});
+    assert.equal(await page.evaluate(() => selectedSigners.realizo),3);
+    await page.fill('#reportForm [name="numero_reporte"]','PREFERIDO-2');
+    await page.fill('#reportForm [name="cliente"]','Cliente B');
+    await page.evaluate(() => saveReportData());
+    await page.evaluate(async () => {showSection('consultar');await loadReports();});
+    assert.equal(await page.locator('#allReportRows tr:visible').count(),2);
+    await filterColumnText(page,'reportsTable','N.º DE REPORTE','preferido');
+    await filterColumnText(page,'reportsTable','CLIENTE','cliente a');
+    await filterColumnText(page,'reportsTable','ESTADO','borrador');
+    assert.equal(await page.locator('#allReportRows tr:visible').count(),1);
+    await page.evaluate(() => loadReports());
+    await page.waitForFunction(() => [...document.querySelectorAll('#allReportRows tr')].filter(row=>!row.hidden).length === 1);
+    await page.click('#reportsResetFilters');
+    await page.waitForFunction(() => [...document.querySelectorAll('#allReportRows tr')].filter(row=>!row.hidden).length === 2);
+    assert.equal(await page.evaluate(() => window.inimec.listReports().then(rows=>rows.length)),2);
+    assert.equal(await page.locator('.column-filter-button svg circle').count() > 0, true);
+    assert.deepEqual(errors,[]);
+  } finally {await context.close();}
 });

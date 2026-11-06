@@ -56,6 +56,7 @@ function applyPermissions() {
     '#catalogTable .row-delete,#b313Rows .row-delete,#elementsTable .row-delete,#b313Rows .b313-struct-toggle'
   ))
     el.disabled = readonly;
+  $('#defaultSignerToggle').disabled = user?.role === 'LECTURA';
   for (const el of $$('[data-edit-person],[data-delete-person]'))
     el.disabled = user?.role === 'LECTURA';
   if ($('#activeUserName').textContent !== (user?.name || ''))
@@ -116,6 +117,10 @@ function clearSensitiveState() {
   b313CatalogCache = [];
   signerCatalog = [];
   selectedSigners = {};
+  signerDefaultsReady = Promise.resolve();
+  $('#signerSearch').value = '';
+  $('#excelFolder').value = '';
+  $('#excelFolderStatus').textContent = '';
   b313UndoStack.length = 0;
   for (const selector of [
     '#b313Rows',

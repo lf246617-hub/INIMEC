@@ -308,23 +308,40 @@ module.exports = { testConnection, listReports, getReport, saveReport, getElemen
 
 const signerRolesDb = ['realizo','reviso','aprobo','recibe'];
 async function listSignerCatalog() {
-  const [rows] = await pool.execute('SELECT id,nombre,puesto,empresa,rol FROM firmantes_catalogo WHERE activo=1 ORDER BY nombre,id');
+  const [rows] = await pool.execute('SELECT id,nombre,puesto,empresa,rol,predeterminado FROM firmantes_catalogo WHERE activo=1 ORDER BY nombre,id');
   return rows;
 }
 async function saveSignerPerson(person) {
   if (!person || !signerRolesDb.includes(person.rol)) throw new Error('Rol de firmante inválido.');
   const values = ['nombre','puesto','empresa'].map(key => String(person[key] || '').trim());
   if (!values[0] || values.some(value => value.length > 200)) throw new Error('Indica un nombre y usa como máximo 200 caracteres por campo.');
-  if (person.id) {
-    const [result] = await pool.execute('UPDATE firmantes_catalogo SET nombre=?,puesto=?,empresa=?,rol=? WHERE id=? AND activo=1', [...values,person.rol,Number(person.id)]);
-    if (!result.affectedRows) throw new Error('La persona ya no está disponible.');
-    return { id: Number(person.id) };
+  const preferred = [true, 1, '1'].includes(person.predeterminado) ? 1 : 0;
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    if (preferred)
+      await conn.execute('UPDATE firmantes_catalogo SET predeterminado=0 WHERE rol=? AND predeterminado=1', [person.rol]);
+    let id = Number(person.id);
+    if (person.id) {
+      const [result] = await conn.execute('UPDATE firmantes_catalogo SET nombre=?,puesto=?,empresa=?,rol=?,predeterminado=? WHERE id=? AND activo=1', [...values,person.rol,preferred,id]);
+      if (!result.affectedRows) throw new Error('La persona ya no está disponible.');
+    } else {
+      const [result] = await conn.execute('INSERT INTO firmantes_catalogo (nombre,puesto,empresa,rol,predeterminado) VALUES (?,?,?,?,?)', [...values,person.rol,preferred]);
+      id = result.insertId;
+    }
+    await conn.commit();
+    return { id };
+  } catch (error) {
+    await conn.rollback();
+    if (['ER_DUP_ENTRY', 'ER_LOCK_DEADLOCK'].includes(error.code))
+      throw new Error('Otro cambio de firmantes ocurrió al guardar. Actualiza el catálogo y vuelve a intentar.');
+    throw error;
   }
-  const [result] = await pool.execute('INSERT INTO firmantes_catalogo (nombre,puesto,empresa,rol) VALUES (?,?,?,?)', [...values,person.rol]);
-  return { id: result.insertId };
+  finally { conn.release(); }
 }
+
 async function deleteSignerPerson(id) {
-  await pool.execute('UPDATE firmantes_catalogo SET activo=0 WHERE id=?', [Number(id)]);
+  await pool.execute('UPDATE firmantes_catalogo SET activo=0,predeterminado=0 WHERE id=?', [Number(id)]);
   return { deleted: true };
 }
 async function resolveReportSigners(conn, record, id) {

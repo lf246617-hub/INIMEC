@@ -6,9 +6,11 @@ const filterText = value =>
     .toLocaleLowerCase('es');
 let closeColumnFilter = () => {};
 
-function createColumnFilters(tableId, dataColumns, counterId, clearId) {
+function createColumnFilters(tableId, dataColumns, counterId, clearId, searchId = null, searchColumn = 0) {
   const table = document.getElementById(tableId);
   const body = table.tBodies[0];
+  const searchInput = searchId ? document.getElementById(searchId) : null;
+  const dataRows = () => [...body.rows].filter(row => row.cells.length > Math.max(...dataColumns));
   const filters = new Map();
   const buttons = new Map();
   const valueAt = (row, index) => {
@@ -19,6 +21,7 @@ function createColumnFilters(tableId, dataColumns, counterId, clearId) {
     return String(control ? control.value : cell?.textContent || '').trim();
   };
   const matches = (row, except = -1) =>
+    (!searchInput || filterText(valueAt(row, searchColumn)).includes(filterText(searchInput.value))) &&
     [...filters].every(([index, filter]) => {
       if (index === except) return true;
       const value = filterText(valueAt(row, index));
@@ -28,7 +31,7 @@ function createColumnFilters(tableId, dataColumns, counterId, clearId) {
       );
     });
   function refresh() {
-    const rows = [...body.rows];
+    const rows = dataRows();
     for (const row of rows) row.hidden = !matches(row);
     document.getElementById(counterId).textContent =
       `${rows.filter(row => !row.hidden).length} de ${rows.length} visibles`;
@@ -45,15 +48,15 @@ function createColumnFilters(tableId, dataColumns, counterId, clearId) {
   function reset() {
     closeColumnFilter();
     filters.clear();
+    if (searchInput) searchInput.value = '';
     refresh();
   }
   function open(index, button) {
     closeColumnFilter();
     const original = filters.get(index);
     let selected = original?.values ? new Set(original.values) : null;
-    // Los valores disponibles respetan las otras columnas, como los autofiltros de Excel.
     const values = new Map();
-    for (const row of body.rows) {
+    for (const row of dataRows()) {
       if (matches(row, index))
         values.set(filterText(valueAt(row, index)), valueAt(row, index));
     }
@@ -198,7 +201,7 @@ function createColumnFilters(tableId, dataColumns, counterId, clearId) {
     button.setAttribute('aria-haspopup', 'dialog');
     button.setAttribute('aria-expanded', 'false');
     button.innerHTML =
-      '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12L9.5 8v4l-3 1V8z"/></svg><span aria-hidden="true">▾</span>';
+      '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h6m4 0h6M2 10h2m4 0h10M2 15h10m4 0h2"/><circle cx="10" cy="5" r="2"/><circle cx="6" cy="10" r="2"/><circle cx="14" cy="15" r="2"/></svg>';
     button.addEventListener('click', () => {
       if (button.getAttribute('aria-expanded') === 'true') closeColumnFilter();
       else open(index, button);
@@ -206,6 +209,7 @@ function createColumnFilters(tableId, dataColumns, counterId, clearId) {
     heading.append(button);
     buttons.set(index, button);
   }
+  searchInput?.addEventListener('input', refresh);
   body.addEventListener('input', refresh);
   body.addEventListener('change', refresh);
   new MutationObserver(refresh).observe(body, {
@@ -247,3 +251,10 @@ function matchesB313ColumnFilters(row) {
 function resetColumnFilters() {
   for (const filter of sheetFilters.values()) filter.reset();
 }
+
+sheetFilters.set('firmantes', createColumnFilters('signerCatalogTable', [0, 1, 2, 3, 4], 'signerVisibleCount', 'signerResetFilters', 'signerSearch'));
+sheetFilters.set('consultar', createColumnFilters('reportsTable', [0, 1, 2, 3, 4, 5], 'reportsVisibleCount', 'reportsResetFilters'));
+$('#reportsResetFilters').addEventListener('click', () => {
+  $('#searchReports').value = '';
+  loadReports();
+});

@@ -72,7 +72,7 @@ navegador el área original `A1:Z59`, usando el modelo local extraído del OOXML
 medidas, combinaciones, estilos e imágenes. La vista repite el formato para cada
 grupo de 15 elementos; no necesita abrir una suite de Office.
 
-`src/ipc/export-handlers.js` valida el origen, ofrece el diálogo de destino y
+`src/ipc/export-handlers.js` valida el origen, usa la carpeta local configurada (o el diálogo de destino) y
 guarda únicamente el Excel sin dar al renderer acceso arbitrario al disco. La
 apertura posterior se limita al `.xlsx` que se acaba de generar.
 
@@ -104,3 +104,11 @@ controla login, rol visual y actividad humana, sin ser la fuente de autorizació
 Los temporizadores de estado no actualizan actividad. La reapertura rota el token
 sin extender los límites. Logout elimina datos de pantalla y la selección de
 archivos exportados. La exportación revalida antes de escribir tras el diálogo.
+
+
+## Preferencias y firmantes 1.8.6
+
+`services/export-settings.js` conserva exclusivamente la carpeta de Excel en
+userData, accesible por IPC autenticado y elegida mediante diálogo nativo.
+`firmantes_catalogo.predeterminado` es global; un índice sobre el rol generado
+impide dos predeterminados activos del mismo rol. La migración es manual.

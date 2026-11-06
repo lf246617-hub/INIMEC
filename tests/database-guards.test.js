@@ -136,14 +136,16 @@ test('Guardar y abrir firmantes conserva las doce columnas por reporte con pará
 
 test('Catálogo global valida rol, usa parámetros y retira personas sin borrar reportes', async () => {
   const calls = [];
-  const db = databaseWithPool({
+  const conn = {
+    beginTransaction: async () => {}, commit: async () => {}, rollback: async () => {}, release: () => {},
     execute: async (sql, values) => {
       calls.push({ sql, values });
       return sql.startsWith('SELECT')
         ? [[{ id: 3, nombre: 'Ana', rol: 'realizo' }]]
         : [{ insertId: 3, affectedRows: 1 }];
     }
-  });
+  };
+  const db = databaseWithPool({ ...conn, getConnection: async () => conn });
   await assert.rejects(
     db.saveSignerPerson({ nombre: 'Ana', rol: 'otro' }),
     /Rol/
@@ -289,4 +291,32 @@ test('Guardar selección valida el rol y conserva la firma histórica aunque cam
     /no está disponible para ese rol/
   );
   assert.equal(rolledBack, true);
+});
+
+
+test('Cambiar un predeterminado es transaccional y un error revierte el reemplazo del rol', async () => {
+  const calls = [];
+  let fail = false;
+  const conn = {
+    beginTransaction: async () => calls.push('begin'),
+    commit: async () => calls.push('commit'),
+    rollback: async () => calls.push('rollback'),
+    release: () => calls.push('release'),
+    execute: async (sql, values) => {
+      calls.push({sql, values});
+      if (fail && sql.startsWith('INSERT')) throw new Error('duplicate');
+      return [{affectedRows: 1, insertId: 8}];
+    }
+  };
+  const db = databaseWithPool({getConnection: async () => conn});
+  assert.equal((await db.saveSignerPerson({nombre:'Ana',rol:'realizo',predeterminado:'1'})).id,8);
+  assert.match(calls[1].sql, /SET predeterminado=0 WHERE rol=\?/);
+  assert.equal(calls[1].values[0], 'realizo');
+  assert.equal(calls[2].values[4], 1);
+  assert.deepEqual(calls.slice(-2), ['commit','release']);
+  calls.length = 0;
+  fail = true;
+  await assert.rejects(db.saveSignerPerson({nombre:'Ana',rol:'realizo',predeterminado:1}), /duplicate/);
+  assert.deepEqual(calls.slice(-2), ['rollback','release']);
+  assert.equal(calls.includes('commit'), false);
 });

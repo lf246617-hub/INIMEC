@@ -196,3 +196,51 @@ test('Cerrar sesión limpia el acceso al archivo generado',async()=>{
   await assert.rejects(service.openExportedFile(event,'xlsx'),/No hay un archivo/);
  });
 });
+
+test('Carpeta configurada guarda directamente; reemplazar requiere confirmación y cancelar conserva el archivo', async () => {
+  let folder;
+  await fixture(async ({directory, service, event, calls, choices}) => {
+    folder = directory;
+    const target = path.join(directory, 'INI-001.xlsx');
+    assert.equal((await service.exportReport(event, request)).xlsxPath, target);
+    assert.equal(calls.dialogs.length, 0);
+    await fs.writeFile(target, 'Anterior');
+    choices.response = 0;
+    assert.deepEqual(await service.exportReport(event, request), {canceled:true});
+    assert.equal(await fs.readFile(target, 'utf8'), 'Anterior');
+    choices.response = 1;
+    await service.exportReport(event, request);
+    assert.equal(await fs.readFile(target,'utf8'), 'Excel editable de prueba');
+    assert.equal(calls.confirmations.length, 2);
+  }, {getExportFolder:async () => folder});
+});
+
+test('Destino configurado no acepta ruta del renderer ni omite autorización; una carpeta ausente no usa otro destino', async () => {
+  let folder;
+  let permitted = true;
+  await fixture(async ({directory, service, event, calls}) => {
+    folder = directory;
+    const result = await service.exportReport(event, {...request, exportFolder:'/otro', xlsxPath:'/otro.xlsx'});
+    assert.equal(result.xlsxPath, path.join(directory, 'INI-001.xlsx'));
+    permitted = false;
+    await assert.rejects(service.exportReport(event, request), /AUTH_EXPIRED/);
+    permitted = true;
+    folder = path.join(directory,'inexistente');
+    await assert.rejects(service.exportReport(event, request), /ENOENT|disponible/);
+    assert.equal(calls.dialogs.length, 0);
+  }, {getExportFolder:async () => folder, authorize:async () => {if(!permitted)throw new Error('AUTH_EXPIRED');}});
+});
+
+test('Preferencia de carpeta persiste al reabrir el servicio y permite volver al diálogo', async () => {
+  const {createExportSettings} = require('../src/services/export-settings');
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(),'inimec-settings-'));
+  try {
+    const settings = createExportSettings(path.join(directory,'profile'));
+    assert.equal(await settings.getFolder(), '');
+    await settings.setFolder(directory);
+    assert.equal(await createExportSettings(path.join(directory,'profile')).getFolder(),directory);
+    await assert.rejects(settings.setFolder('relativa'), /absoluta/);
+    await settings.setFolder('');
+    assert.equal(await settings.getFolder(), '');
+  } finally { await fs.rm(directory,{recursive:true,force:true}); }
+});

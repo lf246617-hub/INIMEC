@@ -3,6 +3,7 @@ const signerLabels = ['REALIZÓ', 'REVISÓ', 'APROBÓ', 'RECIBE'];
 let signerCatalog = [];
 let selectedSigners = {};
 let signatureSaveQueue = Promise.resolve();
+let signerDefaultsReady = Promise.resolve();
 function selectedSigner(role) {
   const id = Number(selectedSigners[role]);
   if (!id) return null;
@@ -31,8 +32,19 @@ function collectSigners() {
 function resetSigners() {
   selectedSigners = {};
   renderSignerSelectors();
+  if (!window.inimecUser) { signerDefaultsReady = Promise.resolve(); return; }
+  const revision = editorRevision;
+  signerDefaultsReady = loadSignerCatalog().then(() => {
+    if (revision !== editorRevision || currentReportId) return;
+    selectedSigners = Object.fromEntries(signerRoles.map(role => [role,
+      signerCatalog.find(person => person.rol === role && Number(person.predeterminado) === 1)?.id || ''
+    ]));
+    renderSignerSelectors();
+  });
+  signerDefaultsReady.catch(error => toast(error.message, true));
 }
 function hydrateSigners() {
+  signerDefaultsReady = Promise.resolve();
   selectedSigners = Object.fromEntries(
     signerRoles.map(role => [role, reportRecord[`firmante_${role}_id`] || ''])
   );
@@ -77,16 +89,30 @@ function renderSignerSelectors() {
   }
 }
 async function loadSignerCatalog() {
-  signerCatalog = await window.inimec.listSignerCatalog();
+  const revision = editorRevision;
+  const people = await window.inimec.listSignerCatalog();
+  if (revision !== editorRevision || !window.inimecUser) return;
+  signerCatalog = people;
   $('#signerCatalogRows').innerHTML = signerCatalog
     .map(
       person =>
-        `<tr><td>${escapeHtml(person.nombre)}</td><td>${escapeHtml(person.puesto)}</td><td>${escapeHtml(person.empresa)}</td><td>${signerLabels[signerRoles.indexOf(person.rol)]}</td><td><button type="button" class="btn btn-secondary" data-edit-person="${Number(person.id)}">Editar</button><button type="button" class="btn btn-secondary" data-delete-person="${Number(person.id)}">Eliminar</button></td></tr>`
+        `<tr><td>${escapeHtml(person.nombre)}</td><td>${escapeHtml(person.puesto)}</td><td>${escapeHtml(person.empresa)}</td><td>${signerLabels[signerRoles.indexOf(person.rol)]}</td><td>${Number(person.predeterminado) === 1 ? 'Sí' : 'No'}</td><td><button type="button" class="btn btn-secondary" data-edit-person="${Number(person.id)}">Editar</button><button type="button" class="btn btn-secondary" data-delete-person="${Number(person.id)}">Eliminar</button></td></tr>`
     )
     .join('');
   renderSignerSelectors();
 }
-$('#signerCatalogForm').addEventListener('reset',()=>{ $('#signerCatalogForm [name="id"]').value = ''; });
+function setDefaultSignerToggle(value) {
+  const enabled = Number(value) === 1;
+  $('#signerCatalogForm [name="predeterminado"]').value = enabled ? '1' : '0';
+  $('#defaultSignerToggle').setAttribute('aria-pressed', String(enabled));
+}
+$('#defaultSignerToggle').addEventListener('click', () => {
+  setDefaultSignerToggle($('#defaultSignerToggle').getAttribute('aria-pressed') === 'true' ? 0 : 1);
+});
+$('#signerCatalogForm').addEventListener('reset', () => {
+  $('#signerCatalogForm [name="id"]').value = '';
+  setDefaultSignerToggle(0);
+});
 $('#signerCatalogForm').addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -105,10 +131,9 @@ $('#cancelSignerEdit').addEventListener('click', () =>
 $('#signerCatalogRows').addEventListener('click', async event => {
   const edit = event.target.closest('[data-edit-person]');
   if (edit) {
-    setForm(
-      $('#signerCatalogForm'),
-      signerCatalog.find(person => person.id == edit.dataset.editPerson)
-    );
+    const person = signerCatalog.find(person => person.id == edit.dataset.editPerson);
+    setForm($('#signerCatalogForm'), person);
+    setDefaultSignerToggle(person.predeterminado);
     return;
   }
   const remove = event.target.closest('[data-delete-person]');

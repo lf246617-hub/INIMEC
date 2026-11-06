@@ -1,9 +1,9 @@
-/* Autofiltros en encabezados, compartidos por Elementos y Cálculos. */
-.column-filter-button { display: inline-flex; align-items: center; justify-content: center; gap: 2px; vertical-align: middle; margin-left: 7px; padding: 4px; min-width: 30px; min-height: 28px; border: 1px solid var(--line); border-radius: 4px; background: var(--card); color: var(--muted); cursor: pointer; }
-.column-filter-button svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+/* Filtros compartidos de presentación. */
+.column-filter-button { display: inline-flex; align-items: center; justify-content: center; gap: 2px; vertical-align: middle; margin-left: 7px; padding: 4px; min-width: 30px; min-height: 28px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--muted); cursor: pointer; }
+.column-filter-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .column-filter-button:hover, .column-filter-button[aria-expanded="true"] { background: var(--surface-hover); color: var(--ink); }
 .column-filter-button.is-filtered { background: var(--accent-soft); color: var(--blue); border-color: var(--blue); }
-.column-filter-button.is-filtered svg { fill: currentColor; }
+.column-filter-button.is-filtered svg { stroke-width: 2; }
 .column-filter-popup { position: fixed; z-index: 2000; width: min(320px, calc(100vw - 16px)); max-height: calc(100vh - 16px); display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); box-shadow: 0 8px 30px rgb(0 0 0 / 25%); overflow: auto; }
 .column-filter-title { font-size: 13px; }
 .column-filter-popup input[type="search"] { width: 100%; min-height: 38px; padding: 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); }
@@ -14,3 +14,8 @@
 .column-filter-actions { display: flex; justify-content: flex-end; gap: 8px; }
 #catalogVisibleCount { color: var(--muted); font-size: 12px; margin-inline: 12px; }
 @media print { .column-filter-popup, .column-filter-button { display: none !important; } }
+
+.signer-star { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; }
+.signer-star svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.signer-star[aria-pressed="true"] { color: var(--blue); border-color: currentColor; }
+.signer-star[aria-pressed="true"] svg { fill: currentColor; }

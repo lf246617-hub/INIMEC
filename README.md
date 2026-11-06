@@ -2,7 +2,7 @@
 
 Aplicación de escritorio Electron para capturar reportes de integridad mecánica,
 organizar elementos y consultar cálculos B31.3. Interfaz en español, temas claro y
-oscuro y exportación del reporte. Versión de mantenimiento: **1.8.5**.
+oscuro y exportación del reporte. Versión de mantenimiento: **1.8.6**.
 
 ## Desarrollo
 
@@ -190,3 +190,16 @@ prefijo E- al agregar elementos. Dictamen Alerta predeterminado para TVR < 5,
 con edición manual conservada. Excel y previsualización muestran >10 cuando
 TVR supera 10; los cálculos mantienen sus valores completos. No requiere SQL
 nuevo desde 1.8.4. Consulta [cambios y actualización](docs/CAMBIOS_1_8_5.md).
+
+
+## Exportación, firmantes y filtros 1.8.6
+
+Configuración permite elegir una carpeta local para guardar Excel directamente.
+Firmantes añade estrella de predeterminado por rol, búsqueda por nombre y filtros.
+Consultar reportes incorpora filtros combinables y todos los filtros usan un
+icono de controles deslizantes. Ayuda explica los nuevos comportamientos.
+Se elimina únicamente la variante `prueba/`; el proyecto principal conserva login.
+Antes de usar los predeterminados, respaldar y aplicar una vez la migración
+[1.8.6](database/migracion_v1_8_6_firmantes_predeterminados.sql) sobre 1.8.4/1.8.5.
+La aplicación no aplica migraciones automáticamente. Consulta
+[alcance, actualización y pruebas](docs/CAMBIOS_1_8_6.md).

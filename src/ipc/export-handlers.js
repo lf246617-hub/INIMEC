@@ -25,6 +25,7 @@ function registerExportHandlers({
   shell,
   createReportWorkbook = workbookDefault,
   fs = fsDefault,
+  getExportFolder = async () => '',
   authorize = async () => {}
 }) {
   const lastFiles = new Map();
@@ -78,17 +79,30 @@ function registerExportHandlers({
       await authorize(payload.report?.id_reporte);
       const buffer = await createReportWorkbook(payload);
       const owner = BrowserWindow.fromWebContents(event.sender);
-      const choice = await dialog.showSaveDialog(owner, {
-        title: 'Guardar Excel editable',
-        defaultPath: path.join(
-          app.getPath('documents'),
-          safeFileName(payload.report?.numero_reporte) + '.xlsx'
-        ),
-        filters: [{ name: 'Libro Excel editable', extensions: ['xlsx'] }],
-        properties: ['createDirectory', 'showOverwriteConfirmation']
-      });
-      if (choice.canceled || !choice.filePath) return { canceled: true };
-      let xlsxPath = choice.filePath;
+      const folder = await getExportFolder();
+      let xlsxPath;
+      if (folder) {
+        const available = path.isAbsolute(folder) && await fs.stat(folder).then(stat => stat.isDirectory(), () => false);
+        if (!available) throw new Error('La carpeta de Excel no está disponible. Revísala en Configuración.');
+        xlsxPath = path.join(folder, safeFileName(payload.report?.numero_reporte) + '.xlsx');
+        if (await exists(xlsxPath)) {
+          const answer = await dialog.showMessageBox(owner, {
+            type: 'question', title: 'Reemplazar Excel',
+            message: `Ya existe ${path.basename(xlsxPath)}. ¿Deseas reemplazarlo?`,
+            buttons: ['Cancelar', 'Reemplazar'], defaultId: 0, cancelId: 0
+          });
+          if (answer.response !== 1) return { canceled: true };
+        }
+      } else {
+        const choice = await dialog.showSaveDialog(owner, {
+          title: 'Guardar Excel editable',
+          defaultPath: path.join(app.getPath('documents'), safeFileName(payload.report?.numero_reporte) + '.xlsx'),
+          filters: [{ name: 'Libro Excel editable', extensions: ['xlsx'] }],
+          properties: ['createDirectory', 'showOverwriteConfirmation']
+        });
+        if (choice.canceled || !choice.filePath) return { canceled: true };
+        xlsxPath = choice.filePath;
+      }
       if (!path.extname(xlsxPath)) xlsxPath += '.xlsx';
       if (
         !path.isAbsolute(xlsxPath) ||
