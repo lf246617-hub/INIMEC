@@ -1,0 +1,9 @@
+{
+  "database/actualizar_catalogo_b313.sql": "72d5a4e2666ee80fd1a4eb5ab58f37b4f1884a5bae33011bc3dbd88a47afbcaf",
+  "database/actualizar_tabla_me.sql": "18b49585b08bf8f52fc78db76d159cddd920025ca5b771c43ff6fe1f25526e42",
+  "database/migracion_v1_2_7_7_ne.sql": "2779ecef064b781fe44aad8641046f1890a9e59361b3ab1a113502d48903d133",
+  "database/migracion_v1_2_8_0_promedio_espesor.sql": "5da070ba9c6c63719a7c296facb576fdc19ded1d36950838d3650004572d3eec",
+  "database/migracion_v1_2_9_2_4_catalogo_segura.sql": "9b54bdb15899abd70f57240b276ab54b40190078f183d8c7959460ddc7885d13",
+  "database/migracion_v1_2_9_2_9_reportes_independientes.sql": "8e8c8dbf016992fdd31f144826be5b9dec9aef61d5baa355661e42566b990765",
+  "database/reportes_b31_3.sql": "35cca6540e740a574695b41ae6457357cda980b030fffaf43f571f3f069d3790"
+}

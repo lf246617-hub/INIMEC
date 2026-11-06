@@ -1,0 +1,16 @@
+/* Autofiltros en encabezados, compartidos por Elementos y Cálculos. */
+.column-filter-button { display: inline-flex; align-items: center; justify-content: center; gap: 2px; vertical-align: middle; margin-left: 7px; padding: 4px; min-width: 30px; min-height: 28px; border: 1px solid var(--line); border-radius: 4px; background: var(--card); color: var(--muted); cursor: pointer; }
+.column-filter-button svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.column-filter-button:hover, .column-filter-button[aria-expanded="true"] { background: var(--surface-hover); color: var(--ink); }
+.column-filter-button.is-filtered { background: var(--accent-soft); color: var(--blue); border-color: var(--blue); }
+.column-filter-button.is-filtered svg { fill: currentColor; }
+.column-filter-popup { position: fixed; z-index: 2000; width: min(320px, calc(100vw - 16px)); max-height: calc(100vh - 16px); display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); box-shadow: 0 8px 30px rgb(0 0 0 / 25%); overflow: auto; }
+.column-filter-title { font-size: 13px; }
+.column-filter-popup input[type="search"] { width: 100%; min-height: 38px; padding: 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); }
+.column-filter-option { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 13px; color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
+.column-filter-option input[type="checkbox"] { flex: 0 0 16px; width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: var(--blue); }
+.column-filter-values { max-height: 210px; min-height: 32px; overflow: auto; border-block: 1px solid var(--line); padding-block: 4px; }
+.column-filter-clear { text-align: left; padding: 4px 0; background: transparent; border: 0; color: var(--blue); cursor: pointer; }
+.column-filter-actions { display: flex; justify-content: flex-end; gap: 8px; }
+#catalogVisibleCount { color: var(--muted); font-size: 12px; margin-inline: 12px; }
+@media print { .column-filter-popup, .column-filter-button { display: none !important; } }

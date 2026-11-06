@@ -1,0 +1,34 @@
+    <section class="section" id="section-b313" aria-labelledby="heading-b313">
+      <ol class="workflow-steps" aria-label="Progreso del reporte">
+        <li><span aria-hidden="true">01</span>Datos generales</li>
+        <li><span aria-hidden="true">02</span>Elementos</li>
+        <li aria-current="step"><span aria-hidden="true">03</span>Cálculos</li>
+        <li><span aria-hidden="true">04</span>Reporte final</li>
+      </ol>
+
+      <div class="section-intro"><div><span class="eyebrow">EVALUACIÓN</span><h2 id="heading-b313">Plantilla de cálculo B31.3</h2></div><span class="step">PASO 3 DE 5</span></div>
+
+      <div class="panel form-panel" id="b313GeneralPanel">
+        <div class="panel-heading"><div><h3>Datos generales para el cálculo</h3><p>E y los años pueden ajustarse por elemento en la tabla.</p></div></div>
+        <div class="form-grid">
+          <label>Presión máxima de operación (kg/cm²)<input id="b313_pressure_kg" type="number" step="any" min="0"></label>
+          <label>Presión máxima de operación (psi)<input id="b313_pressure_psi" type="number" step="0.01" min="0"></label>
+          <label>Año de inspección previa<input id="b313_prev_date" type="number" min="1900" max="2100" step="1" placeholder="AAAA"></label>
+          <label>Fecha de inspección última<input id="b313_last_date" type="date"></label>
+          <label>Año de construcción<input id="b313_build_date" type="number" min="1900" max="2100" step="1" placeholder="AAAA"></label>
+<label>Factor de junta E<input id="b313_e_default" type="number" step="any" value="1"></label>
+          <label>Factor W<input id="b313_w_default" type="number" step="any" value="1"></label>
+          <label>Coeficiente Y<input id="b313_y_default" type="number" step="any" value="0.4"></label>
+        </div>
+      </div>
+      <div class="panel" id="b313SummaryPanel"><div class="panel-heading"><div><h3>Resumen de cálculos</h3></div></div><div id="b313Summary" class="calc-summary"><span>Calcula los elementos para mostrar el resumen.</span></div></div>
+      <div class="panel" id="b313ElementsPanel">
+        <div class="panel-heading"><div><h3>Elementos y resultados</h3></div><span id="b313Count" class="draft-pill">0 elementos</span></div>
+        <div class="form-actions"><button class="btn btn-primary" id="b313AddRow">＋ Agregar elemento</button><button class="btn btn-secondary" id="b313Save">✓ Guardar cálculos</button><span id="b313SaveStatus" class="save-hint"></span><button type="button" class="btn btn-secondary" id="b313ResetFilters">Limpiar todos los filtros</button><span id="b313VisibleCount" class="b313-visible-count" role="status" aria-live="polite"></span></div>
+        <div class="table-wrap b313-table-wrap" tabindex="0" role="region" aria-label="Tabla de cálculo B31.3, desplazamiento horizontal"><table id="b313Table"><thead><tr>
+          <th title="Orden automático por número">Acciones</th><th>No.</th><th>ELEMENTO</th><th>D (NPS, pulg.)</th><th>Dext. (Pulg.)</th><th>Nivel</th><th>Espec. De Material</th><th>S permisible (psi)</th><th>E</th><th>Espesor promedio actual (in)</th><th>Espesor nominal (in)</th><th>Espesor anterior (in)</th><th>Espesor Req. Por presión interna tb (in)</th><th>Espesor Minimo Estructural te (in)</th><th>Espesor Minimo de alerta ta (in)</th><th>Espesor Minimo actual tm (in)</th><th>Técnica con la que se encontró el "tm"</th><th>Velocidad de Corrosión (in/año) ST</th><th>Velocidad de Corrosión (in/año) LT</th><th>TVR (años)</th><th>Fecha de Próxima Inspección</th><th>Fecha de Retiro Probable</th><th>PMPO (lbs/plg²)</th><th>PMPO (kg/cm²)</th><th>DICTAMEN</th><th>Año de inspección previa</th><th>Año de construcción</th>
+        </tr></thead><tbody id="b313Rows"></tbody></table></div>
+        <div class="form-actions calc-footer"><details class="secondary-menu"><summary>Más opciones</summary><div class="secondary-menu-content"><button class="btn btn-secondary" id="b313Undo" type="button">Deshacer eliminación</button><button class="btn btn-secondary" id="b313Export" type="button">Exportar CSV</button><button class="btn btn-danger" id="b313Clear" type="button">Limpiar tabla</button></div></details><button class="btn btn-primary" id="b313Finish">Siguiente: firmantes →</button></div>
+      </div>
+      <div class="panel form-panel" id="signatureSelection" tabindex="-1"><div class="panel-heading"><h3>Firmantes del reporte</h3></div><div class="form-grid"><label>REALIZÓ<select data-signer-role="realizo"><option value="">Sin seleccionar</option></select></label><label>REVISÓ<select data-signer-role="reviso"><option value="">Sin seleccionar</option></select></label><label>APROBÓ<select data-signer-role="aprobo"><option value="">Sin seleccionar</option></select></label><label>RECIBE<select data-signer-role="recibe"><option value="">Sin seleccionar</option></select></label></div><div class="form-actions"><button class="btn btn-secondary" type="button" id="signersBack">← Elementos y resultados</button><button class="btn btn-primary" type="button" id="signersNext">Generar reporte →</button></div></div>
+    </section>

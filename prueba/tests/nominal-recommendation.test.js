@@ -1,0 +1,17 @@
+const fs=require('fs');
+const vm=require('vm');
+const assert=require('assert');
+const path=require('path');
+const {loadDomainContext,readRendererSource}=require('./helpers/renderer-source');
+const src=readRendererSource();
+const context=loadDomainContext();
+assert.strictEqual(context.chooseNominalCandidate('4',0.22).wall_in,0.237,'Debe recomendar el primer espesor de catálogo >= 0.22 in para NPS 4');
+assert.strictEqual(context.chooseNominalCandidate('NPS 4',0.337).wall_in,0.337,'Debe aceptar coincidencia exacta');
+assert.strictEqual(context.chooseNominalCandidate('4',0.9),null,'No debe inventar un espesor mayor al catálogo disponible');
+assert.strictEqual(context.nominalTargetFromCurrent(0.1),0.12000000000000001,'El objetivo nominal debe ser 0.020 in mayor que el promedio actual');
+assert(src.includes('nominalTargetFromCurrent(current)'), 'La recomendación debe depender del promedio actual');
+assert(src.includes('[data-key="average"]'), 'La recomendación debe leer la columna de promedio actual');
+assert(!fs.readFileSync(path.join(__dirname,'../src/render/js/modules/calculos.b313.js'),'utf8').includes('[data-key="schedule"]'), 'La columna Schedule debe eliminarse del módulo B31.3');
+assert.strictEqual(context.nominalTargetFromCurrent('0.25'),0.27,'El criterio nominal debe sumar 0.020 in al promedio actual');
+assert(src.includes('ASME B36.10M-2004, Tabla 1'), 'Falta referencia al catálogo dimensional ASME');
+console.log('OK: recomendación de nominal por catálogo, coincidencia exacta, límite de catálogo y referencias de cálculo.');
