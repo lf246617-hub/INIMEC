@@ -5,6 +5,7 @@ const operations = {
   getReport: 'read',
   getElements: 'read',
   saveReport: 'write',
+  updateReportWorkflow: 'write',
   deleteReport: 'write',
   saveElements: 'write',
   saveB313Averages: 'write',
@@ -39,6 +40,7 @@ const authOperations = new Set([
   'revokeSession'
 ]);
 const reportWrites = new Set([
+  'updateReportWorkflow',
   'saveReport',
   'deleteReport',
   'saveElements',
@@ -131,7 +133,7 @@ function createLocalBackend() {
 }
 function publicError(error) {
   if (['ER_NO_SUCH_TABLE', 'ER_BAD_FIELD_ERROR'].includes(error.code))
-    return 'Falta aplicar la migración correspondiente (autenticación 1.8.0, invitaciones 1.8.1, presencia 1.8.3, autor de reporte 1.8.4 y firmantes predeterminados 1.8.6). Solicita la actualización al administrador.';
+    return 'Falta aplicar la migración correspondiente (autenticación 1.8.0, invitaciones 1.8.1, presencia 1.8.3, autor de reporte 1.8.4 y firmantes predeterminados 1.8.6 y estados 1.9.1). Solicita la actualización al administrador.';
   if (error.code === 'ER_DUP_ENTRY')
     return 'El usuario o correo ya está registrado.';
   if (/ECONN|ETIMEDOUT|EHOST|ENOTFOUND|ER_ACCESS_DENIED/.test(error.code || ''))

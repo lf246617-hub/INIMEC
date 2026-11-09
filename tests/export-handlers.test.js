@@ -244,3 +244,33 @@ test('Preferencia de carpeta persiste al reabrir el servicio y permite volver al
     assert.equal(await settings.getFolder(), '');
   } finally { await fs.rm(directory,{recursive:true,force:true}); }
 });
+
+test('Aprobación se registra solo después de guardar Excel; cancelar o fallar no aprueba',async()=>{
+  const recorded=[];let xlsx;
+  const payload={...request,report:{...request.report,id_reporte:42}};
+  const afterExport=async id=>{assert.equal(await fs.readFile(xlsx,'utf8'),'Excel editable de prueba');recorded.push(id);return {estado:'APROBADO',estado_manual:0,paso_alcanzado:5};};
+  await fixture(async({service,event,choices,xlsxPath})=>{
+    xlsx=xlsxPath;choices.save={canceled:true};
+    await service.exportReport(event,payload);assert.deepEqual(recorded,[]);
+    choices.save={canceled:false,filePath:xlsxPath};
+    const result=await service.exportReport(event,payload);
+    assert.equal(result.workflow.estado,'APROBADO');assert.deepEqual(recorded,[42]);
+  },{afterExport});
+  await fixture(async({service,event})=>{
+    await assert.rejects(service.exportReport(event,payload),/No se pudo escribir/);
+    assert.deepEqual(recorded,[42]);
+  },{afterExport,fs:{...fs,rename:async()=>{throw new Error('No se pudo escribir');}}});
+  await fixture(async({service,event})=>{
+    await assert.rejects(service.exportReport(event,payload),/FORBIDDEN/);
+    assert.deepEqual(recorded,[42]);
+  },{afterExport,authorize:async()=>{throw new Error('FORBIDDEN');}});
+});
+test('Si falla actualizar el estado, se conserva el Excel escrito y se devuelve un aviso preciso',async()=>{
+  await fixture(async({service,event,xlsxPath})=>{
+    const result=await service.exportReport(event,request);
+    assert.equal(result.canceled,false);assert.equal(result.xlsxPath,xlsxPath);
+    assert.match(result.workflowError,/Excel guardado.*no se pudo actualizar el estado/);
+    assert.equal(result.workflow,undefined);
+    assert.equal(await fs.readFile(xlsxPath,'utf8'),'Excel editable de prueba');
+  },{afterExport:async()=>{throw new Error('Servidor no disponible');}});
+});

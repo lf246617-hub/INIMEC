@@ -11,7 +11,7 @@ async function testConnection() {
 async function listReports(term = '') {
   const like = `%${term}%`;
   const [rows] = await pool.execute(
-    `SELECT id_reporte, numero_reporte, udc, cliente, obra, fecha_reporte, estado, autor_usuario_id
+    `SELECT id_reporte, numero_reporte, udc, cliente, obra, fecha_reporte, estado, estado_manual, paso_alcanzado, autor_usuario_id
      FROM reportes
      WHERE numero_reporte LIKE ? OR udc LIKE ? OR cliente LIKE ? OR obra LIKE ?
      ORDER BY actualizado_en DESC LIMIT 200`,
@@ -39,6 +39,13 @@ async function saveReport(data) {
     const o = data.operation || {};
     let id = Number(r.id_reporte) || 0;
 
+    let workflow = {estado:'BORRADOR',estado_manual:0,paso_alcanzado:2};
+    if (id) {
+      const [states] = await conn.execute('SELECT estado,estado_manual,paso_alcanzado FROM reportes WHERE id_reporte=? FOR UPDATE', [id]);
+      if (!states.length) throw new Error('Reporte no encontrado.');
+      workflow = states[0];
+    }
+    r.estado = workflow.estado;
     await resolveReportSigners(conn, r, id);
     const reportFields = [
       'numero_reporte','udc','obra','cliente','contrato_numero','orden_servicio',
@@ -93,7 +100,7 @@ async function saveReport(data) {
     }
 
     await conn.commit();
-    return { id, numero_reporte: r.numero_reporte, autor_usuario_id: r.autor_usuario_id, signers: Object.fromEntries(reportFields.filter(key => key.startsWith('firmante_')).map(key => [key,r[key] ?? null])) };
+    return { id, workflow, numero_reporte: r.numero_reporte, autor_usuario_id: r.autor_usuario_id, signers: Object.fromEntries(reportFields.filter(key => key.startsWith('firmante_')).map(key => [key,r[key] ?? null])) };
   } catch (err) {
     await conn.rollback();
     throw err;
@@ -161,8 +168,24 @@ async function saveB313Averages(payload) {
 }
 
 async function deleteReport(id) {
-  await pool.execute('DELETE FROM reportes WHERE id_reporte = ?', [id]);
+  const [result] = await pool.execute('DELETE FROM reportes WHERE id_reporte = ?', [id]);
+  if (!result.affectedRows) throw new Error('El reporte ya no está disponible.');
   return { deleted: true };
+}
+
+async function updateReportWorkflow({reportId, event, status}) {
+  if (!Number.isSafeInteger(Number(reportId)) || Number(reportId) <= 0) throw new Error('Reporte inválido.');
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [rows] = await conn.execute('SELECT estado,estado_manual,paso_alcanzado FROM reportes WHERE id_reporte=? FOR UPDATE', [Number(reportId)]);
+    if (!rows.length) throw new Error('Reporte no encontrado.');
+    const workflow = require('../services/report-workflow').nextReportWorkflow(rows[0],event,status);
+    await conn.execute('UPDATE reportes SET estado=?,estado_manual=?,paso_alcanzado=? WHERE id_reporte=?', [workflow.estado,workflow.estado_manual,workflow.paso_alcanzado,Number(reportId)]);
+    await conn.commit();
+    return workflow;
+  } catch (error) {await conn.rollback();throw error;}
+  finally {conn.release();}
 }
 
 // Validación de esquema de solo lectura. La aplicación nunca aplica migraciones.
@@ -304,7 +327,7 @@ async function saveReportB313Draft({reportId, draft}) {
   return { saved: true };
 }
 
-module.exports = { testConnection, listReports, getReport, saveReport, getElements, saveElements, saveB313Averages, deleteReport, listB313Catalog, saveB313Catalog, deleteB313Catalog, getB313Diameter, listReportB313Catalog, saveReportB313Catalog, getReportB313Draft, saveReportB313Draft };
+module.exports = { updateReportWorkflow, testConnection, listReports, getReport, saveReport, getElements, saveElements, saveB313Averages, deleteReport, listB313Catalog, saveB313Catalog, deleteB313Catalog, getB313Diameter, listReportB313Catalog, saveReportB313Catalog, getReportB313Draft, saveReportB313Draft };
 
 const signerRolesDb = ['realizo','reviso','aprobo','recibe'];
 async function listSignerCatalog() {

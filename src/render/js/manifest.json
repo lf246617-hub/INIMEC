@@ -20,5 +20,6 @@
   "modules/column-filters.js",
   "modules/report-export.js",
   "modules/formula-settings.js",
+  "modules/report-workflow.js",
   "modules/auth.js"
 ]

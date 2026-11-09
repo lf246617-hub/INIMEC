@@ -174,6 +174,7 @@ function showSection(name) {
   if (signatureStep) requestAnimationFrame(() => $('#signatureSelection').scrollIntoView({ behavior: 'smooth' }));
   if (name === 'configuracion') loadExportFolder();
   if (name === 'usuarios') loadUsers().catch(e => toast(e.message,true));
+  if (name === 'b313' || name === 'preview') markCalculationsReached();
   if (name === 'preview') refreshPreview();
   if (name === 'consultar') loadReports();
   if (name === 'inicio') loadReports();
@@ -306,6 +307,7 @@ async function saveReportData() {
   const revision = editorRevision;
   try {
     await signerDefaultsReady;
+    await (reportWorkflowQueues.get(Number(currentReportId)) || Promise.resolve());
     if (revision !== editorRevision) return false;
     const data = {
       report: {
@@ -318,7 +320,7 @@ async function saveReportData() {
     const result = await window.inimec.saveReport(data);
     if (revision !== editorRevision) return false;
     currentReportId = result.id;
-    reportRecord = { ...data.report, ...result.signers, id_reporte: result.id, autor_usuario_id: result.autor_usuario_id };
+    reportRecord = { ...data.report, ...result.signers, ...result.workflow, id_reporte: result.id, autor_usuario_id: result.autor_usuario_id };
     applyPermissions();
     $('#id_reporte').value = currentReportId;
     $('#reportBadge').textContent = `Reporte: ${result.numero_reporte}`;
@@ -472,7 +474,7 @@ function statusBadge(status) {
       : status === 'BORRADOR'
         ? 'state-borrador'
         : '';
-  return `<span class="state ${cls}">${escapeHtml((status || 'BORRADOR').replaceAll('_', ' '))}</span>`;
+  return `<span class="state ${cls}">${escapeHtml(reportStateLabel(status))}</span>`;
 }
 function renderReportRow(r, recent = false) {
   const tr = document.createElement('tr');
@@ -492,7 +494,18 @@ function renderReportRow(r, recent = false) {
     tr.appendChild(td);
   });
   const state = document.createElement('td');
-  state.innerHTML = statusBadge(r.estado);
+  const stateSelect = document.createElement('select');
+  stateSelect.className = 'report-state-select';
+  stateSelect.dataset.reportState = r.id_reporte;
+  stateSelect.setAttribute('aria-label',`Estado del reporte ${r.numero_reporte}`);
+  stateSelect.title = Number(r.estado_manual) === 1 ? 'Estado manual' : 'Estado automático';
+  for (const code of ['BORRADOR','EN_REVISION','APROBADO']) stateSelect.add(new Option(reportStateLabel(code),code));
+  if (r.estado && !['BORRADOR','EN_REVISION','APROBADO'].includes(r.estado)) stateSelect.add(new Option(reportStateLabel(r.estado),r.estado));
+  stateSelect.add(new Option('Usar estado automático','AUTO'));
+  stateSelect.value = r.estado || 'BORRADOR';
+  stateSelect.disabled = !canManageReport(r);
+  state.dataset.filterValue = reportStateLabel(r.estado);
+  state.append(stateSelect);
   tr.appendChild(state);
   const action = document.createElement('td');
   const btn = document.createElement('button');
@@ -500,6 +513,11 @@ function renderReportRow(r, recent = false) {
   btn.textContent = 'Abrir';
   btn.addEventListener('click', () => openReport(r.id_reporte));
   action.appendChild(btn);
+  const remove = document.createElement('button');
+  remove.type = 'button';remove.className = 'row-action report-delete';remove.textContent = 'Eliminar';
+  remove.dataset.deleteReport = r.id_reporte;remove.disabled = !canManageReport(r);
+  remove.setAttribute('aria-label',`Eliminar reporte ${r.numero_reporte}`);
+  action.append(remove);
   tr.appendChild(action);
   return tr;
 }

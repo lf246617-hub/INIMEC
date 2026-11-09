@@ -75,9 +75,22 @@ async function openApp({ offline = false, authRole = 'CAPTURISTA', signedIn = tr
         connected();
         const id = Number(data.report.id_reporte) || nextId++;
         const owner = reports.get(id)?.report.autor_usuario_id || user.id;
-        reports.set(id, copy({ ...data, report: { ...data.report, id_reporte: id, autor_usuario_id: owner } }));
+        const previous = reports.get(id)?.report;
+        const workflow = previous ? {estado:previous.estado,estado_manual:previous.estado_manual,paso_alcanzado:previous.paso_alcanzado} : {estado:'BORRADOR',estado_manual:0,paso_alcanzado:2};
+        reports.set(id, copy({ ...data, report: { ...data.report, ...workflow, id_reporte: id, autor_usuario_id: owner } }));
         window.__ipcCalls.push({ method: 'saveReport', id, data: copy(data) });
-        return { id, numero_reporte: data.report.numero_reporte, autor_usuario_id:owner };
+        return { id, workflow, numero_reporte: data.report.numero_reporte, autor_usuario_id:owner };
+      },
+      deleteReport: async id => {connected();reports.delete(Number(id));catalogs.delete(Number(id));drafts.delete(Number(id));window.__ipcCalls.push({method:'deleteReport',id});return {deleted:true};},
+      updateReportWorkflow: async ({reportId,event,status}) => {
+        connected();const report=reports.get(Number(reportId)).report;
+        if(event==='calculations')report.paso_alcanzado=Math.max(report.paso_alcanzado,3);
+        if(event==='exported'){report.paso_alcanzado=5;report.estado_manual=0;}
+        if(event==='manual'){report.estado=status;report.estado_manual=1;}
+        if(event==='automatic')report.estado_manual=0;
+        if(!report.estado_manual)report.estado=report.paso_alcanzado>=5?'APROBADO':report.paso_alcanzado>=3?'EN_REVISION':'BORRADOR';
+        window.__ipcCalls.push({method:'updateReportWorkflow',reportId,event,status});
+        return {estado:report.estado,estado_manual:report.estado_manual,paso_alcanzado:report.paso_alcanzado};
       },
       getReport: async id => copy(reports.get(Number(id)) || null),
       getElements: async () => [],
@@ -100,7 +113,9 @@ async function openApp({ offline = false, authRole = 'CAPTURISTA', signedIn = tr
       exportReport: async payload => {
         window.__ipcCalls.push({ method: 'exportReport', payload: copy(payload) });
         if (window.__exportFailure) throw new Error('Falló la exportación de prueba');
-        return window.__exportResult || { canceled: false, xlsxPath: '/prueba/reporte.xlsx' };
+        const result=window.__exportResult || { canceled: false, xlsxPath: '/prueba/reporte.xlsx' };
+        if(!result.canceled)result.workflow=await window.inimec.updateReportWorkflow({reportId:payload.report.id_reporte,event:'exported'});
+        return result;
       },
       openExportedFile: async kind => { window.__ipcCalls.push({ method: 'openExportedFile', kind }); return true; },
       getB313Diameter: async nps => Number(nps) === 2 ? { diametro_exterior_pulg: 2.375 } : null
@@ -123,21 +138,19 @@ async function screenshot(page, name, fullPage = true) {
 }
 
 async function openColumnFilter(page, table, label) {
-  const toolbar = page.locator(`[data-filter-table="${table}"]`);
-  await toolbar.locator('[data-filter-field]').selectOption({label});
-  return toolbar;
+  await page.locator(`#${table} .column-filter-button[data-column-label=${JSON.stringify(label)}]`).click();
+  return page.getByRole('dialog',{name:`Filtro: ${label}`,exact:true});
 }
 async function filterColumnText(page, table, label, query) {
-  const toolbar = await openColumnFilter(page, table, label);
-  await toolbar.locator('[data-filter-query]').fill(query);
-  await toolbar.locator('[data-filter-query]').press('Enter');
+  const popup = await openColumnFilter(page, table, label);
+  await popup.getByRole('searchbox').fill(query);
+  await popup.getByRole('searchbox').press('Enter');
 }
 async function filterColumnValue(page, table, label, value) {
-  const toolbar = await openColumnFilter(page, table, label);
-  if (!(await toolbar.locator('details').evaluate(el => el.open))) await toolbar.locator('summary').click();
-  await toolbar.getByLabel('Seleccionar todos',{exact:true}).uncheck();
-  await toolbar.getByLabel(value,{exact:true}).check();
-  await toolbar.locator('summary').click();
+  const popup = await openColumnFilter(page, table, label);
+  await popup.getByLabel('Seleccionar todos los resultados',{exact:true}).uncheck();
+  await popup.getByLabel(value,{exact:true}).check();
+  await popup.getByRole('button',{name:'Aplicar',exact:true}).click();
 }
 
 test('Flujo de reporte: captura, catálogo, cálculo, dictamen manual, vista final y reporte independiente', async () => {
@@ -1069,6 +1082,7 @@ test('Las correcciones del encabezado se recuperan del borrador sin borrar datos
         equipment: { identificador_equipo: 'EQ-LEGADO', especificacion_material: 'Material conservado' },
         operation: { notas: 'Notas conservadas', unidad_temperatura: 'C', temperatura_operacion: '25' }
       });
+      await window.inimec.updateReportWorkflow({reportId:result.id,event:'exported'});
       await openReport(result.id);
       return result.id;
     });
@@ -1252,19 +1266,31 @@ test('Ediciones de años recalculan solamente su fila, equivalen al cálculo com
   } finally {await context.close();}
 });
 
-test('Filtros visibles: aplicación inmediata, chips, teclado, vacíos y persistencia sin cambiar cálculos', async () => {
+test('Filtros por columna: selección múltiple, Aplicar/Cancelar, teclado, vacíos y persistencia sin cambiar cálculos', async () => {
   const {page,context,errors}=await openApp({viewport:{width:1100,height:900}});
   try {
     await prepareExcelReport(page,3);
     const original=await page.evaluate(()=>JSON.stringify(collectB313Draft().rows));
-    const toolbar=await openColumnFilter(page,'b313Table','No.');
-    await toolbar.locator('[data-filter-query]').fill('E-002');
-    await page.waitForFunction(()=>[...document.querySelectorAll('#b313Rows tr')].filter(row=>!row.hidden).length===1);
+    const toolbar=page.locator('[data-filter-table="b313Table"]');
+    let popup=await openColumnFilter(page,'b313Table','No.');
+    await popup.getByRole('searchbox').fill('E-002');
+    assert.equal(await page.locator('#b313Rows tr:visible').count(),3,'Buscar en el menú todavía no cambia la tabla');
+    await popup.getByRole('button',{name:'Cancelar',exact:true}).click();
+    assert.equal(await page.locator('#b313Rows tr:visible').count(),3);
+    popup=await openColumnFilter(page,'b313Table','No.');
+    await popup.getByLabel('Seleccionar todos los resultados',{exact:true}).uncheck();
+    await popup.getByLabel('E-001',{exact:true}).check();
+    await popup.getByLabel('E-003',{exact:true}).check();
+    await popup.getByRole('button',{name:'Aplicar',exact:true}).click();
+    assert.equal(await page.locator('#b313Rows tr:visible').count(),2);
     assert.equal(await toolbar.locator('.filter-chip').count(),1);
-    await toolbar.locator('[data-filter-query]').fill('NO EXISTE');
-    await toolbar.locator('[data-filter-query]').press('Enter');
+    popup=await openColumnFilter(page,'b313Table','No.');
+    await popup.getByRole('searchbox').fill('NO EXISTE');
+    await popup.getByRole('searchbox').press('Escape');
+    assert.equal(await page.locator('#b313Rows tr:visible').count(),2,'Escape cancela los cambios pendientes');
+    await filterColumnText(page,'b313Table','No.','NO EXISTE');
     assert.equal(await toolbar.locator('.filter-empty').isVisible(),true);
-    await toolbar.locator('[data-filter-query]').press('Escape');
+    await toolbar.locator('[data-empty-clear]').click();
     assert.equal(await page.locator('#b313Rows tr:visible').count(),3);
     await filterColumnValue(page,'b313Table','No.','E-002');
     await page.evaluate(()=>showSection('inicio'));
@@ -1277,7 +1303,9 @@ test('Filtros visibles: aplicación inmediata, chips, teclado, vacíos y persist
       await chooseTheme(page,theme);
       await page.evaluate(()=>showSection('b313'));
       await page.locator('[data-filter-table="b313Table"]').scrollIntoViewIfNeeded();
-      await screenshot(page,`filtros-toolbar-${theme}`,false);
+      const menu=await openColumnFilter(page,'b313Table','No.');
+      await screenshot(page,`filtros-columna-${theme}`,false);
+      await menu.getByRole('searchbox').press('Escape');
     }
     await page.evaluate(async()=>{
       showSection('catalogo');await loadB313Catalog();
@@ -1750,7 +1778,7 @@ test('Preferencia Excel, estrellas por rol y filtros de consulta conservan datos
     await page.click('#reportsResetFilters');
     await page.waitForFunction(() => [...document.querySelectorAll('#allReportRows tr')].filter(row=>!row.hidden).length === 2);
     assert.equal(await page.evaluate(() => window.inimec.listReports().then(rows=>rows.length)),2);
-    assert.equal(await page.locator('[data-filter-field]').count(),5);
+    assert.equal(await page.locator('.filter-toolbar').count(),5);
     assert.deepEqual(errors,[]);
   } finally {await context.close();}
 });
@@ -1805,4 +1833,84 @@ test('Estrellas directas por rol, editor matemático explícito, validación, re
   await screenshot(page,'formulas-configuracion',false);
   assert.deepEqual(errors,[]);
  } finally {await context.close();}
+});
+
+test('Estados de reporte: avance, exportación exitosa, edición manual y reapertura',async()=>{
+  const {page,context,errors}=await openApp();
+  try{
+    await page.click('#startReport');
+    await page.fill('[name="numero_reporte"]','ESTADO-001');
+    await page.fill('[name="cliente"]','Cliente estados');
+    await page.click('#generalesNext');
+    await expectSection(page,'catalogo');
+    const id=await page.evaluate(()=>currentReportId);
+    const state=()=>page.evaluate(async id=>(await window.inimec.getReport(id)).report.estado,id);
+    assert.equal(await state(),'BORRADOR');
+    await page.evaluate(()=>showSection('inicio'));
+    assert.equal(await page.locator('#recentRows [data-report-state]').inputValue(),'BORRADOR');
+    await page.evaluate(()=>{
+      document.querySelector('#b313_pressure_kg').value='2';displayPressurePsi(28.4466);
+      document.querySelector('#b313_last_date').value='2026-10-26';document.querySelector('#b313_build_date').value='2000';
+      addB313Row({no:'E-1',elemento:'Tubo',nps:'2',od:'2.375',nivel:'1',material:'A-106 Gr. B and A-234 Gr. WPB',smys:'20000',e:'1',initial:'0.154',previous:'NE',current:'0.1',technique:'ME',previousYear:'2020',buildYear:'2000'});
+      calculateB313();
+    });
+    await page.evaluate(()=>showSection('catalogo'));
+    await page.click('#section-catalogo [data-report-step="b313"]');
+    await page.waitForFunction(()=>reportRecord.estado==='EN_REVISION');
+    assert.equal(await state(),'EN_REVISION');
+    await page.evaluate(()=>showSection('catalogo'));
+    assert.equal(await state(),'EN_REVISION','Regresar al paso 2 no retrocede el estado');
+    await page.evaluate(()=>{showSection('preview');window.__exportResult={canceled:true};});
+    await page.click('#printReport');
+    await page.waitForFunction(()=>document.querySelector('#exportStatus').textContent.includes('cancelada'));
+    assert.equal(await state(),'EN_REVISION');
+    await page.evaluate(()=>{window.__exportResult=null;window.__exportFailure=true;});
+    await page.click('#printReport');
+    await page.waitForFunction(()=>document.querySelector('#exportStatus').textContent.includes('Falló'));
+    assert.equal(await state(),'EN_REVISION');
+    await page.evaluate(()=>{window.__exportFailure=false;});
+    await page.click('#printReport');
+    await page.waitForFunction(()=>reportRecord.estado==='APROBADO');
+    assert.equal(await state(),'APROBADO');
+    await page.evaluate(async()=>{showSection('consultar');await loadReports();});
+    await page.locator('#allReportRows [data-report-state]').selectOption('BORRADOR');
+    await page.waitForFunction(()=>reportRecord.estado_manual===1 && reportRecord.estado==='BORRADOR');
+    await page.evaluate(async()=>{showSection('b313');await saveReportData();});
+    assert.equal(await state(),'BORRADOR','Guardar o navegar conserva el estado manual');
+    await page.evaluate(id=>openReport(id),id);
+    assert.equal(await page.evaluate(()=>reportRecord.estado_manual),1);
+    await page.evaluate(async()=>{showSection('consultar');await loadReports();});
+    await page.locator('#allReportRows [data-report-state]').selectOption('AUTO');
+    await page.waitForFunction(()=>reportRecord.estado_manual===0 && reportRecord.estado==='APROBADO');
+    assert.equal(await state(),'APROBADO');
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+});
+
+test('Eliminar reporte: confirmar, cancelar, limpiar editor y bloquear a Lector sobre reportes ajenos',async()=>{
+  const {page,context,errors}=await openApp();
+  try{
+    await prepareExcelReport(page,2);
+    const id=await page.evaluate(()=>currentReportId);
+    await page.evaluate(async()=>{await saveB313Draft(false);showSection('consultar');await loadReports();});
+    await page.evaluate(()=>{window.inimecUser.role='LECTURA';window.inimecUser.id=99;applyPermissions();});
+    assert.equal(await page.locator('#allReportRows [data-delete-report]').isDisabled(),true);
+    assert.equal(await page.locator('#allReportRows [data-report-state]').isDisabled(),true);
+    assert.equal(await page.locator('#allReportRows button.row-action').first().isDisabled(),false);
+    await page.evaluate(()=>{window.inimecUser.id=1;applyPermissions();});
+    assert.equal(await page.locator('#allReportRows [data-delete-report]').isDisabled(),false);
+    page.once('dialog',dialog=>dialog.dismiss());
+    await page.locator('#allReportRows [data-delete-report]').click();
+    assert.equal(await page.evaluate(()=>window.inimec.listReports().then(rows=>rows.length)),1);
+    page.once('dialog',dialog=>dialog.accept());
+    await page.locator('#allReportRows [data-delete-report]').click();
+    await expectSection(page,'inicio');
+    await page.waitForFunction(()=>document.querySelector('#recentRows').textContent.includes('Todavía no hay reportes'));
+    assert.equal(await page.evaluate(()=>currentReportId),null);
+    assert.equal(await page.evaluate(id=>window.inimec.getReport(id),id),null);
+    assert.equal(await page.evaluate(id=>window.inimec.getReportB313Draft(id),id),null);
+    assert.equal(await page.locator('#b313Rows tr').count(),0);
+    assert.equal(await page.evaluate(()=>window.__ipcCalls.filter(call=>call.method==='deleteReport').length),1);
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
 });

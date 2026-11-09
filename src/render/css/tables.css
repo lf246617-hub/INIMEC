@@ -32,3 +32,6 @@ tbody tr:hover { background: var(--surface); }
 .editable-table input:hover, .editable-table select:hover { border-color: var(--muted); }
 .editable-table input:focus, .editable-table select:focus { border-color: var(--focus); }
 .row-delete { display: inline-grid; place-items: center; width: 34px; height: 34px; border: 1px solid transparent; border-radius: 6px; font-size: 20px; line-height: 1; }
+
+.report-state-select { padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); max-width: 200px; }
+.report-delete { margin-left: 12px; color: var(--red); }

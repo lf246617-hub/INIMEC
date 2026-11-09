@@ -40,6 +40,7 @@ contextBridge.exposeInMainWorld('inimec', {
   testConnection: () => ipcRenderer.invoke('db:status'),
   listReports: term => ipcRenderer.invoke('report:list', term),
   getReport: id => ipcRenderer.invoke('report:get', id),
+  updateReportWorkflow: data => ipcRenderer.invoke('report:workflow', data),
   saveReport: data => ipcRenderer.invoke('report:save', data),
   deleteReport: id => ipcRenderer.invoke('report:delete', id),
   getElements: id => ipcRenderer.invoke('report:elements', id),

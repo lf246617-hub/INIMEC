@@ -6,6 +6,7 @@ module.exports = function registerReportHandlers(db, ipcMain = require('electron
   ipcMain.handle('db:status', () => db.testConnection());
   ipcMain.handle('report:list', (_e, term) => db.listReports(term || ''));
   ipcMain.handle('report:get', (_e, id) => db.getReport(Number(id)));
+  ipcMain.handle('report:workflow', (_e, data) => db.updateReportWorkflow(data));
   ipcMain.handle('report:save', (_e, payload) => db.saveReport(payload));
   ipcMain.handle('report:delete', (_e, id) => db.deleteReport(Number(id)));
   ipcMain.handle('report:elements', (_e, id) => db.getElements(Number(id)));

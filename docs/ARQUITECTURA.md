@@ -130,3 +130,20 @@ y solo ocultan filas. Su estado dura hasta cerrar sesión. Los iconos SVG se
 centralizan en `ui/icons.js`, sin red. Las filas del catálogo de firmantes
 reutilizan nodos y la estrella dispone de una operación transaccional que cambia
 solo la preferencia de ese rol. El XLSX se carga bajo demanda al exportar.
+
+## Estados de reporte 1.9.1
+
+`services/report-workflow.js` resuelve el estado a partir del paso máximo guardado
+(`paso_alcanzado`) y la elección manual (`estado_manual`). `EN_REVISION` se muestra
+como «En proceso» para conservar el ENUM. La escritura bloquea la fila en una
+transacción. Guardar datos generales conserva el estado actual de la base.
+El IPC/API `updateReportWorkflow` verifica sesión y autoría igual que eliminar.
+El proceso principal registra la exportación solo después de escribir el XLSX.
+Si falla esa actualización, devuelve el archivo y un aviso de estado pendiente.
+El renderer serializa cambios de estado por reporte. Eliminar limpia el editor
+si corresponde al reporte abierto; las relaciones CASCADE eliminan sus datos,
+sin afectar archivos exportados ni catálogos globales.
+
+Desde 1.9.1, los filtros de cada encabezado preparan la selección en un menú
+local. Aplicar/Enter confirma, Cancelar/Escape descarta. No envían escrituras por
+IPC y siguen usando los chips y el restablecimiento común sobre la tabla.

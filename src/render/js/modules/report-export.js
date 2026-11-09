@@ -85,13 +85,16 @@ async function exportCurrentReport() {
       $('#exportStatus').textContent = 'Exportación cancelada.';
       return;
     }
+    if (result.workflow) Object.assign(reportRecord,result.workflow);
     $('#openExcel').disabled = !result.xlsxPath;
     $('#exportStatus').textContent =
       `Excel editable guardado (${Math.ceil(payload.elements.length / 15)} hojas). ${result.xlsxPath}`;
     if (result.openError)
       $('#exportStatus').textContent +=
         ' No se pudo abrir automáticamente; usa el botón Abrir Excel generado.';
-    toast('Excel guardado.');
+    if (result.workflowError) {$('#exportStatus').textContent += ` ${result.workflowError}`;toast(result.workflowError,true);}
+    else toast('Excel guardado.');
+    await loadReports();
   } catch (error) {
     if (revision === editorRevision) {
       $('#exportStatus').textContent =

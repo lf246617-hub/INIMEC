@@ -25,6 +25,7 @@ function registerExportHandlers({
   fs = fsDefault,
   getExportFolder = async () => '',
   getFormulas = async () => require('../render/js/domain/formulas').defaults,
+  afterExport = async () => null,
   authorize = async () => {}
 }) {
   const lastFiles = new Map();
@@ -119,6 +120,10 @@ function registerExportHandlers({
         event.sender.once('destroyed', () => lastFiles.delete(id));
       }
       const result = { canceled: false, ...files };
+      try {
+        const workflow = await afterExport(payload.report?.id_reporte);
+        if (workflow) result.workflow = workflow;
+      } catch (error) { result.workflowError = `Excel guardado, pero no se pudo actualizar el estado: ${error.message}`; }
       if (payload.openAfterExport === true) {
         try {
           const error = await shell.openPath(xlsxPath);

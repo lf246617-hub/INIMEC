@@ -10,6 +10,7 @@ function databaseWithPool(pool) {
     require: name => {
       if (name === 'mysql2/promise') return { createPool: () => pool };
       if (name === '../config/db-config') return {};
+      if (name === '../services/report-workflow') return require('../src/services/report-workflow');
       throw new Error(`Unexpected dependency ${name}`);
     }
   });
@@ -95,6 +96,7 @@ test('Guardar y abrir firmantes conserva las doce columnas por reporte con pará
   const calls = [];
   const execute = async (sql, values) => {
     calls.push({ sql, values });
+    if (/SELECT estado,estado_manual,paso_alcanzado/.test(sql)) return [[{estado:'BORRADOR',estado_manual:0,paso_alcanzado:2}]];
     if (/SELECT \* FROM reportes/.test(sql)) return [[record]];
     return [[]];
   };
@@ -251,6 +253,7 @@ test('Guardar selección valida el rol y conserva la firma histórica aunque cam
   let rolledBack = false;
   const execute = async (sql, values) => {
     calls.push({ sql, values });
+    if (/SELECT estado,estado_manual,paso_alcanzado/.test(sql)) return [[{estado:'BORRADOR',estado_manual:0,paso_alcanzado:2}]];
     if (/SELECT \* FROM reportes/.test(sql)) return [[previous]];
     if (/SELECT nombre,puesto,empresa FROM firmantes_catalogo/.test(sql)) {
       return [
@@ -335,4 +338,51 @@ test('La estrella cambia solo la preferencia del rol, preserva datos personales 
   calls.length=0;missing=true;
   await assert.rejects(db.setDefaultSigner({id:3,enabled:true}),/disponible/);
   assert.deepEqual(calls.slice(-2),['rollback','release']);
+});
+
+test('Estado del reporte se actualiza con bloqueo, transacción y rollback; guardar datos conserva el estado vigente', async () => {
+  let stored={estado:'APROBADO',estado_manual:0,paso_alcanzado:5};
+  let fail=false;
+  const calls=[];
+  const connection={
+    beginTransaction:async()=>calls.push('begin'),commit:async()=>calls.push('commit'),rollback:async()=>calls.push('rollback'),release:()=>calls.push('release'),
+    execute:async(sql,values)=>{
+      calls.push({sql,values});
+      if(sql.startsWith('SELECT estado,'))return [[{...stored}]];
+      if(sql.startsWith('UPDATE reportes SET estado=')){
+        if(fail)throw new Error('Fallo SQL de prueba');
+        stored={estado:values[0],estado_manual:values[1],paso_alcanzado:values[2]};
+      }
+      return [[]];
+    }
+  };
+  const db=databaseWithPool({getConnection:async()=>connection});
+  await db.saveReport({report:{id_reporte:42,numero_reporte:'ESTADO-42',estado:'BORRADOR'}});
+  const update=calls.find(call=>call.sql?.startsWith('UPDATE reportes SET `'));
+  assert(update.sql.includes('`estado` = ?'));
+  assert(update.values.includes('APROBADO'));
+  const manual=await db.updateReportWorkflow({reportId:42,event:'manual',status:'BORRADOR'});
+  assert.equal(manual.estado_manual,1);
+  assert.equal(manual.paso_alcanzado,5);
+  const automatic=await db.updateReportWorkflow({reportId:42,event:'automatic'});
+  assert.equal(automatic.estado,'APROBADO');
+  assert(calls.filter(call=>call.sql?.startsWith('SELECT estado,')).every(call=>call.sql.endsWith('FOR UPDATE')));
+  fail=true;
+  await assert.rejects(db.updateReportWorkflow({reportId:42,event:'manual',status:'BORRADOR'}),/Fallo SQL/);
+  assert.deepEqual(calls.slice(-2),['rollback','release']);
+  await assert.rejects(db.updateReportWorkflow({reportId:-1,event:'automatic'}),/inválido/);
+});
+test('Eliminar reporte usa ID parametrizado y detecta reportes ya eliminados',async()=>{
+  const calls=[];let affectedRows=1;
+  const db=databaseWithPool({execute:async(sql,values)=>{calls.push({sql,values});return [{affectedRows}];}});
+  assert.equal((await db.deleteReport(42)).deleted,true);
+  assert.equal(calls[0].sql,'DELETE FROM reportes WHERE id_reporte = ?');
+  assert.equal(calls[0].values[0],42);
+  affectedRows=0;await assert.rejects(db.deleteReport(42),/ya no está disponible/);
+});
+test('Migración de estados es aditiva y conserva el ENUM y los reportes históricos',()=>{
+  const sql=fs.readFileSync(path.join(__dirname,'../database/migracion_v1_9_1_estado_reportes.sql'),'utf8');
+  assert.match(sql,/ADD COLUMN estado_manual/);assert.match(sql,/ADD COLUMN paso_alcanzado/);
+  assert.doesNotMatch(sql,/\b(DROP|DELETE|TRUNCATE|MODIFY)\b/i);
+  assert.match(sql,/estado IN \('CERRADO','CANCELADO'\)/);
 });

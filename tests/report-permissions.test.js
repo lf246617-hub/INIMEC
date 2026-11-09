@@ -86,6 +86,7 @@ test('Backend protege elementos, borradores, catálogo, promedios y eliminación
   const { backend, writes } = fixture();
   const methods = [
     'saveElements',
+    'updateReportWorkflow',
     'saveReportB313Catalog',
     'saveReportB313Draft',
     'saveB313Averages',

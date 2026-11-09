@@ -2,7 +2,7 @@
 
 Aplicación de escritorio Electron para capturar reportes de integridad mecánica,
 organizar elementos y consultar cálculos B31.3. Interfaz en español, temas claro y
-oscuro y exportación del reporte. Versión de mantenimiento: **1.9.0**.
+oscuro y exportación del reporte. Versión de mantenimiento: **1.9.1**.
 
 ## Desarrollo
 
@@ -214,3 +214,18 @@ prepara los originales y requiere guardar. Los resultados originales siguen
 verificados contra la regresión sin modificar su referencia.
 No hay dependencias ni migraciones nuevas desde 1.8.6. Consulta
 [alcance, supuestos y actualización](docs/CAMBIOS_1_9_0.md).
+
+## Filtros y estado de reportes 1.9.1
+
+Los encabezados recuperan filtros con búsqueda, casillas, selección múltiple y
+Aplicar/Cancelar, con iconos propios de ajustes. Los filtros se combinan, admiten
+vacíos y se conservan al navegar. Inicio y Consultar reportes permiten eliminar
+con confirmación y cambiar el estado manualmente. Hasta Elementos: Borrador;
+al entrar a Cálculos: En proceso; al guardar Excel con éxito: Aprobado.
+
+**Base existente:** respaldar e importar una vez
+[la migración 1.9.1](database/migracion_v1_9_1_estado_reportes.sql) sobre 1.8.6/1.9.0.
+Añade dos columnas de seguimiento sin cambiar el ENUM ni borrar datos.
+Después ejecutar `npm ci` y `npm start`. La aplicación no migra automáticamente.
+Para una base vacía usar [instalacion_v1_9_1.sql](database/instalacion_v1_9_1.sql).
+Consulta [cambios y comprobaciones](docs/CAMBIOS_1_9_1.md).

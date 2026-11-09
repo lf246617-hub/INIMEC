@@ -95,7 +95,8 @@ else {
         shell,
         getFormulas: () => formulaSettings.read(),
         getExportFolder: () => exportSettings.getFolder(),
-        authorize: reportId => client.call('authorizeExport', [reportId])
+        authorize: reportId => client.call('authorizeExport', [reportId]),
+        afterExport: reportId => client.call('updateReportWorkflow', [{reportId,event:'exported'}])
       });
       secureIpc.handle('auth:restore', () => client.restore());
       secureIpc.handle('auth:login', (_event, data) => {

@@ -30,6 +30,11 @@ function applyPermissions() {
   $('#restoreFormulas').disabled = user?.role !== 'ADMIN';
   if (user?.role !== 'ADMIN') $('#saveFormulas').disabled = true;
   for (const el of $$('[data-admin-only]')) el.hidden = user?.role !== 'ADMIN';
+  for (const control of $$('[data-report-state],[data-delete-report]')) {
+    const id = Number(control.dataset.reportState || control.dataset.deleteReport);
+    const report = cachedReports.find(row=>Number(row.id_reporte) === id);
+    control.disabled = control.dataset.busy === 'true' || !report || !canManageReport(report);
+  }
   const readonly = Boolean(user && !canEditReport());
   document.body.classList.toggle('read-only', readonly);
   for (const id of writeButtons) {
