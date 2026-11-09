@@ -201,6 +201,7 @@ test('Los años por fila y el borrador se guardan en una misma transacción; un 
       },
       execute: async (sql, values) => {
         calls.push({ sql, values });
+        if (sql.startsWith('SELECT id_reporte FROM reportes')) return [[{id_reporte:7}]];
         if (failure && sql.startsWith('INSERT INTO reporte_elemento_anios'))
           throw new Error('fallo simulado');
         return [[]];
@@ -376,7 +377,8 @@ test('Eliminar reporte usa ID parametrizado y detecta reportes ya eliminados',as
   const calls=[];let affectedRows=1;
   const db=databaseWithPool({execute:async(sql,values)=>{calls.push({sql,values});return [{affectedRows}];}});
   assert.equal((await db.deleteReport(42)).deleted,true);
-  assert.equal(calls[0].sql,'DELETE FROM reportes WHERE id_reporte = ?');
+  assert.equal(calls[0].sql,'UPDATE reportes SET eliminado_en = CURRENT_TIMESTAMP WHERE id_reporte = ? AND eliminado_en IS NULL');
+  assert.doesNotMatch(calls[0].sql,/DELETE/);
   assert.equal(calls[0].values[0],42);
   affectedRows=0;await assert.rejects(db.deleteReport(42),/ya no está disponible/);
 });
@@ -385,4 +387,32 @@ test('Migración de estados es aditiva y conserva el ENUM y los reportes histór
   assert.match(sql,/ADD COLUMN estado_manual/);assert.match(sql,/ADD COLUMN paso_alcanzado/);
   assert.doesNotMatch(sql,/\b(DROP|DELETE|TRUNCATE|MODIFY)\b/i);
   assert.match(sql,/estado IN \('CERRADO','CANCELADO'\)/);
+});
+
+test('Papelera conserva datos, filtra activos y recupera sin reconstruir el reporte',async()=>{
+  const calls=[];
+  const db=databaseWithPool({execute:async(sql,values)=>{calls.push({sql,values});return sql.startsWith('SELECT')?[[]]:[{affectedRows:1}];}});
+  await db.listReports('ejemplo');await db.getReport(42);
+  assert(calls.every(call=>call.sql.includes('eliminado_en IS NULL')));
+  calls.length=0;await db.listDeletedReports(7);
+  assert.match(calls[0].sql,/eliminado_en IS NOT NULL AND autor_usuario_id = \?/);
+  assert.equal(calls[0].values[0],7);
+  assert.equal((await db.restoreReport(42)).restored,true);
+  assert.match(calls[1].sql,/SET eliminado_en = NULL WHERE id_reporte = \? AND eliminado_en IS NOT NULL/);
+  assert.equal(calls[1].values[0],42);
+  assert.doesNotMatch(calls.map(call=>call.sql).join(' '),/DELETE|INSERT|DROP/);
+  const sql=fs.readFileSync(path.join(__dirname,'../database/migracion_v1_9_2_papelera.sql'),'utf8');
+  assert.match(sql,/ADD COLUMN eliminado_en DATETIME NULL DEFAULT NULL/);
+  assert.doesNotMatch(sql,/DELETE|DROP|UPDATE|TRUNCATE/i);
+});
+
+test('Un guardado pendiente no modifica datos de un reporte enviado a la papelera',async()=>{
+  const calls=[];
+  const conn={beginTransaction:async()=>{},commit:async()=>calls.push('commit'),rollback:async()=>calls.push('rollback'),release:()=>{},execute:async sql=>{calls.push(sql);return [[]];}};
+  const db=databaseWithPool({query:async()=>[[]],getConnection:async()=>conn});
+  await assert.rejects(db.saveReportB313Draft({reportId:42,draft:{rows:[]}}),/ya no está disponible/);
+  await assert.rejects(db.saveReportB313Catalog({reportId:42,rows:[]}),/No se encontró/);
+  await assert.rejects(db.saveElements({reportId:42,elements:[]}),/ya no está disponible/);
+  assert.equal(calls.filter(call=>call==='rollback').length,3);
+  assert(calls.every(call=>call==='rollback'||call.startsWith('SELECT')));
 });

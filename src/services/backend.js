@@ -2,6 +2,8 @@ const { fail, publicUser } = require('../auth/service');
 const operations = {
   testConnection: 'admin',
   listReports: 'read',
+  listDeletedReports: 'read',
+  restoreReport: 'write',
   getReport: 'read',
   getElements: 'read',
   saveReport: 'write',
@@ -40,6 +42,7 @@ const authOperations = new Set([
   'revokeSession'
 ]);
 const reportWrites = new Set([
+  'restoreReport',
   'updateReportWorkflow',
   'saveReport',
   'deleteReport',
@@ -49,10 +52,10 @@ const reportWrites = new Set([
   'saveReportB313Draft'
 ]);
 function createBackend(auth, db) {
-  async function reportAccess(user, id) {
+  async function reportAccess(user, id, deleted = false) {
     if (!Number.isSafeInteger(Number(id)) || Number(id) <= 0)
       throw fail('FORBIDDEN', 'Reporte inválido.');
-    const stored = await db.getReport(Number(id));
+    const stored = await (deleted ? db.getDeletedReport(Number(id)) : db.getReport(Number(id)));
     if (!stored) throw fail('FORBIDDEN', 'Reporte no disponible.');
     if (
       publicUser(user).role === 'LECTURA' &&
@@ -76,9 +79,8 @@ function createBackend(auth, db) {
       if (authOperations.has(method)) return auth[method](token, ...args);
       if (method === 'authorizeExport') {
         const { user } = await auth.validate(token);
-        if (publicUser(user).role === 'LECTURA')
-          await reportAccess(user, args[0]);
-        else await auth.validate(token, { permission: 'write' });
+        await reportAccess(user, args[0]);
+        if (publicUser(user).role !== 'LECTURA') await auth.validate(token, { permission: 'write' });
         return true;
       }
       if (!Object.hasOwn(operations, method))
@@ -87,6 +89,7 @@ function createBackend(auth, db) {
       const { user } = await auth.validate(token, {
         permission: scoped ? 'read' : operations[method]
       });
+      if (method === 'listDeletedReports') return db.listDeletedReports(publicUser(user).role === 'LECTURA' ? user.id_usuario : null);
       if (!scoped) return db[method](...args);
       if (publicUser(user).role !== 'LECTURA')
         await auth.validate(token, { permission: 'write' });
@@ -113,8 +116,8 @@ function createBackend(auth, db) {
         };
         return db.saveReport({ ...data, report });
       }
-      const id = method === 'deleteReport' ? args[0] : args[0]?.reportId;
-      await reportAccess(user, id);
+      const id = ['deleteReport','restoreReport'].includes(method) ? args[0] : args[0]?.reportId;
+      await reportAccess(user, id, method === 'restoreReport');
       return db[method](...args);
     }
   };
@@ -133,9 +136,12 @@ function createLocalBackend() {
 }
 function publicError(error) {
   if (['ER_NO_SUCH_TABLE', 'ER_BAD_FIELD_ERROR'].includes(error.code))
-    return 'Falta aplicar la migración correspondiente (autenticación 1.8.0, invitaciones 1.8.1, presencia 1.8.3, autor de reporte 1.8.4 y firmantes predeterminados 1.8.6 y estados 1.9.1). Solicita la actualización al administrador.';
-  if (error.code === 'ER_DUP_ENTRY')
+    return 'La base de datos necesita actualizarse. Solicita la actualización al administrador.';
+  if (error.code === 'ER_DUP_ENTRY') {
+    if (/reportes|uq_reportes_numero/i.test(`${error.sql || ''} ${error.sqlMessage || ''}`))
+      return 'Ya existe un reporte con ese número. Revisa también la papelera.';
     return 'El usuario o correo ya está registrado.';
+  }
   if (/ECONN|ETIMEDOUT|EHOST|ENOTFOUND|ER_ACCESS_DENIED/.test(error.code || ''))
     return 'AUTH_UNAVAILABLE: No se puede conectar con el servidor. Revisa la red y la configuración de MariaDB.';
   if (error.sql || error.sqlMessage)

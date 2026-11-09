@@ -1,5 +1,6 @@
 /* Iconos INIMEC originales; licencia MIT en ICONS_LICENSE.md. Cuadrícula 24 × 24. */
 const AppIcons = Object.freeze({
+  folder:'<path d="M3 6h7l2 3h9v12H3Z M3 6V4h7l2 3h9v2"/>',
   document:'<path d="M5 3h10l4 4v14H5Z M15 3v5h4 M8 12h8 M8 16h8"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
   chevron:'<path d="m6 9 6 6 6-6"/>',

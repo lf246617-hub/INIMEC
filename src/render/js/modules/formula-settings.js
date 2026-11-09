@@ -8,7 +8,7 @@ function validateFormulaEditor() {
   const errors = FormulaEngine.validate(values);
   for (const input of document.querySelectorAll('[data-formula]')) {
     const message = errors[input.dataset.formula] || '';
-    document.getElementById(input.getAttribute('aria-describedby')).textContent = message;
+    document.getElementById(input.getAttribute('aria-describedby')).textContent = message ? userMessage(message) : '';
     input.setAttribute('aria-invalid', String(Boolean(message)));
   }
   const dirty = FormulaEngine.definitions.some(def => values[def.id] !== FormulaEngine.current.values[def.id]);
@@ -85,7 +85,7 @@ document.getElementById('saveFormulas').addEventListener('click', async () => {
     calculateB313();
     showFormulaErrors();
     document.getElementById('formulaStatus').textContent = 'Fórmulas guardadas en este equipo. Los cálculos usan las expresiones guardadas.';
-  } catch (error) { document.getElementById('formulaStatus').textContent = error.message; }
+  } catch (error) { document.getElementById('formulaStatus').textContent = userMessage(error); }
   finally {formulaSaving = false; if (generation === sessionGeneration) validateFormulaEditor();}
 });
 document.getElementById('restoreFormulas').addEventListener('click', () => {
@@ -99,7 +99,9 @@ document.getElementById('restoreFormulas').addEventListener('click', () => {
 
 function showFormulaErrors() {
   const status = document.getElementById('formulaRuntimeStatus');
-  const text = FormulaEngine.current.errors.join(' · ');
+  const text = [...new Set(FormulaEngine.current.errors
+    .filter(message => !message.includes('Falta un valor numérico válido'))
+    .map(userMessage))].join(' · ');
   if (status.textContent !== text) status.textContent = text;
   status.hidden = !text;
 }

@@ -1,4 +1,10 @@
     <section class="section" id="section-consultar">
       <div class="section-intro"><div><span class="eyebrow">ARCHIVO DIGITAL</span><h2>Consultar reportes</h2><p>Busca un reporte guardado para abrirlo, modificarlo o previsualizarlo.</p></div></div>
       <div class="panel"><div class="filter-source"><input id="searchReports" type="search" aria-label="Buscar reportes por número, UDC, cliente u obra" placeholder="Buscar por número, UDC, cliente u obra…"></div><div class="filter-source"><button type="button" class="btn btn-secondary" id="reportsResetFilters">Limpiar todos los filtros</button><span id="reportsVisibleCount" role="status"></span></div><div class="table-wrap"><table id="reportsTable"><thead><tr><th>N.º DE REPORTE</th><th>UDC</th><th>CLIENTE</th><th>OBRA</th><th>FECHA</th><th>ESTADO</th><th>ACCIÓN</th></tr></thead><tbody id="allReportRows"><tr><td colspan="7" class="empty">Cargando…</td></tr></tbody></table></div></div>
+      <details class="panel form-panel report-trash" id="reportTrash">
+        <summary>Papelera · Recuperar reportes</summary>
+        <div class="trash-toolbar"><label>Buscar reporte eliminado<input id="trashSearch" type="search" placeholder="Número de reporte o cliente"></label><button type="button" class="btn btn-secondary" id="refreshTrash">Actualizar</button></div>
+        <p id="trashStatus" role="status"></p>
+        <div class="table-wrap"><table><thead><tr><th>Reporte</th><th>Cliente</th><th>Estado</th><th>Eliminado el</th><th>Acción</th></tr></thead><tbody id="deletedReportRows"></tbody></table></div>
+      </details>
     </section>

@@ -38,6 +38,8 @@ contextBridge.exposeInMainWorld('inimec', {
   exportReport: payload => ipcRenderer.invoke('report:export', payload),
   openExportedFile: kind => ipcRenderer.invoke('report:open-export', kind),
   testConnection: () => ipcRenderer.invoke('db:status'),
+  listDeletedReports: () => ipcRenderer.invoke('report:trash'),
+  restoreReport: id => ipcRenderer.invoke('report:restore', id),
   listReports: term => ipcRenderer.invoke('report:list', term),
   getReport: id => ipcRenderer.invoke('report:get', id),
   updateReportWorkflow: data => ipcRenderer.invoke('report:workflow', data),

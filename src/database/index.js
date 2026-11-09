@@ -13,7 +13,7 @@ async function listReports(term = '') {
   const [rows] = await pool.execute(
     `SELECT id_reporte, numero_reporte, udc, cliente, obra, fecha_reporte, estado, estado_manual, paso_alcanzado, autor_usuario_id
      FROM reportes
-     WHERE numero_reporte LIKE ? OR udc LIKE ? OR cliente LIKE ? OR obra LIKE ?
+     WHERE eliminado_en IS NULL AND (numero_reporte LIKE ? OR udc LIKE ? OR cliente LIKE ? OR obra LIKE ?)
      ORDER BY actualizado_en DESC LIMIT 200`,
     [like, like, like, like]
   );
@@ -21,7 +21,7 @@ async function listReports(term = '') {
 }
 
 async function getReport(id) {
-  const [reports] = await pool.execute('SELECT * FROM reportes WHERE id_reporte = ?', [id]);
+  const [reports] = await pool.execute('SELECT * FROM reportes WHERE id_reporte = ? AND eliminado_en IS NULL', [id]);
   if (!reports.length) return null;
   const report = reports[0];
   const [equipment] = await pool.execute('SELECT * FROM datos_equipo WHERE id_reporte = ? LIMIT 1', [id]);
@@ -41,7 +41,7 @@ async function saveReport(data) {
 
     let workflow = {estado:'BORRADOR',estado_manual:0,paso_alcanzado:2};
     if (id) {
-      const [states] = await conn.execute('SELECT estado,estado_manual,paso_alcanzado FROM reportes WHERE id_reporte=? FOR UPDATE', [id]);
+      const [states] = await conn.execute('SELECT estado,estado_manual,paso_alcanzado FROM reportes WHERE id_reporte=? AND eliminado_en IS NULL FOR UPDATE', [id]);
       if (!states.length) throw new Error('Reporte no encontrado.');
       workflow = states[0];
     }
@@ -126,6 +126,8 @@ async function saveElements(payload) {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
+    const [active] = await conn.execute('SELECT id_reporte FROM reportes WHERE id_reporte=? AND eliminado_en IS NULL FOR UPDATE', [reportId]);
+    if (!active.length) throw new Error('El reporte ya no está disponible.');
     for (const item of elements) {
       const num = String(item.numero_elemento || '').trim();
       const desc = String(item.descripcion_elemento || '').trim();
@@ -159,7 +161,7 @@ async function saveB313Averages(payload) {
     const average = item.average === '' || item.average == null ? null : Number(item.average);
     if (!no || (average != null && (!Number.isFinite(average) || average <= 0))) continue;
     const [result] = await pool.execute(
-      'UPDATE elementos_inspeccion SET espesor_promedio_actual_pulg = ? WHERE id_reporte = ? AND numero_elemento = ?',
+      'UPDATE elementos_inspeccion e JOIN reportes r ON r.id_reporte=e.id_reporte SET e.espesor_promedio_actual_pulg = ? WHERE e.id_reporte = ? AND e.numero_elemento = ? AND r.eliminado_en IS NULL',
       [average, reportId, no]
     );
     updated += result.affectedRows;
@@ -168,9 +170,28 @@ async function saveB313Averages(payload) {
 }
 
 async function deleteReport(id) {
-  const [result] = await pool.execute('DELETE FROM reportes WHERE id_reporte = ?', [id]);
+  const [result] = await pool.execute('UPDATE reportes SET eliminado_en = CURRENT_TIMESTAMP WHERE id_reporte = ? AND eliminado_en IS NULL', [id]);
   if (!result.affectedRows) throw new Error('El reporte ya no está disponible.');
   return { deleted: true };
+}
+
+async function listDeletedReports(ownerId = null) {
+  const [rows] = await pool.execute(
+    `SELECT id_reporte,numero_reporte,cliente,estado,autor_usuario_id,eliminado_en
+     FROM reportes WHERE eliminado_en IS NOT NULL${ownerId === null ? '' : ' AND autor_usuario_id = ?'}
+     ORDER BY eliminado_en DESC`, ownerId === null ? [] : [ownerId]);
+  return rows;
+}
+
+async function getDeletedReport(id) {
+  const [rows] = await pool.execute('SELECT * FROM reportes WHERE id_reporte = ? AND eliminado_en IS NOT NULL', [id]);
+  return rows.length ? {report:rows[0]} : null;
+}
+
+async function restoreReport(id) {
+  const [result] = await pool.execute('UPDATE reportes SET eliminado_en = NULL WHERE id_reporte = ? AND eliminado_en IS NOT NULL', [id]);
+  if (!result.affectedRows) throw new Error('El reporte ya no está en la papelera.');
+  return { restored: true };
 }
 
 async function updateReportWorkflow({reportId, event, status}) {
@@ -178,7 +199,7 @@ async function updateReportWorkflow({reportId, event, status}) {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    const [rows] = await conn.execute('SELECT estado,estado_manual,paso_alcanzado FROM reportes WHERE id_reporte=? FOR UPDATE', [Number(reportId)]);
+    const [rows] = await conn.execute('SELECT estado,estado_manual,paso_alcanzado FROM reportes WHERE id_reporte=? AND eliminado_en IS NULL FOR UPDATE', [Number(reportId)]);
     if (!rows.length) throw new Error('Reporte no encontrado.');
     const workflow = require('../services/report-workflow').nextReportWorkflow(rows[0],event,status);
     await conn.execute('UPDATE reportes SET estado=?,estado_manual=?,paso_alcanzado=? WHERE id_reporte=?', [workflow.estado,workflow.estado_manual,workflow.paso_alcanzado,Number(reportId)]);
@@ -273,7 +294,7 @@ async function saveReportB313Catalog({reportId, rows}) {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    const [exists] = await conn.execute('SELECT id_reporte FROM reportes WHERE id_reporte = ?', [id]);
+    const [exists] = await conn.execute('SELECT id_reporte FROM reportes WHERE id_reporte = ? AND eliminado_en IS NULL FOR UPDATE', [id]);
     if (!exists.length) throw new Error('No se encontró el reporte que se intenta guardar.');
     const seen = new Set();
     for (const r of rows) {
@@ -304,7 +325,7 @@ async function getReportB313Draft(reportId) {
   const [rows] = await pool.execute('SELECT contenido FROM reporte_b313_borradores WHERE id_reporte=?', [Number(reportId)]);
   if (!rows.length) return null;
   try { return JSON.parse(rows[0].contenido); }
-  catch { throw new Error('El borrador guardado no contiene JSON válido.'); }
+  catch { throw new Error('No se pudo leer el reporte guardado. Solicita ayuda al administrador.'); }
 }
 async function saveReportB313Draft({reportId, draft}) {
   await ensureReportWorkspace();
@@ -313,7 +334,8 @@ async function saveReportB313Draft({reportId, draft}) {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    await conn.execute('SELECT id_reporte FROM reportes WHERE id_reporte=? FOR UPDATE', [id]);
+    const [active] = await conn.execute('SELECT id_reporte FROM reportes WHERE id_reporte=? AND eliminado_en IS NULL FOR UPDATE', [id]);
+    if (!active.length) throw new Error('El reporte ya no está disponible.');
     await conn.execute(`INSERT INTO reporte_b313_borradores (id_reporte,contenido) VALUES (?,?)
       ON DUPLICATE KEY UPDATE contenido=VALUES(contenido)`, [id, JSON.stringify(draft)]);
     await conn.execute('DELETE FROM reporte_elemento_anios WHERE id_reporte=?', [id]);
@@ -327,7 +349,7 @@ async function saveReportB313Draft({reportId, draft}) {
   return { saved: true };
 }
 
-module.exports = { updateReportWorkflow, testConnection, listReports, getReport, saveReport, getElements, saveElements, saveB313Averages, deleteReport, listB313Catalog, saveB313Catalog, deleteB313Catalog, getB313Diameter, listReportB313Catalog, saveReportB313Catalog, getReportB313Draft, saveReportB313Draft };
+module.exports = { listDeletedReports, getDeletedReport, restoreReport, updateReportWorkflow, testConnection, listReports, getReport, saveReport, getElements, saveElements, saveB313Averages, deleteReport, listB313Catalog, saveB313Catalog, deleteB313Catalog, getB313Diameter, listReportB313Catalog, saveReportB313Catalog, getReportB313Draft, saveReportB313Draft };
 
 const signerRolesDb = ['realizo','reviso','aprobo','recibe'];
 async function listSignerCatalog() {

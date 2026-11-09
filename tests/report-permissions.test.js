@@ -32,7 +32,8 @@ function fixture(role = 'LECTURA') {
   );
   db.getReport = async id =>
     reports.has(Number(id)) ? { report: { ...reports.get(Number(id)) } } : null;
-  return { backend: createBackend(auth, db), writes, user };
+  db.getDeletedReport = db.getReport;
+  return { backend: createBackend(auth, db), writes, user, db };
 }
 
 test('Lector crea con autor de la sesión y no puede reasignar un reporte al guardar', async () => {
@@ -90,11 +91,12 @@ test('Backend protege elementos, borradores, catálogo, promedios y eliminación
     'saveReportB313Catalog',
     'saveReportB313Draft',
     'saveB313Averages',
-    'deleteReport'
+    'deleteReport',
+    'restoreReport'
   ];
   for (const method of methods) {
     const args = id =>
-      method === 'deleteReport' ? [id] : [{ reportId: id, role: 'ADMIN' }];
+      ['deleteReport','restoreReport'].includes(method) ? [id] : [{ reportId: id, role: 'ADMIN' }];
     await assert.rejects(backend.call(method, args(1)), /AUTH_REQUIRED/);
     await assert.rejects(backend.call(method, args(2), 'valid'), /FORBIDDEN/);
     await assert.rejects(backend.call(method, args(3), 'valid'), /FORBIDDEN/);
@@ -148,5 +150,18 @@ test('ADMIN y CAPTURISTA mantienen permisos de reporte sin reasignar autor; camb
       backend.call('authorizeExport', [2], 'valid'),
       /FORBIDDEN/
     );
+  }
+});
+
+test('Papelera: el backend determina el propietario y no permite exportar un reporte eliminado',async()=>{
+  for(const role of ['LECTURA','ADMIN','CAPTURISTA']) {
+    const {backend,db}=fixture(role);let owner;
+    db.listDeletedReports=async id=>{owner=id;return [];};
+    await backend.call('listDeletedReports',[999],'valid');
+    assert.equal(owner,role==='LECTURA'?7:null,'No confía en el propietario enviado por la interfaz');
+    db.getReport=async()=>null;
+    await assert.rejects(backend.call('authorizeExport',[1],'valid'),/FORBIDDEN/);
+    await assert.rejects(backend.call('saveReport',[{report:{id_reporte:1}}],'valid'),/FORBIDDEN/);
+    await backend.call('restoreReport',[1],'valid');
   }
 });

@@ -46,13 +46,14 @@ test('Todas las operaciones de datos pasan por autorización; no existe bootstra
       async () => { executed.push(method); return method === 'getReport' ? {report: {id_reporte: 1, autor_usuario_id: 1}} : {}; }
     ])
   );
+  db.getDeletedReport = db.getReport;
   const backend = createBackend(auth, db);
   for (const method of Object.keys(operations))
     await assert.rejects(backend.call(method, []), /AUTH_REQUIRED/);
   assert.equal(executed.length, 0);
   allowed = true;
   for (const method of Object.keys(operations))
-    await backend.call(method, method === 'deleteReport' ? [1] : [{reportId:1}], 'token');
+    await backend.call(method, ['deleteReport','restoreReport'].includes(method) ? [1] : [{reportId:1}], 'token');
   assert.deepEqual(new Set(executed), new Set(Object.keys(operations)));
   await assert.rejects(backend.call('bootstrap', []), /FORBIDDEN/);
   await assert.rejects(backend.call('__proto__', []), /FORBIDDEN/);

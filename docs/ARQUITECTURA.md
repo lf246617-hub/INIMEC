@@ -72,7 +72,7 @@ navegador el área original `A1:Z59`, usando el modelo local extraído del OOXML
 medidas, combinaciones, estilos e imágenes. La vista repite el formato para cada
 grupo de 15 elementos; no necesita abrir una suite de Office.
 
-`src/ipc/export-handlers.js` valida el origen, usa la carpeta local configurada (o el diálogo de destino) y
+`src/ipc/export-handlers.js` valida el origen, abre el diálogo de destino en la carpeta local configurada o Documentos y
 guarda únicamente el Excel sin dar al renderer acceso arbitrario al disco. La
 apertura posterior se limita al `.xlsx` que se acaba de generar.
 
@@ -84,7 +84,7 @@ actual de exportación no los invoca ni genera PDF.
 
 Los valores de plantilla se añaden a `draft.template` en el JSON ya existente,
 con recuperación de los borradores anteriores. Las observaciones y las firmas
-permanecen separadas de la captura del encabezado. La exportación no ejecuta SQL.
+permanecen separadas de la captura del encabezado. La exportación actualiza el estado del reporte después de guardar el archivo.
 La migración 1.7.0 agrega el catálogo global y los años por elemento. El guardado
 del borrador escribe JSON y años normalizados en una misma transacción; el JSON
 sigue siendo la fuente de recuperación, compatible con borradores anteriores.
@@ -141,9 +141,25 @@ El IPC/API `updateReportWorkflow` verifica sesión y autoría igual que eliminar
 El proceso principal registra la exportación solo después de escribir el XLSX.
 Si falla esa actualización, devuelve el archivo y un aviso de estado pendiente.
 El renderer serializa cambios de estado por reporte. Eliminar limpia el editor
-si corresponde al reporte abierto; las relaciones CASCADE eliminan sus datos,
+si corresponde al reporte abierto. Desde 1.9.2, la eliminación marca
+`eliminado_en` y conserva los datos asociados para recuperarlos desde la papelera,
 sin afectar archivos exportados ni catálogos globales.
 
 Desde 1.9.1, los filtros de cada encabezado preparan la selección en un menú
 local. Aplicar/Enter confirma, Cancelar/Escape descarta. No envían escrituras por
 IPC y siguen usando los chips y el restablecimiento común sobre la tabla.
+
+## Recuperación y mensajes 1.9.2
+
+La eliminación lógica se aplica en el backend: consultas normales excluyen
+`eliminado_en`, el acceso de escritura/exportación rechaza reportes eliminados y
+las transacciones de guardado bloquean una fila activa antes de escribir.
+`listDeletedReports` limita LECTURA al autor autenticado; `restoreReport` valida
+los mismos permisos de autoría y solo borra la marca de eliminación. Los datos,
+IDs, firmas, estado y número único se conservan. No se ofrece borrado definitivo.
+La interfaz limpia la papelera al cerrar sesión y descarta respuestas antiguas.
+
+`ui/messages.js` adapta los errores para presentación sin modificar el motor de
+cálculo. El editor conserva la validación de sintaxis y la configuración de
+fórmulas. Los diagnósticos de campos vacíos se omiten en el aviso general durante
+captura; los errores de cálculo efectivos continúan visibles en lenguaje claro.

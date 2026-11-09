@@ -9,6 +9,7 @@
   "domain/pipe-properties.js",
   "domain/b313-calculation.js",
   "ui/icons.js",
+  "ui/messages.js",
   "modules/core.js",
   "modules/calculos.b313.js",
   "modules/grid-navigation.js",

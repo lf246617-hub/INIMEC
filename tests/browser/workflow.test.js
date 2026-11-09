@@ -70,7 +70,7 @@ async function openApp({ offline = false, authRole = 'CAPTURISTA', signedIn = tr
       saveSignerPerson: async person => { if(Number(person.predeterminado) === 1) for (const old of people.values()) if(old.rol === person.rol) old.predeterminado = 0; const id = Number(person.id) || nextPerson++; people.set(id, {...copy(person),id}); return {id}; },
       deleteSignerPerson: async id => { people.delete(Number(id)); return {deleted:true}; },
       testConnection: async () => { connected(); return { connected: true, database: 'prueba_simulada' }; },
-      listReports: async () => { connected(); return [...reports.values()].map(data => data.report); },
+      listReports: async () => { connected(); return [...reports.values()].map(data => data.report).filter(report=>!report.eliminado_en); },
       saveReport: async data => {
         connected();
         const id = Number(data.report.id_reporte) || nextId++;
@@ -81,7 +81,9 @@ async function openApp({ offline = false, authRole = 'CAPTURISTA', signedIn = tr
         window.__ipcCalls.push({ method: 'saveReport', id, data: copy(data) });
         return { id, workflow, numero_reporte: data.report.numero_reporte, autor_usuario_id:owner };
       },
-      deleteReport: async id => {connected();reports.delete(Number(id));catalogs.delete(Number(id));drafts.delete(Number(id));window.__ipcCalls.push({method:'deleteReport',id});return {deleted:true};},
+      deleteReport: async id => {connected();reports.get(Number(id)).report.eliminado_en=new Date().toISOString();window.__ipcCalls.push({method:'deleteReport',id});return {deleted:true};},
+      listDeletedReports: async () => {connected();return copy([...reports.values()].map(data=>data.report).filter(report=>report.eliminado_en));},
+      restoreReport: async id => {connected();reports.get(Number(id)).report.eliminado_en=null;return {restored:true};},
       updateReportWorkflow: async ({reportId,event,status}) => {
         connected();const report=reports.get(Number(reportId)).report;
         if(event==='calculations')report.paso_alcanzado=Math.max(report.paso_alcanzado,3);
@@ -92,7 +94,7 @@ async function openApp({ offline = false, authRole = 'CAPTURISTA', signedIn = tr
         window.__ipcCalls.push({method:'updateReportWorkflow',reportId,event,status});
         return {estado:report.estado,estado_manual:report.estado_manual,paso_alcanzado:report.paso_alcanzado};
       },
-      getReport: async id => copy(reports.get(Number(id)) || null),
+      getReport: async id => copy(reports.get(Number(id))?.report.eliminado_en ? null : reports.get(Number(id)) || null),
       getElements: async () => [],
       saveElements: async () => [],
       saveB313Averages: async () => ({ updated: 0 }),
@@ -1726,13 +1728,13 @@ test('Preferencia Excel, estrellas por rol y filtros de consulta conservan datos
   try {
     await page.evaluate(() => showSection('configuracion'));
     await page.click('#chooseExcelFolder');
-    assert.equal(await page.locator('#excelFolder').inputValue(), 'C:\\Reportes');
+    assert.equal(await page.locator('#excelFolder').textContent(), 'C:\\Reportes');
     await page.reload();
     await page.waitForFunction(() => !document.body.classList.contains('auth-locked'));
     await page.evaluate(() => showSection('configuracion'));
-    await page.waitForFunction(() => document.querySelector('#excelFolder').value === 'C:\\Reportes');
+    await page.waitForFunction(() => document.querySelector('#excelFolder').textContent === 'C:\\Reportes');
     await page.click('#clearExcelFolder');
-    assert.equal(await page.locator('#excelFolder').inputValue(), '');
+    assert.equal(await page.locator('#excelFolder').textContent(), 'Documentos');
     await page.evaluate(() => showSection('firmantes'));
     for (const [name,role,company] of [['Ana','realizo','INIMEC'],['Ana revisión','reviso','INIMEC'],['Beto','realizo','Otra']]) {
       await page.fill('#signerCatalogForm [name="nombre"]',name);
@@ -1896,7 +1898,7 @@ test('Eliminar reporte: confirmar, cancelar, limpiar editor y bloquear a Lector 
     await page.evaluate(()=>{window.inimecUser.role='LECTURA';window.inimecUser.id=99;applyPermissions();});
     assert.equal(await page.locator('#allReportRows [data-delete-report]').isDisabled(),true);
     assert.equal(await page.locator('#allReportRows [data-report-state]').isDisabled(),true);
-    assert.equal(await page.locator('#allReportRows button.row-action').first().isDisabled(),false);
+    assert.equal(await page.locator('#allReportRows .report-open').first().isDisabled(),false);
     await page.evaluate(()=>{window.inimecUser.id=1;applyPermissions();});
     assert.equal(await page.locator('#allReportRows [data-delete-report]').isDisabled(),false);
     page.once('dialog',dialog=>dialog.dismiss());
@@ -1908,9 +1910,57 @@ test('Eliminar reporte: confirmar, cancelar, limpiar editor y bloquear a Lector 
     await page.waitForFunction(()=>document.querySelector('#recentRows').textContent.includes('Todavía no hay reportes'));
     assert.equal(await page.evaluate(()=>currentReportId),null);
     assert.equal(await page.evaluate(id=>window.inimec.getReport(id),id),null);
-    assert.equal(await page.evaluate(id=>window.inimec.getReportB313Draft(id),id),null);
+    assert.notEqual(await page.evaluate(id=>window.inimec.getReportB313Draft(id),id),null,'La papelera conserva el borrador');
     assert.equal(await page.locator('#b313Rows tr').count(),0);
     assert.equal(await page.evaluate(()=>window.__ipcCalls.filter(call=>call.method==='deleteReport').length),1);
+    const preserved=await page.evaluate(id=>window.inimec.getReportB313Draft(id),id);
+    await page.evaluate(()=>showSection('consultar'));
+    await page.click('#reportTrash summary');
+    await page.waitForSelector('[data-restore-report]');
+    await page.fill('#trashSearch','sin coincidencias');
+    assert.equal(await page.locator('[data-restore-report]').count(),0);
+    await page.press('#trashSearch','Escape');
+    assert.equal(await page.locator('[data-restore-report]').count(),1);
+    await page.evaluate(()=>{window.__restore=window.inimec.restoreReport;window.inimec.restoreReport=async()=>{throw new Error("TypeError: Cannot read value of undefined");};});
+    await page.click('[data-restore-report]');
+    await page.waitForFunction(()=>document.querySelector('#trashStatus').textContent.includes('No se pudo'));
+    assert.doesNotMatch(await page.locator('#trashStatus').textContent(),/value|TypeError|undefined/);
+    await page.evaluate(()=>{window.inimec.restoreReport=window.__restore;});
+    await page.click('[data-restore-report]');
+    await page.waitForFunction(()=>document.querySelector('#deletedReportRows').textContent.includes('No hay reportes'));
+    assert.equal(await page.evaluate(()=>window.inimec.listReports().then(rows=>rows.length)),1);
+    await page.locator('#allReportRows .report-open').click();
+    await expectSection(page,'generales');
+    assert.equal(await page.evaluate(()=>currentReportId),id);
+    assert.equal(await page.evaluate(()=>reportRecord.estado),'EN_REVISION');
+    assert.deepEqual(await page.evaluate(id=>window.inimec.getReportB313Draft(id),id),preserved);
+    assert.equal(await page.locator('#b313Rows tr').count(),2);
+
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+});
+
+test('Exportación en Configuración muestra rutas completas; avisos de cálculo omiten valores internos',async()=>{
+  const {page,context,errors}=await openApp({viewport:{width:850,height:900}});
+  try {
+    const folder='C:\\Reportes INIMEC\\Clientes\\Inspecciones y proyectos\\Reportes de tuberías\\2026\\Noviembre\\Resultados finales';
+    await page.evaluate(folder=>{localStorage.setItem('__excelFolder',folder);showSection('configuracion');},folder);
+    await page.waitForFunction(folder=>document.querySelector('#excelFolder').textContent===folder,folder);
+    assert.equal(await page.locator('#excelFolder').textContent(),folder);
+    const layout=await page.locator('#excelFolder').evaluate(el=>({scroll:el.scrollWidth,width:el.clientWidth,height:el.clientHeight}));
+    assert(layout.scroll<=layout.width+1,'La ruta larga debe ajustarse al ancho disponible');
+    assert(layout.height>25,'La ruta se muestra en varias líneas');
+    for(const theme of ['light','dark']) {
+      await page.evaluate(theme=>applyTheme(theme),theme);
+      await screenshot(page,`configuracion-excel-${theme}`,false);
+    }
+    await page.evaluate(()=>{FormulaEngine.set(FormulaEngine.defaults);formulaValue('kgToPsi',{value:NaN});showFormulaErrors();});
+    assert.equal(await page.locator('#formulaRuntimeStatus').getAttribute('hidden'),'');
+    await page.evaluate(()=>{formulaValue('tb',{P:1,D:2,denTb:0});showFormulaErrors();});
+    assert.match(await page.locator('#formulaRuntimeStatus').textContent(),/divisor igual a cero/);
+    assert.doesNotMatch(await page.locator('#formulaRuntimeStatus').textContent(),/value|numérico|NaN/);
+    await page.evaluate(()=>toast("Error invoking remote method 'test': Error: Falta un valor numérico válido para value.",true));
+    assert.equal(await page.locator('#toast').textContent(),'Completa los datos necesarios para continuar.');
     assert.deepEqual(errors,[]);
   }finally{await context.close();}
 });

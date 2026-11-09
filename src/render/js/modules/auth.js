@@ -124,12 +124,16 @@ function clearSensitiveState() {
   currentReportId = null;
   reportRecord = {};
   cachedReports = [];
+  deletedReports = [];
+  $('#reportTrash').open = false;
+  $('#trashSearch').value = '';
+  $('#trashStatus').textContent = '';
   b313CatalogCache = [];
   signerCatalog = [];
   selectedSigners = {};
   signerDefaultsReady = Promise.resolve();
   $('#signerSearch').value = '';
-  $('#excelFolder').value = '';
+  $('#excelFolder').textContent = '';
   $('#excelFolderStatus').textContent = '';
   b313UndoStack.length = 0;
   for (const selector of [
@@ -141,7 +145,8 @@ function clearSensitiveState() {
     '#sessionRows',
     '#signerCatalogRows',
     '#allReportRows',
-    '#recentRows'
+    '#recentRows',
+    '#deletedReportRows'
   ])
     $(selector)?.replaceChildren();
   for (const form of $$('#mainContent form')) form.reset();
@@ -162,7 +167,7 @@ function exitToLogin(message) {
   clearSensitiveState();
   $('#loginForm').hidden = false;
   $('#loginForm button[type="submit"]').disabled = false;
-  $('#authMessage').textContent = message;
+  $('#authMessage').textContent = userMessage(message);
   endingSession = false;
   $('#loginForm [name="username"]').focus();
 }
@@ -225,10 +230,7 @@ $('#loginForm').addEventListener('submit', async event => {
     );
     $('#loginMessage').textContent = invalid
       ? 'Usuario o contraseña incorrectos.'
-      : error.message.replace(
-          /^Error invoking remote method '[^']+': (?:Error: )?/,
-          ''
-        );
+      : userMessage(error);
     if (invalid)
       for (const input of $$('#loginForm input'))
         input.setAttribute('aria-invalid', 'true');
@@ -285,7 +287,7 @@ $('#passwordForm').addEventListener('submit', async event => {
       'Contraseña actualizada. Inicia sesión con la nueva contraseña.'
     );
   } catch (error) {
-    $('#authMessage').textContent = error.message;
+    $('#authMessage').textContent = userMessage(error);
   }
 });
 async function refreshSession(activity = false) {
@@ -513,7 +515,7 @@ $('#testServerConnection').addEventListener('click', async () => {
     $('#serverConnectionResult').textContent =
       `Conexión correcta · ${info.mode} · ${info.server}`;
   } catch (error) {
-    $('#serverConnectionResult').textContent = error.message;
+    $('#serverConnectionResult').textContent = userMessage(error);
   }
 });
 window.inimec
@@ -521,7 +523,7 @@ window.inimec
   .then(acceptSession)
   .catch(error => {
     $('#loginForm').hidden = false;
-    $('#authMessage').textContent = error.message;
+    $('#authMessage').textContent = userMessage(error);
   });
 
 function showAccessForm(name) {
@@ -580,7 +582,7 @@ $('#invitationForm').addEventListener('submit', async event => {
     );
     $('#loginForm [name="username"]').value = data.username;
   } catch (error) {
-    $('#authMessage').textContent = error.message;
+    $('#authMessage').textContent = userMessage(error);
   } finally {
     button.disabled = false;
   }
@@ -616,10 +618,7 @@ $('#profileForm').addEventListener('submit', async event => {
     $('#profileStatus').textContent = 'Perfil actualizado.';
   } catch (error) {
     if (generation === sessionGeneration)
-      $('#profileStatus').textContent = error.message.replace(
-        /^Error invoking remote method '[^']+': (?:Error: )?/,
-        ''
-      );
+      $('#profileStatus').textContent = userMessage(error);
   } finally {
     profileSaving = false;
     $('#saveProfile').disabled = false;

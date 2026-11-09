@@ -197,37 +197,39 @@ test('Cerrar sesión limpia el acceso al archivo generado',async()=>{
  });
 });
 
-test('Carpeta configurada guarda directamente; reemplazar requiere confirmación y cancelar conserva el archivo', async () => {
+test('Carpeta predeterminada abre el selector y permite guardar en una subcarpeta o cancelar', async () => {
   let folder;
-  await fixture(async ({directory, service, event, calls, choices}) => {
-    folder = directory;
-    const target = path.join(directory, 'INI-001.xlsx');
-    assert.equal((await service.exportReport(event, request)).xlsxPath, target);
-    assert.equal(calls.dialogs.length, 0);
-    await fs.writeFile(target, 'Anterior');
-    choices.response = 0;
-    assert.deepEqual(await service.exportReport(event, request), {canceled:true});
-    assert.equal(await fs.readFile(target, 'utf8'), 'Anterior');
-    choices.response = 1;
-    await service.exportReport(event, request);
-    assert.equal(await fs.readFile(target,'utf8'), 'Excel editable de prueba');
-    assert.equal(calls.confirmations.length, 2);
-  }, {getExportFolder:async () => folder});
+  await fixture(async ({directory,service,event,calls,choices}) => {
+    folder=directory;
+    const child=path.join(directory,'Cliente','2026');await fs.mkdir(child,{recursive:true});
+    const target=path.join(child,'personalizado.xlsx');choices.save={canceled:false,filePath:target};
+    assert.equal((await service.exportReport(event,request)).xlsxPath,target);
+    assert.equal(calls.dialogs[0].defaultPath,path.join(directory,'INI-001.xlsx'));
+    assert(calls.dialogs[0].properties.includes('showOverwriteConfirmation'));
+    assert(calls.dialogs[0].properties.includes('createDirectory'));
+    await fs.writeFile(target,'Anterior');choices.save={canceled:true};
+    assert.deepEqual(await service.exportReport(event,request),{canceled:true});
+    assert.equal(await fs.readFile(target,'utf8'),'Anterior');
+    choices.save={canceled:false,filePath:target};await service.exportReport(event,request);
+    assert.equal(await fs.readFile(target,'utf8'),'Excel editable de prueba');
+    assert.equal(calls.dialogs.length,3);
+  },{getExportFolder:async()=>folder});
 });
 
 test('Destino configurado no acepta ruta del renderer ni omite autorización; una carpeta ausente no usa otro destino', async () => {
   let folder;
   let permitted = true;
-  await fixture(async ({directory, service, event, calls}) => {
+  await fixture(async ({directory, service, event, calls, xlsxPath}) => {
     folder = directory;
     const result = await service.exportReport(event, {...request, exportFolder:'/otro', xlsxPath:'/otro.xlsx'});
-    assert.equal(result.xlsxPath, path.join(directory, 'INI-001.xlsx'));
+    assert.equal(result.xlsxPath, xlsxPath);
+    assert.equal(calls.dialogs[0].defaultPath,path.join(directory, 'INI-001.xlsx'));
     permitted = false;
     await assert.rejects(service.exportReport(event, request), /AUTH_EXPIRED/);
     permitted = true;
     folder = path.join(directory,'inexistente');
     await assert.rejects(service.exportReport(event, request), /ENOENT|disponible/);
-    assert.equal(calls.dialogs.length, 0);
+    assert.equal(calls.dialogs.length, 1);
   }, {getExportFolder:async () => folder, authorize:async () => {if(!permitted)throw new Error('AUTH_EXPIRED');}});
 });
 

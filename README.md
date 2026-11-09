@@ -2,7 +2,7 @@
 
 Aplicación de escritorio Electron para capturar reportes de integridad mecánica,
 organizar elementos y consultar cálculos B31.3. Interfaz en español, temas claro y
-oscuro y exportación del reporte. Versión de mantenimiento: **1.9.1**.
+oscuro y exportación del reporte. Versión de mantenimiento: **1.9.2**.
 
 ## Desarrollo
 
@@ -229,3 +229,21 @@ Añade dos columnas de seguimiento sin cambiar el ENUM ni borrar datos.
 Después ejecutar `npm ci` y `npm start`. La aplicación no migra automáticamente.
 Para una base vacía usar [instalacion_v1_9_1.sql](database/instalacion_v1_9_1.sql).
 Consulta [cambios y comprobaciones](docs/CAMBIOS_1_9_1.md).
+
+## Papelera y exportación 1.9.2
+
+Eliminar mueve el reporte a **Consultar reportes → Papelera**, desde donde puedes
+recuperarlo completo. El número de reporte sigue reservado mientras esté en la
+papelera. No se pueden recuperar desde la aplicación los reportes que versiones
+anteriores borraron definitivamente; para ellos hace falta un respaldo.
+
+Guardar Excel abre siempre el selector de destino, comenzando en la carpeta
+configurada o Documentos. Permite recorrer subcarpetas y cambiar el nombre antes
+de guardar. Configuración muestra la ruta completa y los avisos usan lenguaje
+claro. Abrir reporte es la acción principal de las listas.
+
+Sobre 1.9.1: cerrar INIMEC, respaldar e importar una vez
+[la migración 1.9.2](database/migracion_v1_9_2_papelera.sql), que añade la fecha de
+eliminación y un índice. Después `npm ci` y `npm start`. Para una base vacía usar
+[instalacion_v1_9_2.sql](database/instalacion_v1_9_2.sql).
+Consulta [alcance y archivos modificados](docs/CAMBIOS_1_9_2.md).

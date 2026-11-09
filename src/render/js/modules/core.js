@@ -18,7 +18,7 @@ let toastTimer;
 
 function toast(message, bad = false) {
   const el = $('#toast');
-  el.textContent = message;
+  el.textContent = userMessage(message);
   el.className = bad ? 'show bad' : 'show';
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (el.className = ''), 3200);
@@ -176,7 +176,7 @@ function showSection(name) {
   if (name === 'usuarios') loadUsers().catch(e => toast(e.message,true));
   if (name === 'b313' || name === 'preview') markCalculationsReached();
   if (name === 'preview') refreshPreview();
-  if (name === 'consultar') loadReports();
+  if (name === 'consultar') {loadReports();if ($('#reportTrash').open) loadDeletedReports();}
   if (name === 'inicio') loadReports();
 }
 $$('[data-section]').forEach(b =>
@@ -461,7 +461,6 @@ async function loadElements() {
     rows.forEach(addElementRow);
     if (!rows.length) addElementRow();
     updateElementCount();
-    toast(`${rows.length} elementos cargados.`);
   } catch (err) {
     toast(err.message || 'No se pudieron cargar los elementos.', true);
   }
@@ -509,8 +508,8 @@ function renderReportRow(r, recent = false) {
   tr.appendChild(state);
   const action = document.createElement('td');
   const btn = document.createElement('button');
-  btn.className = 'row-action';
-  btn.textContent = 'Abrir';
+  btn.className = 'btn btn-primary report-open';
+  btn.innerHTML = iconMarkup('document') + 'Abrir reporte';
   btn.addEventListener('click', () => openReport(r.id_reporte));
   action.appendChild(btn);
   const remove = document.createElement('button');
@@ -599,7 +598,6 @@ async function openReport(id) {
     if (revision !== editorRevision) return;
     hydrateSigners();
     showSection('generales');
-    toast(`Reporte ${data.report.numero_reporte} abierto.`);
   } catch (err) {
     toast(err.message || 'No se pudo abrir el reporte.', true);
     console.error(err);

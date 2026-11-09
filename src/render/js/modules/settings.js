@@ -21,16 +21,21 @@ document.querySelector('#applySettings')?.addEventListener('click', () => {
   };
   localStorage.setItem('inimec_settings', JSON.stringify(settings));
   applyTheme(settings.theme);
-  toast('Tema guardado.');
+
   showSection(settingsReturnSection);
 });
 
 applyTheme(readSettings().theme || 'dark');
 themeSetting.value = readSettings().theme || 'dark';
 
+function displayExportFolder(folder) {
+  $('#excelFolder').textContent = folder || 'Documentos';
+  $('#clearExcelFolder').disabled = !folder;
+}
 async function loadExportFolder() {
-  try { $('#excelFolder').value = await window.inimec.getExcelFolder(); }
-  catch (error) { $('#excelFolderStatus').textContent = error.message; }
+  $('#excelFolderStatus').textContent = '';
+  try { displayExportFolder(await window.inimec.getExcelFolder()); }
+  catch (error) { $('#excelFolderStatus').textContent = userMessage(error); }
 }
 for (const [id, method] of [['chooseExcelFolder', 'chooseExcelFolder'], ['clearExcelFolder', 'clearExcelFolder']]) {
   document.getElementById(id).addEventListener('click', async event => {
@@ -39,9 +44,9 @@ for (const [id, method] of [['chooseExcelFolder', 'chooseExcelFolder'], ['clearE
     try {
       const folder = await window.inimec[method]();
       if (folder === null) return;
-      $('#excelFolder').value = folder;
-      $('#excelFolderStatus').textContent = folder ? 'Carpeta guardada en este equipo.' : 'Se preguntará el destino al exportar.';
-    } catch (error) { $('#excelFolderStatus').textContent = error.message; }
-    finally { button.disabled = false; }
+      displayExportFolder(folder);
+      $('#excelFolderStatus').textContent = folder ? 'Carpeta guardada en este equipo.' : 'El selector de destino se abrirá en Documentos.';
+    } catch (error) { $('#excelFolderStatus').textContent = userMessage(error); }
+    finally { button.disabled = id === 'clearExcelFolder' && $('#excelFolder').textContent === 'Documentos'; }
   });
 }

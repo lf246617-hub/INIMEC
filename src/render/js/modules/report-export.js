@@ -92,13 +92,13 @@ async function exportCurrentReport() {
     if (result.openError)
       $('#exportStatus').textContent +=
         ' No se pudo abrir automáticamente; usa el botón Abrir Excel generado.';
-    if (result.workflowError) {$('#exportStatus').textContent += ` ${result.workflowError}`;toast(result.workflowError,true);}
+    if (result.workflowError) {$('#exportStatus').textContent += ` ${userMessage(result.workflowError)}`;toast(result.workflowError,true);}
     else toast('Excel guardado.');
     await loadReports();
   } catch (error) {
     if (revision === editorRevision) {
       $('#exportStatus').textContent =
-        error.message || 'No se pudo exportar el reporte.';
+        userMessage(error);
       toast($('#exportStatus').textContent, true);
     }
   } finally {
