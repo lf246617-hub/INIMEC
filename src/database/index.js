@@ -296,6 +296,11 @@ async function saveReportB313Catalog({reportId, rows}) {
     await conn.beginTransaction();
     const [exists] = await conn.execute('SELECT id_reporte FROM reportes WHERE id_reporte = ? AND eliminado_en IS NULL FOR UPDATE', [id]);
     if (!exists.length) throw new Error('No se encontró el reporte que se intenta guardar.');
+    const [previous] = await conn.execute('SELECT id_catalogo,no_elemento FROM reporte_catalogo_b313 WHERE id_reporte = ?', [id]);
+    const numbering = require('../render/js/domain/element-inputs');
+    const normalized = numbering.numbers(rows.map(row => ({value:row.no_elemento,original:previous.find(old=>Number(old.id_catalogo)===Number(row.id_catalogo))?.no_elemento})));
+    if (Object.keys(normalized.errors).length) throw new Error(Object.values(normalized.errors)[0]);
+    rows = rows.map((row,index)=>({...row,no_elemento:normalized.values[index]}));
     const seen = new Set();
     for (const r of rows) {
       const no = String(r.no_elemento || '').trim(), name = String(r.elemento || '').trim();
@@ -306,7 +311,7 @@ async function saveReportB313Catalog({reportId, rows}) {
       if (nps != null && (!Number.isFinite(nps) || nps <= 0)) throw new Error('Diámetro inválido en ' + no);
       await conn.execute(`INSERT INTO reporte_catalogo_b313
         (id_reporte, no_elemento, elemento, diametro_nominal_pulg, especificacion_material)
-        VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE elemento=VALUES(elemento),
+        VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE no_elemento=VALUES(no_elemento), elemento=VALUES(elemento),
         diametro_nominal_pulg=VALUES(diametro_nominal_pulg), especificacion_material=VALUES(especificacion_material)`,
         [id, no, name, nps, String(r.especificacion_material || '').trim() || null]);
     }

@@ -2,7 +2,7 @@
 
 Aplicación de escritorio Electron para capturar reportes de integridad mecánica,
 organizar elementos y consultar cálculos B31.3. Interfaz en español, temas claro y
-oscuro y exportación del reporte. Versión de mantenimiento: **1.9.2**.
+oscuro y exportación del reporte. Versión de mantenimiento: **1.9.3**.
 
 ## Desarrollo
 
@@ -247,3 +247,15 @@ Sobre 1.9.1: cerrar INIMEC, respaldar e importar una vez
 eliminación y un índice. Después `npm ci` y `npm start`. Para una base vacía usar
 [instalacion_v1_9_2.sql](database/instalacion_v1_9_2.sql).
 Consulta [alcance y archivos modificados](docs/CAMBIOS_1_9_2.md).
+
+## Numeración y valores por nivel 1.9.3
+
+El catálogo añade E- al número escrito y valida duplicados equivalentes (12,
+E-12 y E-012). El interruptor permite normalizar códigos existentes; su preferencia
+se guarda en este equipo y empieza apagada. Los valores globales de técnica y
+espesor anterior se guardan con el reporte, con excepciones por elemento que se
+pueden restablecer al global. Se pueden definir para todos los niveles o para uno.
+
+No requiere migración SQL sobre 1.9.2. Actualizar código y ejecutar `npm ci` y
+`npm start`; actualizar también la API si se utiliza. No cambia las fórmulas.
+Consulta [reglas, compatibilidad y archivos](docs/CAMBIOS_1_9_3.md).

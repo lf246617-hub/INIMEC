@@ -1,8 +1,9 @@
+let catalogNumberSequence = 0;
 function catalogRow(item = {}) {
   const tr = document.createElement('tr');
   tr.dataset.id = item.id_catalogo || '';
   for (const [key, placeholder, type] of [
-    ['no_elemento', 'Ej. E-001', 'text'],
+    ['no_elemento', 'Ej. 12', 'text'],
     ['elemento', 'Descripción del elemento', 'text'],
     ['diametro_nominal_pulg', 'D nominal', 'number'],
     ['especificacion_material', 'Espec. de material', 'text']
@@ -13,8 +14,16 @@ function catalogRow(item = {}) {
     input.type = type;
     input.placeholder = placeholder;
     if (type === 'number') input.step = '0.001';
-    input.value = item[key] ?? (key === 'no_elemento' ? 'E-' : '');
+    input.value = item[key] ?? '';
     td.appendChild(input);
+    if (key === 'no_elemento') {
+      input.inputMode = 'numeric';input.maxLength = 50;
+      if (item.id_catalogo) input.dataset.originalNo = String(item.no_elemento ?? '');
+      input.dataset.lastNo = String(item.no_elemento ?? '');
+      const error = document.createElement('small');error.className = 'catalog-number-error';
+      error.id = 'catalog-number-' + (++catalogNumberSequence);input.setAttribute('aria-describedby',error.id);
+      error.setAttribute('aria-live','polite');td.append(error);
+    }
     tr.appendChild(td);
   }
   const action = document.createElement('td'),
@@ -76,6 +85,7 @@ $('#catalogTable')?.addEventListener('keydown', e => {
   }
 });
 async function loadB313Catalog() {
+  $('#catalogPrefixStatus').textContent = '';
   if (!currentReportId) {
     b313CatalogCache = [];
     $('#catalogTable tbody').replaceChildren();
@@ -87,15 +97,22 @@ async function loadB313Catalog() {
   try {
     const loaded = await window.inimec.listReportB313Catalog(requestedId);
     if (currentReportId !== requestedId || revision !== editorRevision) return;
+    catalogNumberChanges = new Map();
     b313CatalogCache = loaded;
     const body = $('#catalogTable tbody');
     body.replaceChildren();
     b313CatalogCache.forEach(r => body.appendChild(catalogRow(r)));
+    if (catalogPrefixEnabled() && canEditReport()) {
+      if (normalizeCatalogNumbers(true,true)) {
+        b313CatalogCache = loaded.map((row,index)=>({...row,no_elemento:catalogNumberCells()[index].value}));
+        syncCatalogCalculationNumbers();
+        $('#catalogPrefixStatus').textContent = '';
+      } else $('#catalogPrefixStatus').textContent = 'No se aplicó el prefijo. Revisa los números señalados.';
+    }
     updateCatalogCount();
   } catch (e) {
     toast(
-      'No se pudo cargar el catálogo. Ejecuta primero database/actualizar_catalogo_b313.sql. ' +
-        e.message,
+      'No se pudo cargar el catálogo. ' + e.message,
       true
     );
   }
@@ -112,6 +129,8 @@ $('#catalogReload')?.addEventListener('click', loadB313Catalog);
 async function saveB313CatalogAndContinue() {
   if (!canEditReport()) return false;
   const revision = editorRevision;
+  if (!normalizeCatalogNumbers(catalogPrefixEnabled(),true)) return false;
+  syncCatalogCalculationNumbers();
   const rows = $$('#catalogTable tbody tr')
     .map(tr => ({
       id_catalogo: tr.dataset.id || null,
@@ -155,6 +174,8 @@ async function saveB313CatalogAndContinue() {
     });
     if (revision !== editorRevision) return false;
     b313CatalogCache = saved;
+    if (catalogNumberChanges.size && $$('#b313Rows tr').length) await saveB313DraftToDatabase();
+    if (revision !== editorRevision) return false;
     const byNo = new Map(
       saved.map(r => [String(r.no_elemento).trim().toLowerCase(), r])
     );
@@ -164,7 +185,10 @@ async function saveB313CatalogAndContinue() {
         ?.value.trim()
         .toLowerCase();
       const found = byNo.get(no);
-      if (found) tr.dataset.id = found.id_catalogo;
+      if (found) {
+        tr.dataset.id = found.id_catalogo;
+        tr.querySelector('[data-field="no_elemento"]').dataset.originalNo = found.no_elemento;
+      }
     });
     return true;
   } catch (e) {
@@ -262,18 +286,6 @@ addB313Row = function (values = {}) {
   const schedule = tr?.querySelector('select[data-key="schedule"]');
   schedule?.addEventListener('change', () => updateNominalThickness(tr));
 };
-$('#catalogTable')?.addEventListener('change', e => {
-  if (e.target.matches('[data-field="no_elemento"]')) {
-    const v = e.target.value.trim();
-    if (
-      v &&
-      $$('#catalogTable [data-field="no_elemento"]').some(
-        x => x !== e.target && x.value.trim().toLowerCase() === v.toLowerCase()
-      )
-    )
-      toast(`El No. ${v} está repetido; debe ser único.`, true);
-  }
-});
 const previousShowSection = showSection;
 showSection = function (name) {
   previousShowSection(name);

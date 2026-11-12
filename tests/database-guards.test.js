@@ -10,6 +10,7 @@ function databaseWithPool(pool) {
     require: name => {
       if (name === 'mysql2/promise') return { createPool: () => pool };
       if (name === '../config/db-config') return {};
+      if (name === '../render/js/domain/element-inputs') return require('../src/render/js/domain/element-inputs');
       if (name === '../services/report-workflow') return require('../src/services/report-workflow');
       throw new Error(`Unexpected dependency ${name}`);
     }
@@ -415,4 +416,25 @@ test('Un guardado pendiente no modifica datos de un reporte enviado a la papeler
   await assert.rejects(db.saveElements({reportId:42,elements:[]}),/ya no está disponible/);
   assert.equal(calls.filter(call=>call==='rollback').length,3);
   assert(calls.every(call=>call==='rollback'||call.startsWith('SELECT')));
+});
+
+test('Catálogo normaliza números en backend, rechaza duplicados equivalentes y conserva códigos históricos',async()=>{
+  const calls=[];
+  const prior=[{id_catalogo:3,no_elemento:'9'},{id_catalogo:4,no_elemento:'T-1'}];
+  const conn={beginTransaction:async()=>{},commit:async()=>calls.push({sql:'COMMIT'}),rollback:async()=>calls.push({sql:'ROLLBACK'}),release:()=>{},
+    execute:async(sql,values)=>{
+      calls.push({sql,values});
+      if(sql.startsWith('SELECT id_reporte'))return [[{id_reporte:42}]];
+      if(sql.startsWith('SELECT id_catalogo,no_elemento'))return [prior];
+      return [[]];
+    }};
+  const db=databaseWithPool({query:async()=>[[]],getConnection:async()=>conn,execute:async()=>[[]]});
+  const row=(no,id)=>({no_elemento:no,id_catalogo:id,elemento:'Tubo'});
+  await db.saveReportB313Catalog({reportId:42,rows:[row('12'),row(' e-013 '),row('9',3),row('T-1',4)]});
+  assert.deepEqual(calls.filter(call=>call.sql.startsWith('INSERT INTO reporte_catalogo')).map(call=>call.values[1]),['E-12','E-013','9','T-1']);
+  assert(calls.filter(call=>call.sql.startsWith('INSERT INTO reporte_catalogo')).every(call=>call.sql.includes('no_elemento=VALUES(no_elemento)')),'También actualiza mayúsculas si la collation considera iguales e-12 y E-12');
+  calls.length=0;
+  await assert.rejects(db.saveReportB313Catalog({reportId:42,rows:[row('12'),row('E-012')]}),/ya está usado/);
+  assert.equal(calls.at(-1).sql,'ROLLBACK');assert.equal(calls.some(call=>call.sql.startsWith('INSERT')),false);
+  await assert.rejects(db.saveReportB313Catalog({reportId:42,rows:[row('E-')]}),/Escribe el número/);
 });

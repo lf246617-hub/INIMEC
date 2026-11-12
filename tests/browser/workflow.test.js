@@ -1662,7 +1662,7 @@ test('Usuarios: búsqueda parcial por nombre y username, conservada al actualiza
  }finally{await context.close();}
 });
 
-test('Ayuda disponible y prefijo E- con cursor al final en altas, sin alterar códigos guardados',async()=>{
+test('Ayuda disponible y captura numérica con prefijo E- automático, sin alterar códigos guardados',async()=>{
  const {page,context,errors}=await openApp();
  try {
   await page.click('#toggleSidebar');await page.click('[data-section="ayuda"]');
@@ -1675,15 +1675,15 @@ test('Ayuda disponible y prefijo E- con cursor al final en altas, sin alterar c�
   await page.fill('#reportForm [name="numero_reporte"]','PREFIJO');await page.fill('#reportForm [name="cliente"]','Cliente');
   await page.click('#generalesNext');await page.click('#catalogAdd');
   const code=page.locator('#catalogTable [data-field="no_elemento"]').first();
-  assert.equal(await code.inputValue(),'E-');
-  assert.deepEqual(await code.evaluate(el=>[document.activeElement===el,el.selectionStart,el.selectionEnd]),[true,2,2]);
-  await page.keyboard.type('4');assert.equal(await code.inputValue(),'E-4');
+  assert.equal(await code.inputValue(),'');
+  assert.deepEqual(await code.evaluate(el=>[document.activeElement===el,el.selectionStart,el.selectionEnd]),[true,0,0]);
+  await page.keyboard.type('4');assert.equal(await code.inputValue(),'4');
   await page.fill('#catalogTable [data-field="elemento"]','Tramo');
   await page.click('#continueB313');
   await page.evaluate(async()=>{await openReport(currentReportId);showSection('catalogo');});
   assert.equal(await code.inputValue(),'E-4');
   await page.click('#catalogAdd');
-  assert.equal(await page.locator('#catalogTable [data-field="no_elemento"]').last().inputValue(),'E-');
+  assert.equal(await page.locator('#catalogTable [data-field="no_elemento"]').last().inputValue(),'');
   await page.click('#continueB313');
   await expectSection(page,'b313');
   assert.equal(await page.evaluate(async()=> (await window.inimec.listReportB313Catalog(currentReportId)).length),1,'La fila vacía con prefijo no crea un elemento fantasma');
@@ -1963,4 +1963,117 @@ test('Exportación en Configuración muestra rutas completas; avisos de cálculo
     assert.equal(await page.locator('#toast').textContent(),'Completa los datos necesarios para continuar.');
     assert.deepEqual(errors,[]);
   }finally{await context.close();}
+});
+
+test('Catálogo: números automáticos, errores en línea, normalización masiva segura y preferencia persistente',async()=>{
+ const {page,context,errors}=await openApp();
+ try {
+  await page.click('#startReport');await page.fill('[name="numero_reporte"]','NUMERACION');await page.click('#generalesNext');
+  await page.click('#catalogAdd');
+  const first=page.locator('#catalogTable tbody tr').first();
+  await first.locator('[data-field="no_elemento"]').fill(' 12 ');
+  await first.locator('[data-field="elemento"]').fill('Tubo');
+  assert.equal(await first.locator('[data-field="no_elemento"]').inputValue(),'E-12');
+  await first.locator('[data-field="no_elemento"]').fill(' e-12 ');await first.locator('[data-field="elemento"]').focus();
+  assert.equal(await first.locator('[data-field="no_elemento"]').inputValue(),'E-12');
+  await page.click('#catalogAdd');
+  const second=page.locator('#catalogTable tbody tr').nth(1);
+  await second.locator('[data-field="no_elemento"]').fill('E-');await second.locator('[data-field="elemento"]').fill('Codo');
+  assert.match(await second.locator('.catalog-number-error').textContent(),/Escribe el número/);
+  await second.locator('[data-field="no_elemento"]').fill('012');await second.locator('[data-field="elemento"]').focus();
+  assert.match(await second.locator('.catalog-number-error').textContent(),/ya está usado/);
+  assert.equal(await page.evaluate(()=>saveB313CatalogAndContinue()),false);
+  await second.locator('[data-field="no_elemento"]').fill('13');await second.locator('[data-field="elemento"]').focus();
+  assert.equal(await page.evaluate(()=>saveB313CatalogAndContinue()),true);
+  assert.deepEqual(await page.evaluate(async()=> (await window.inimec.listReportB313Catalog(currentReportId)).map(row=>row.no_elemento)),['E-12','E-13']);
+  await page.evaluate(async()=>{
+    clearTimeout(catalogSaveTimer);
+    await window.inimec.saveReportB313Catalog({reportId:currentReportId,rows:[{no_elemento:'12',elemento:'Tubo'},{no_elemento:'E-13',elemento:'Codo'}]});
+    await loadB313Catalog();
+    addB313Row({no:'12',elemento:'Tubo',previous:'NE'});
+  });
+  assert.equal(await first.locator('[data-field="no_elemento"]').inputValue(),'12');
+  await filterColumnText(page,'catalogTable','No.','E-');
+  assert.equal(await page.locator('#catalogTable tbody tr:visible').count(),1);
+  await page.check('#catalogPrefixAll');
+  assert.equal(await page.locator('#catalogTable tbody tr:visible').count(),2);
+  await page.click('#catalogResetFilters');
+  assert.equal(await first.locator('[data-field="no_elemento"]').inputValue(),'E-12');
+  assert.equal(await second.locator('[data-field="no_elemento"]').inputValue(),'E-13');
+  assert.equal(await page.locator('#b313Rows [data-key="no"]').inputValue(),'E-12');
+  for (const number of ['14','12']) {
+    await first.locator('[data-field="no_elemento"]').fill(number);
+    await first.locator('[data-field="elemento"]').focus();
+  }
+  await page.evaluate(()=>saveB313CatalogAndContinue());
+  assert.equal(await page.locator('#b313Rows [data-key="no"]').inputValue(),'E-12','Renombrar y volver al número inicial no deja remapeos antiguos');
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('inimec_settings')).catalogPrefixAll),true);
+  await page.evaluate(()=>saveB313CatalogAndContinue());
+  await page.evaluate(async()=>{await openReport(currentReportId);showSection('catalogo');await loadB313Catalog();});
+  assert.equal(await first.locator('[data-field="no_elemento"]').inputValue(),'E-12');
+  await page.uncheck('#catalogPrefixAll');
+  await page.evaluate(async()=>{
+    clearTimeout(catalogSaveTimer);
+    await window.inimec.saveReportB313Catalog({reportId:currentReportId,rows:[{no_elemento:'12',elemento:'Tubo'},{no_elemento:'E-012',elemento:'Codo'}]});await loadB313Catalog();
+  });
+  await page.click('#catalogPrefixAll');
+  assert.equal(await page.isChecked('#catalogPrefixAll'),false,'La colisión cancela la conversión completa');
+  assert.equal(await first.locator('[data-field="no_elemento"]').inputValue(),'12');
+  assert.match(await first.locator('.catalog-number-error').textContent(),/ya está usado/);
+  await page.evaluate(()=>{clearTimeout(catalogSaveTimer);});
+  await page.reload();await page.waitForFunction(()=>!document.body.classList.contains('auth-locked'));
+  assert.equal(await page.isChecked('#catalogPrefixAll'),false);
+  await page.evaluate(()=>localStorage.setItem('inimec_settings',JSON.stringify({...readSettings(),catalogPrefixAll:true})));
+  await page.reload();await page.waitForFunction(()=>!document.body.classList.contains('auth-locked'));
+  assert.equal(await page.isChecked('#catalogPrefixAll'),true);
+  await page.click('#startReport');await page.fill('[name="numero_reporte"]','LEGADO');await page.click('#generalesNext');
+  await page.evaluate(async()=>{await window.inimec.saveReportB313Catalog({reportId:currentReportId,rows:[{no_elemento:'007',elemento:'Tubo'}]});await loadB313Catalog();});
+  assert.equal(await page.locator('#catalogTable [data-field="no_elemento"]').inputValue(),'E-007');
+  assert.equal(await page.evaluate(async()=>(await window.inimec.listReportB313Catalog(currentReportId))[0].no_elemento),'007','Cargar no escribe la conversión en la base');
+  await screenshot(page,'catalogo-prefijo',false);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test('Globales por nivel: excepciones, restauración, nuevas filas, guardado, reapertura y exportación efectiva',async()=>{
+ const {page,context,errors}=await openApp();
+ try {
+  await prepareExcelReport(page,3);
+  const rows=page.locator('#b313Rows tr');
+  await rows.nth(1).locator('[data-key="nivel"]').fill('2');
+  await page.fill('#b313_global_technique','UT');await page.fill('#b313_global_previous','0.2');
+  assert.equal(await rows.nth(0).locator('[data-key="previous"]').inputValue(),'NE','Los datos existentes se conservan');
+  for(const index of [0,1])for(const key of ['previous','technique'])await rows.nth(index).locator(`[data-reset-global="${key}"]`).click();
+  assert.equal(await rows.nth(0).locator('[data-key="previous"]').inputValue(),'0.2');
+  assert.equal(await rows.nth(1).locator('[data-key="technique"]').inputValue(),'UT');
+  await page.selectOption('#b313_global_level','1');await page.fill('#b313_global_previous','0.3');
+  assert.equal(await rows.nth(0).locator('[data-key="previous"]').inputValue(),'0.3');
+  assert.equal(await rows.nth(1).locator('[data-key="previous"]').inputValue(),'0.2');
+  await rows.nth(0).locator('[data-key="previous"]').fill('0.25');
+  assert.equal(await rows.nth(0).locator('[data-reset-global="previous"]').isVisible(),true);
+  await page.fill('#b313_global_previous','0.4');
+  assert.equal(await rows.nth(0).locator('[data-key="previous"]').inputValue(),'0.25');
+  await rows.nth(0).locator('[data-reset-global="previous"]').click();
+  assert.equal(await rows.nth(0).locator('[data-key="previous"]').inputValue(),'0.4');
+  await rows.nth(1).locator('[data-key="previous"]').fill('');
+  await page.selectOption('#b313_global_level','');await page.fill('#b313_global_previous','NE');
+  assert.equal(await rows.nth(1).locator('[data-key="previous"]').inputValue(),'','Una excepción vacía no hereda');
+  await page.evaluate(()=>addB313Row({no:'E-004',nivel:'1',elemento:'Nuevo'}));
+  assert.equal(await rows.nth(3).locator('[data-key="previous"]').inputValue(),'0.4');
+  assert.equal(await rows.nth(3).locator('[data-key="technique"]').inputValue(),'UT');
+  await rows.nth(3).locator('[data-key="nivel"]').fill('3');
+  assert.equal(await rows.nth(3).locator('[data-key="previous"]').inputValue(),'NE');
+  const snapshot=await page.evaluate(()=>collectB313Draft());
+  await page.evaluate(async()=>{await saveB313DraftToDatabase();await openReport(currentReportId);showSection('b313');});
+  const reopened=await page.evaluate(()=>collectB313Draft());
+  assert.deepEqual(reopened.levelValues,snapshot.levelValues);
+  assert.deepEqual(reopened.rows.map(row=>[row.previous,row.technique,row.manualPrevious,row.manualTechnique]),snapshot.rows.map(row=>[row.previous,row.technique,row.manualPrevious,row.manualTechnique]));
+  const exported=await page.evaluate(()=>buildReportExportPayload().elements.map(row=>[row.previous,row.technique]));
+  assert.deepEqual(exported,[[0.4,'UT'],[NaN,'UT'],['NE','ME'],['NE','UT']]);
+  await page.locator('#b313GlobalsPanel').scrollIntoViewIfNeeded();await screenshot(page,'globales-por-nivel',false);
+  await page.evaluate(()=>{window.inimecUser.role='LECTURA';reportRecord.autor_usuario_id=999;applyPermissions();});
+  assert.equal(await page.locator('#b313_global_previous').isDisabled(),true);
+  assert.equal(await rows.nth(1).locator('[data-reset-global="previous"]').isDisabled(),true);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
 });

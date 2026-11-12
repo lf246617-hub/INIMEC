@@ -46,6 +46,7 @@ const b313RowParameters = {
 function markRowParameterManual(tr, key) {
   const parameter = b313RowParameters[key];
   if (parameter) tr.dataset[parameter.manual] = '1';
+  markLevelValueManual(tr,key);
 }
 function rowParameterFlags(tr) {
   return Object.fromEntries(
@@ -65,7 +66,8 @@ function snapshotB313Row(tr) {
     manualS: tr.dataset.manualS === '1',
     manualNominal: tr.dataset.manualNominal === '1',
     manualStruct: tr.dataset.manualStruct === '1',
-    ...rowParameterFlags(tr)
+    ...rowParameterFlags(tr),
+    ...levelRowFlags(tr)
   };
 }
 function deleteB313Row(tr) {
@@ -155,6 +157,7 @@ function setStructuralMode(tr, manual) {
 }
 function addB313Row(values = {}) {
   const tr = document.createElement('tr');
+  initLevelValueFlags(tr,values);
   if (values.manualNominal === true || values.manualNominal === '1') tr.dataset.manualNominal = '1';
   if (values.manualStruct === true || values.manualStruct === '1')
     tr.dataset.manualStruct = '1';
@@ -402,6 +405,7 @@ function addB313Row(values = {}) {
   action.appendChild(del);
   tr.insertBefore(action, tr.firstChild);
   $('#b313Rows').appendChild(tr);
+  syncLevelRow(tr);paintLevelFields();
   sortElementsNumerically();
   syncStructuralControl(tr);
   if (values.smys === undefined || values.smys === null || values.smys === '') {
@@ -613,6 +617,7 @@ function calculateB313(targetRow = null) {
       return;
     }
     const issueStart = issues.length;
+    syncLevelRow(tr);
     syncRowAllowableStress(tr);
     const v = {};
     tr.querySelectorAll('input[data-key],select[data-key]').forEach(i => {
@@ -811,6 +816,7 @@ $('#b313Calculate')?.addEventListener('click', () => {
 let b313SaveTimer = null;
 function collectB313Draft() {
   return {
+    levelValues: JSON.parse(JSON.stringify(levelValues)),
     fields: [
       'b313_pressure_kg',
       'b313_pressure_psi',
@@ -853,6 +859,7 @@ const b313DefaultParameters = Object.fromEntries(
   ].map(id => [id, $('#' + id)?.value ?? ''])
 );
 function resetB313Parameters() {
+  resetLevelValues();
   if (typeof resetColumnFilters === 'function') resetColumnFilters();
   if (typeof resetTemplateExportFields === 'function')
     resetTemplateExportFields();
@@ -880,9 +887,10 @@ function applyB313Draft(d) {
   displayPressurePsi(d.fields?.b313_pressure_psi ?? '');
   if (typeof applyTemplateExportFields === 'function')
     applyTemplateExportFields(d.template || {}, d.fields || {});
+  resetLevelValues(d.levelValues);
   $('#b313Rows').replaceChildren();
   (d.rows || []).forEach(v => addB313Row(v));
-  updateB313Count();
+  updateB313Count();paintLevelFields();
   if (d.rows?.length) baseCalculateB313(); // sin provocar guardado durante la recuperación
 }
 async function loadB313DraftForReport(id) {

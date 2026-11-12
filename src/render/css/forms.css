@@ -72,3 +72,14 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .85; }
 .trash-toolbar label { display: grid; gap: 8px; flex: 1; min-width: 220px; }
 
 .trash-toolbar input { min-height: 42px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); }
+
+.catalog-prefix { display: flex; align-items: center; gap: 10px; margin: 16px 0; font-size: 13px; }
+.catalog-prefix input { appearance: none; width: 36px; height: 20px; border-radius: 12px; background: var(--line); cursor: pointer; flex-shrink: 0; }
+.catalog-prefix input::before { content: ''; display: block; width: 14px; height: 14px; margin: 3px; background: var(--ink); border-radius: 50%; transition: transform .15s; }
+.catalog-prefix input:checked { background: var(--blue); }
+.catalog-prefix input:checked::before { transform: translateX(16px); background: var(--card); }
+.catalog-number-error { display: block; color: var(--red); white-space: normal; font-size: 11px; margin-top: 4px; }
+.catalog-number-error:empty { display: none; }
+.global-override { display: block; margin-top: 3px; padding: 2px 4px; background: transparent; border: 0; color: var(--blue); font-size: 10px; cursor: pointer; }
+.global-override[hidden] { display: none; }
+.has-override > input { border-color: var(--blue) !important; }

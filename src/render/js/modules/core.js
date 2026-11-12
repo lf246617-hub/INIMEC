@@ -269,6 +269,7 @@ function resetEditor() {
   reportRecord = {};
   if (typeof applyPermissions === 'function') applyPermissions();
   b313CatalogCache = [];
+  catalogNumberChanges = new Map();
   $('#catalogTable tbody')?.replaceChildren();
   $('#b313Rows')?.replaceChildren();
   $('#elementsTable tbody')?.replaceChildren();
@@ -596,6 +597,7 @@ async function openReport(id) {
       loadB313DraftForReport(currentReportId)
     ]);
     if (revision !== editorRevision) return;
+    syncCatalogCalculationNumbers();
     hydrateSigners();
     showSection('generales');
   } catch (err) {

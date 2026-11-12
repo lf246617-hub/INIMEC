@@ -9,6 +9,7 @@ const writeButtons = [
   'saveElements',
   'addRow',
   'catalogAdd',
+  'catalogPrefixAll',
   'catalogSave',
   'continueB313',
   'b313AddRow',
@@ -50,7 +51,7 @@ function applyPermissions() {
     }
   }
   const selector =
-    '#reportForm input,#reportForm textarea,#reportForm select,#equipmentForm input,#equipmentForm select,#operationForm input,#operationForm select,#elementsTable input,#catalogTable input,#b313GeneralPanel input,#b313Rows input,#b313Rows select,[data-signer-role],#templateHeaderFields input,#templateHeaderFields textarea,#templateHeaderFields select,[data-template-field]';
+    '#reportForm input,#reportForm textarea,#reportForm select,#equipmentForm input,#equipmentForm select,#operationForm input,#operationForm select,#elementsTable input,#catalogTable input,#b313GeneralPanel input,#b313GlobalsPanel input,#b313Rows input,#b313Rows select,[data-signer-role],#templateHeaderFields input,#templateHeaderFields textarea,#templateHeaderFields select,[data-template-field]';
   for (const el of $$(selector)) {
     if (readonly && !el.disabled) {
       el.dataset.authDisabled = '1';
@@ -61,7 +62,7 @@ function applyPermissions() {
     }
   }
   for (const el of $$(
-    '#catalogTable .row-delete,#b313Rows .row-delete,#elementsTable .row-delete,#b313Rows .b313-struct-toggle'
+    '#catalogTable .row-delete,#b313Rows .row-delete,#elementsTable .row-delete,#b313Rows .b313-struct-toggle,#b313Rows [data-reset-global]'
   ))
     el.disabled = readonly;
   $('#defaultSignerToggle').disabled = user?.role === 'LECTURA';
