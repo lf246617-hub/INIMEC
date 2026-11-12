@@ -19,6 +19,7 @@ function buildReportExportPayload() {
   // Siempre se exportan todos los elementos, incluso los ocultos por un filtro.
   const elements = calculate().map(row => ({
     ...row.v,
+    no: ElementInputs.displayNumber(row.v.no),
     e: row.e,
     tb: row.tb,
     struct: row.struct,
@@ -59,6 +60,11 @@ function renderTemplatePreview() {
 }
 async function exportCurrentReport() {
   if (reportExportBusy) return;
+  if (!validCalculationNumbers()) {
+    showSection('b313');
+    $('#b313Rows [aria-invalid="true"]')?.focus();
+    return;
+  }
   if (!$('#reportForm').checkValidity()) {
     toast(
       'Completa el número de reporte y revisa los datos del encabezado.',

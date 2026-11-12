@@ -22,7 +22,8 @@ function catalogRow(item = {}) {
       input.dataset.lastNo = String(item.no_elemento ?? '');
       const error = document.createElement('small');error.className = 'catalog-number-error';
       error.id = 'catalog-number-' + (++catalogNumberSequence);input.setAttribute('aria-describedby',error.id);
-      error.setAttribute('aria-live','polite');td.append(error);
+      error.setAttribute('aria-live','polite');error.dataset.numberError = '1';td.append(error);
+      anchorElementNumber(input,item.id_catalogo ? item.no_elemento : undefined);
     }
     tr.appendChild(td);
   }
@@ -62,7 +63,11 @@ function scheduleCatalogSave() {
   }, 1200);
 }
 $('#catalogTable')?.addEventListener('input', e => {
-  if (e.target.matches('[data-field]')) scheduleCatalogSave();
+  if (e.target.matches('[data-field]')) {
+    const number = e.target.closest('tr').querySelector('[data-field="no_elemento"]');
+    if (number.value === 'E-') validateElementNumber(number);
+    scheduleCatalogSave();
+  }
 });
 $('#catalogTable')?.addEventListener('keydown', e => {
   const input = e.target.closest('input[data-field]');
@@ -104,7 +109,7 @@ async function loadB313Catalog() {
     b313CatalogCache.forEach(r => body.appendChild(catalogRow(r)));
     if (catalogPrefixEnabled() && canEditReport()) {
       if (normalizeCatalogNumbers(true,true)) {
-        b313CatalogCache = loaded.map((row,index)=>({...row,no_elemento:catalogNumberCells()[index].value}));
+        b313CatalogCache = loaded.map((row,index)=>({...row,no_elemento:storedElementNumber(catalogNumberCells()[index])}));
         syncCatalogCalculationNumbers();
         $('#catalogPrefixStatus').textContent = '';
       } else $('#catalogPrefixStatus').textContent = 'No se aplicó el prefijo. Revisa los números señalados.';
@@ -134,7 +139,7 @@ async function saveB313CatalogAndContinue() {
   const rows = $$('#catalogTable tbody tr')
     .map(tr => ({
       id_catalogo: tr.dataset.id || null,
-      no_elemento: tr.querySelector('[data-field="no_elemento"]').value.trim(),
+      no_elemento: storedElementNumber(tr.querySelector('[data-field="no_elemento"]')),
       elemento: tr.querySelector('[data-field="elemento"]').value.trim(),
       diametro_nominal_pulg: tr.querySelector(
         '[data-field="diametro_nominal_pulg"]'
@@ -177,7 +182,7 @@ async function saveB313CatalogAndContinue() {
     if (catalogNumberChanges.size && $$('#b313Rows tr').length) await saveB313DraftToDatabase();
     if (revision !== editorRevision) return false;
     const byNo = new Map(
-      saved.map(r => [String(r.no_elemento).trim().toLowerCase(), r])
+      saved.map(r => [ElementInputs.displayNumber(r.no_elemento).toLowerCase(), r])
     );
     $$('#catalogTable tbody tr').forEach(tr => {
       const no = tr
@@ -187,7 +192,8 @@ async function saveB313CatalogAndContinue() {
       const found = byNo.get(no);
       if (found) {
         tr.dataset.id = found.id_catalogo;
-        tr.querySelector('[data-field="no_elemento"]').dataset.originalNo = found.no_elemento;
+        const input = tr.querySelector('[data-field="no_elemento"]');
+        input.dataset.originalNo = found.no_elemento;input.dataset.storedNo = found.no_elemento;input.dataset.numberEdited = '0';
       }
     });
     return true;
@@ -203,8 +209,7 @@ $('#catalogSave')?.addEventListener('click', async () => {
 function findCatalogElement(no) {
   return b313CatalogCache.find(
     x =>
-      String(x.no_elemento).trim().toLowerCase() ===
-      String(no).trim().toLowerCase()
+      ElementInputs.numberKey(x.no_elemento) === ElementInputs.numberKey(no)
   );
 }
 async function suggestB313Diameter(input, nps, force = false) {

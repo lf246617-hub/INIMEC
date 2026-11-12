@@ -398,6 +398,7 @@ function addElementRow(data = {}) {
       input.placeholder = 'Tramo / codo / tee';
     if (name === 'notas') input.placeholder = 'Opcional';
     td.appendChild(input);
+    if (name === 'numero_elemento') anchorElementNumber(input,data.numero_elemento);
     tr.appendChild(td);
   });
   const action = document.createElement('td');
@@ -423,11 +424,12 @@ function readElementRows() {
   return $$('#elementsTable tbody tr').map(tr => {
     const item = {};
     if (tr.dataset.id) item.id_elemento = tr.dataset.id;
-    $$('input', tr).forEach(input => (item[input.name] = input.value));
+    $$('input', tr).forEach(input => (item[input.name] = input.name === 'numero_elemento' ? storedElementNumber(input) : input.value));
     return item;
   });
 }
 async function saveElements() {
+  if (!$$('#elementsTable [name="numero_elemento"]').map(validateElementNumber).every(Boolean)) return;
   if (!currentReportId) {
     toast('Guarda primero los datos generales del reporte.', true);
     showSection('generales');

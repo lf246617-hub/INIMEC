@@ -1,6 +1,16 @@
 const ElementInputs = (() => {
+  function numericPart(value) {return String(value ?? '').trim().replace(/^(?:e-\s*)+/i,'');}
+  function displayNumber(value) {
+    const part = numericPart(value);
+    return part ? 'E-' + part : '';
+  }
+  function bulkNumbers(text) {
+    const parts = String(text).trim().split(/[\t,\r\n]+/).map(value=>value.trim()).filter(Boolean);
+    if (parts.length < 2) return null;
+    try {return parts.map(number);} catch {return null;}
+  }
   function number(value) {
-    const text = String(value ?? '').trim().replace(/^e-\s*/i, '');
+    const text = numericPart(value);
     if (!/^\d+$/.test(text)) throw new Error('Escribe el número del elemento, por ejemplo 12.');
     if (text.length > 48) throw new Error('El número del elemento es demasiado largo.');
     return 'E-' + text;
@@ -26,7 +36,8 @@ const ElementInputs = (() => {
     });
     return {values, errors};
   }
-  const flags = {technique:'manualTechnique', previous:'manualPrevious'};
+  const flags = {nivel:'manualNivel', previous:'manualPrevious', technique:'manualTechnique'};
+  const defaults = Object.freeze({nivel:'',previous:'NE',technique:'ME'});
   function manual(row, key) {
     const flag = flags[key];
     return Object.hasOwn(row,flag) ? [true,1,'1'].includes(row[flag]) : Object.hasOwn(row,key);
@@ -34,9 +45,9 @@ const ElementInputs = (() => {
   function levelKey(value) {return String(value ?? '').trim().toLocaleLowerCase('es');}
   function effective(row, globals, key) {
     if (manual(row,key)) return row[key] ?? '';
-    const level = globals?.levels?.[levelKey(row.nivel)];
-    return level && Object.hasOwn(level,key) ? level[key] : globals?.all?.[key] ?? '';
+    const level = key === 'nivel' ? null : globals?.levels?.[levelKey(row.nivel)];
+    return level && Object.hasOwn(level,key) ? level[key] : globals?.all?.[key] ?? defaults[key] ?? '';
   }
-  return {number, numberKey, numbers, flags, manual, levelKey, effective};
+  return {numericPart, displayNumber, bulkNumbers, number, numberKey, numbers, flags, defaults, manual, levelKey, effective};
 })();
 if (typeof module !== 'undefined') module.exports = ElementInputs;

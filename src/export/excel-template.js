@@ -1,3 +1,4 @@
+const {displayNumber} = require('../render/js/domain/element-inputs');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
@@ -211,7 +212,7 @@ function fillSheet(doc, payload, page, count) {
       writeCell(
         doc,
         `${column}${FIRST_ELEMENT_ROW + index}`,
-        chunk[index]?.[key],
+        key === 'no' ? displayNumber(chunk[index]?.[key]) : chunk[index]?.[key],
         kind
       );
   }

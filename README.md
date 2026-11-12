@@ -2,7 +2,7 @@
 
 Aplicación de escritorio Electron para capturar reportes de integridad mecánica,
 organizar elementos y consultar cálculos B31.3. Interfaz en español, temas claro y
-oscuro y exportación del reporte. Versión de mantenimiento: **1.9.3**.
+oscuro y exportación del reporte. Versión de mantenimiento: **1.9.4**.
 
 ## Desarrollo
 
@@ -248,14 +248,19 @@ eliminación y un índice. Después `npm ci` y `npm start`. Para una base vacía
 [instalacion_v1_9_2.sql](database/instalacion_v1_9_2.sql).
 Consulta [alcance y archivos modificados](docs/CAMBIOS_1_9_2.md).
 
-## Numeración y valores por nivel 1.9.3
+## Prefijo fijo y valores globales 1.9.4
 
-El catálogo añade E- al número escrito y valida duplicados equivalentes (12,
-E-12 y E-012). El interruptor permite normalizar códigos existentes; su preferencia
-se guarda en este equipo y empieza apagada. Los valores globales de técnica y
-espesor anterior se guardan con el reporte, con excepciones por elemento que se
-pueden restablecer al global. Se pueden definir para todos los niveles o para uno.
+El campo No. mantiene E- fijo y admite pegar números por filas, tabulaciones o
+comas. El catálogo rechaza duplicados equivalentes (12, E-12 y E-012). La pantalla
+y Excel siempre muestran el prefijo; el interruptor conserva el dato histórico
+sin editar cuando está apagado, o prepara su normalización cuando está encendido.
 
-No requiere migración SQL sobre 1.9.2. Actualizar código y ejecutar `npm ci` y
+Debajo de Datos generales para el cálculo, Nivel, Espesor anterior (in) y Técnica
+se aplican en tiempo real a las filas que heredan. Los reportes nuevos parten de
+NE y ME, con técnica seleccionable entre ME y HR. Cada campo de cada elemento
+puede tener una excepción, señalada con «Manual · Usar global» para restablecerla.
+Se conservan los datos de reportes anteriores y los ámbitos guardados en 1.9.3.
+
+No requiere migración SQL sobre 1.9.3. Actualizar código y ejecutar `npm ci` y
 `npm start`; actualizar también la API si se utiliza. No cambia las fórmulas.
-Consulta [reglas, compatibilidad y archivos](docs/CAMBIOS_1_9_3.md).
+Consulta [reglas, compatibilidad y archivos](docs/CAMBIOS_1_9_4.md).

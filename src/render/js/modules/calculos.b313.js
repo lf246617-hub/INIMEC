@@ -60,7 +60,7 @@ const b313UndoStack = [];
 function snapshotB313Row(tr) {
   return {
     ...Object.fromEntries(
-      [...tr.querySelectorAll('[data-key]')].map(i => [i.dataset.key, i.value])
+      [...tr.querySelectorAll('[data-key]')].map(i => [i.dataset.key, i.dataset.key === 'no' ? storedElementNumber(i) : i.value])
     ),
     manualVerdict: tr.dataset.manualVerdict === '1',
     manualS: tr.dataset.manualS === '1',
@@ -384,6 +384,7 @@ function addB313Row(values = {}) {
         });
       }
       if (key !== 'initial' && key !== 'struct') td.appendChild(input);
+      if (key === 'no') anchorElementNumber(input,values.no);
     }
     tr.appendChild(td);
   });
@@ -782,6 +783,7 @@ $('#b313Table').addEventListener('paste', e => {
       const inp = inputs.find(x => x.dataset.key === field[0]);
       if (inp && !inp.readOnly) {
         inp.value = val.trim();
+        if (field[0] === 'no') {paintElementNumber(inp,inp.value,true);validateElementNumber(inp);}
         if (field[0] === 'smys') tr.dataset.manualS = '1';
         if (field[0] === 'material')
           syncRowAllowableStress(tr, { force: true });
@@ -889,7 +891,7 @@ function applyB313Draft(d) {
     applyTemplateExportFields(d.template || {}, d.fields || {});
   resetLevelValues(d.levelValues);
   $('#b313Rows').replaceChildren();
-  (d.rows || []).forEach(v => addB313Row(v));
+  migrateLevelRows(d).forEach(v => addB313Row(v));
   updateB313Count();paintLevelFields();
   if (d.rows?.length) baseCalculateB313(); // sin provocar guardado durante la recuperación
 }
@@ -908,6 +910,7 @@ async function loadB313DraftForReport(id) {
   applyB313Draft(effective);
 }
 async function saveB313DraftToDatabase() {
+  if (!validCalculationNumbers()) throw new Error('Revisa los números de elemento señalados en la tabla.');
   if (!canEditReport()) return { skipped: true };
   if (!currentReportId) return { skipped: true };
   const id = Number(currentReportId),
@@ -919,6 +922,10 @@ async function saveB313DraftToDatabase() {
   return { saved: true };
 }
 function saveB313Draft(showToast = false) {
+  if (!validCalculationNumbers()) {
+    $('#b313SaveStatus').textContent = 'Revisa los números de elemento señalados.';
+    return;
+  }
   if (!canEditReport()) return;
   if (!currentReportId) return;
   const id = Number(currentReportId),
@@ -951,7 +958,7 @@ async function saveB313AveragesToDatabase() {
     return { updated: 0, skipped: true };
   const elements = $$('#b313Rows tr')
     .map(tr => ({
-      no: (tr.querySelector('[data-key="no"]')?.value || '').trim(),
+      no: storedElementNumber(tr.querySelector('[data-key="no"]')),
       average: tr.querySelector('[data-key="average"]')?.value || ''
     }))
     .filter(x => x.no && x.average !== '');

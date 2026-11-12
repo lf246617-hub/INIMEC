@@ -51,7 +51,7 @@ function applyPermissions() {
     }
   }
   const selector =
-    '#reportForm input,#reportForm textarea,#reportForm select,#equipmentForm input,#equipmentForm select,#operationForm input,#operationForm select,#elementsTable input,#catalogTable input,#b313GeneralPanel input,#b313GlobalsPanel input,#b313Rows input,#b313Rows select,[data-signer-role],#templateHeaderFields input,#templateHeaderFields textarea,#templateHeaderFields select,[data-template-field]';
+    '#reportForm input,#reportForm textarea,#reportForm select,#equipmentForm input,#equipmentForm select,#operationForm input,#operationForm select,#elementsTable input,#catalogTable input,#b313GeneralPanel input,#b313GlobalsPanel input,#b313GlobalsPanel select,#b313Rows input,#b313Rows select,[data-signer-role],#templateHeaderFields input,#templateHeaderFields textarea,#templateHeaderFields select,[data-template-field]';
   for (const el of $$(selector)) {
     if (readonly && !el.disabled) {
       el.dataset.authDisabled = '1';

@@ -14,48 +14,66 @@ function showCatalogNumberError(input, text) {
   input.closest('td').querySelector('.catalog-number-error').textContent = text;
 }
 function normalizeCatalogNumbers(applyAll = catalogPrefixEnabled(), skipBlank = false) {
-  const inputs = catalogNumberCells().filter(input => !skipBlank || [...input.closest('tr').querySelectorAll('[data-field]')].some(field=>field.value.trim()));
-  const result = ElementInputs.numbers(inputs.map(input => ({value:input.value,original:input.dataset.originalNo})),applyAll);
+  const inputs = catalogNumberCells().filter(input => !skipBlank || [...input.closest('tr').querySelectorAll('[data-field]')].some(field=>field.value.trim() && field.value.trim() !== 'E-'));
+  const result = ElementInputs.numbers(inputs.map(input => ({value:applyAll ? input.value : storedElementNumber(input),original:input.dataset.originalNo})),applyAll);
   for (const [index,input] of inputs.entries()) showCatalogNumberError(input,result.errors[index] || '');
   if (Object.keys(result.errors).length) return false;
   for (const [index,input] of inputs.entries()) {
     const before = input.dataset.lastNo;
-    input.value = result.values[index];
-    if (before && before !== input.value) rememberCatalogRename(before,input.value);
-    input.dataset.lastNo = input.value;
+    const value = result.values[index];
+    paintElementNumber(input,value,value !== input.dataset.storedNo);
+    if (before && before !== value) rememberCatalogRename(before,value);
+    input.dataset.lastNo = value;
   }
   sheetFilters.get('catalogo')?.refresh();
   return true;
 }
 function syncCatalogCalculationNumbers() {
   for (const input of $$('#b313Rows [data-key="no"]')) {
-    if (!catalogNumberChanges.has(input.value)) continue;
-    input.value = catalogNumberChanges.get(input.value);
+    const source = catalogNumberChanges.has(storedElementNumber(input)) ? storedElementNumber(input) : input.value;
+    if (!catalogNumberChanges.has(source)) continue;
+    paintElementNumber(input,catalogNumberChanges.get(source),true);
     input.closest('tr').dataset.catalogLookupNo = input.value.toLowerCase();
   }
   sortElementsNumerically();updateB313Visibility();
 }
+function normalizeCalculationNumberPrefix(apply = false) {
+  const changes = [];
+  for (const input of $$('#b313Rows [data-key="no"]')) {
+    if (input.value === 'E-') continue;
+    try {changes.push([input,ElementInputs.number(storedElementNumber(input))]);}
+    catch (error) {
+      input.setCustomValidity(error.message);input.setAttribute('aria-invalid','true');
+      input.closest('td').querySelector('[data-number-error]').textContent = error.message;
+      return false;
+    }
+  }
+  if (apply) for (const [input,value] of changes) {
+    paintElementNumber(input,value,value !== storedElementNumber(input));
+    input.closest('tr').dataset.catalogLookupNo = input.value.toLowerCase();
+    validateElementNumber(input);
+  }
+  return true;
+}
 try {$('#catalogPrefixAll').checked = JSON.parse(localStorage.getItem('inimec_settings') || '{}').catalogPrefixAll === true;} catch {}
 $('#catalogPrefixAll').addEventListener('change', () => {
   if (!canEditReport()) return;
-  if (catalogPrefixEnabled() && !normalizeCatalogNumbers(true,true)) {
+  if (catalogPrefixEnabled() && (!normalizeCalculationNumberPrefix() || !normalizeCatalogNumbers(true,true))) {
     $('#catalogPrefixAll').checked = false;
     $('#catalogPrefixStatus').textContent = 'Revisa los números señalados antes de aplicar el prefijo a todos.';
     return;
   }
   localStorage.setItem('inimec_settings',JSON.stringify({...readSettings(),catalogPrefixAll:catalogPrefixEnabled()}));
   $('#catalogPrefixStatus').textContent = '';
-  syncCatalogCalculationNumbers();scheduleCatalogSave();
+  syncCatalogCalculationNumbers();
+  if (catalogPrefixEnabled()) normalizeCalculationNumberPrefix(true);
+  scheduleCatalogSave();
+  if ($('#b313Rows').children.length) scheduleB313Save();
 });
 $('#catalogTable').addEventListener('focusout',event => {
   const input = event.target.closest('[data-field="no_elemento"]');
   if (!input || !canEditReport()) return;
-  if (![...input.closest('tr').querySelectorAll('[data-field]')].some(field=>field.value.trim())) return;
-  try {
-    if (catalogPrefixEnabled() || input.dataset.originalNo === undefined || input.value.trim() !== input.dataset.originalNo.trim() || /^e-/i.test(input.value.trim())) {
-      input.value = ElementInputs.number(input.value);
-    }
-  } catch (error) {showCatalogNumberError(input,error.message);return;}
+  if (![...input.closest('tr').querySelectorAll('[data-field]')].some(field=>field.value.trim() && field.value.trim() !== 'E-')) return;
   normalizeCatalogNumbers(catalogPrefixEnabled(),true);
   syncCatalogCalculationNumbers();scheduleCatalogSave();
 });

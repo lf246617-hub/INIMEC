@@ -64,7 +64,7 @@ function workbookPreviewCells(payload, page, total) {
   for (let index = 0; index < model.elementsPerSheet; index++) {
     for (const [column, key, type] of model.elementColumns) {
       values.set(column + (model.firstElementRow + index), {
-        value: group[index]?.[key],
+        value: key === 'no' && group[index]?.[key] != null ? ElementInputs.displayNumber(group[index][key]) : group[index]?.[key],
         type
       });
     }

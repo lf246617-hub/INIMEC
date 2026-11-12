@@ -275,7 +275,7 @@
     const key = event.key;
     // Los botones de modo conservan su activación nativa si reciben el foco.
     if (
-      event.target.closest('.b313-struct-toggle') &&
+      event.target.closest('.b313-struct-toggle,[data-reset-global]') &&
       (key === 'Enter' || key === ' ')
     )
       return;

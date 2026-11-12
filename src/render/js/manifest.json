@@ -12,6 +12,7 @@
   "ui/icons.js",
   "ui/messages.js",
   "modules/core.js",
+  "modules/element-number-field.js",
   "modules/calculos.b313.js",
   "modules/level-values.js",
   "modules/grid-navigation.js",

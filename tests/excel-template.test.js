@@ -235,3 +235,12 @@ test('TVR en Excel: >10 es texto y hasta 10 conserva valor numérico exacto y fo
  }
  assert.deepEqual(data.elements,before);
 });
+
+
+test('Excel muestra un solo prefijo en números históricos sin modificar la captura',async()=>{
+  const request=payload(3);request.elements[0].no='12';request.elements[1].no='e-13';request.elements[2].no='E-E-14';
+  const before=structuredClone(request);
+  const data=await workbook(await createReportWorkbook(request));
+  assert.deepEqual([28,29,30].map(row=>data.cell(data.sheets[0],'B'+row).value),['E-12','E-13','E-14']);
+  assert.deepEqual(request,before);
+});

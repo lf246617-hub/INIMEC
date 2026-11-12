@@ -1675,15 +1675,15 @@ test('Ayuda disponible y captura numérica con prefijo E- automático, sin alter
   await page.fill('#reportForm [name="numero_reporte"]','PREFIJO');await page.fill('#reportForm [name="cliente"]','Cliente');
   await page.click('#generalesNext');await page.click('#catalogAdd');
   const code=page.locator('#catalogTable [data-field="no_elemento"]').first();
-  assert.equal(await code.inputValue(),'');
-  assert.deepEqual(await code.evaluate(el=>[document.activeElement===el,el.selectionStart,el.selectionEnd]),[true,0,0]);
-  await page.keyboard.type('4');assert.equal(await code.inputValue(),'4');
+  assert.equal(await code.inputValue(),'E-');
+  assert.deepEqual(await code.evaluate(el=>[document.activeElement===el,el.selectionStart,el.selectionEnd]),[true,2,2]);
+  await page.keyboard.type('4');assert.equal(await code.inputValue(),'E-4');
   await page.fill('#catalogTable [data-field="elemento"]','Tramo');
   await page.click('#continueB313');
   await page.evaluate(async()=>{await openReport(currentReportId);showSection('catalogo');});
   assert.equal(await code.inputValue(),'E-4');
   await page.click('#catalogAdd');
-  assert.equal(await page.locator('#catalogTable [data-field="no_elemento"]').last().inputValue(),'');
+  assert.equal(await page.locator('#catalogTable [data-field="no_elemento"]').last().inputValue(),'E-');
   await page.click('#continueB313');
   await expectSection(page,'b313');
   assert.equal(await page.evaluate(async()=> (await window.inimec.listReportB313Catalog(currentReportId)).length),1,'La fila vacía con prefijo no crea un elemento fantasma');
@@ -1992,9 +1992,10 @@ test('Catálogo: números automáticos, errores en línea, normalización masiva
     await loadB313Catalog();
     addB313Row({no:'12',elemento:'Tubo',previous:'NE'});
   });
-  assert.equal(await first.locator('[data-field="no_elemento"]').inputValue(),'12');
+  assert.equal(await first.locator('[data-field="no_elemento"]').inputValue(),'E-12');
   await filterColumnText(page,'catalogTable','No.','E-');
-  assert.equal(await page.locator('#catalogTable tbody tr:visible').count(),1);
+  assert.equal(await page.locator('#catalogTable tbody tr:visible').count(),2);
+  assert.equal(await page.evaluate(async()=>(await window.inimec.listReportB313Catalog(currentReportId))[0].no_elemento),'12');
   await page.check('#catalogPrefixAll');
   assert.equal(await page.locator('#catalogTable tbody tr:visible').count(),2);
   await page.click('#catalogResetFilters');
@@ -2018,7 +2019,7 @@ test('Catálogo: números automáticos, errores en línea, normalización masiva
   });
   await page.click('#catalogPrefixAll');
   assert.equal(await page.isChecked('#catalogPrefixAll'),false,'La colisión cancela la conversión completa');
-  assert.equal(await first.locator('[data-field="no_elemento"]').inputValue(),'12');
+  assert.equal(await first.locator('[data-field="no_elemento"]').inputValue(),'E-12');
   assert.match(await first.locator('.catalog-number-error').textContent(),/ya está usado/);
   await page.evaluate(()=>{clearTimeout(catalogSaveTimer);});
   await page.reload();await page.waitForFunction(()=>!document.body.classList.contains('auth-locked'));
@@ -2035,45 +2036,114 @@ test('Catálogo: números automáticos, errores en línea, normalización masiva
  }finally{await context.close();}
 });
 
-test('Globales por nivel: excepciones, restauración, nuevas filas, guardado, reapertura y exportación efectiva',async()=>{
+test('Globales: nivel, NE/ME, excepciones, restauración, nuevas filas, guardado y exportación efectiva',async()=>{
  const {page,context,errors}=await openApp();
  try {
   await prepareExcelReport(page,3);
   const rows=page.locator('#b313Rows tr');
-  await rows.nth(1).locator('[data-key="nivel"]').fill('2');
-  await page.fill('#b313_global_technique','UT');await page.fill('#b313_global_previous','0.2');
+  assert.equal(await page.inputValue('#b313_global_previous'),'NE');
+  assert.equal(await page.inputValue('#b313_global_technique'),'ME');
+  assert.deepEqual(await page.locator('#b313_global_technique option').allTextContents(),['ME','HR']);
+  await page.fill('#b313_global_nivel','Nivel A');
+  await page.selectOption('#b313_global_technique','HR');await page.fill('#b313_global_previous','0.2');
   assert.equal(await rows.nth(0).locator('[data-key="previous"]').inputValue(),'NE','Los datos existentes se conservan');
-  for(const index of [0,1])for(const key of ['previous','technique'])await rows.nth(index).locator(`[data-reset-global="${key}"]`).click();
+  for(const index of [0,1])for(const key of ['nivel','previous','technique'])await rows.nth(index).locator(`[data-reset-global="${key}"]`).click();
   assert.equal(await rows.nth(0).locator('[data-key="previous"]').inputValue(),'0.2');
-  assert.equal(await rows.nth(1).locator('[data-key="technique"]').inputValue(),'UT');
-  await page.selectOption('#b313_global_level','1');await page.fill('#b313_global_previous','0.3');
-  assert.equal(await rows.nth(0).locator('[data-key="previous"]').inputValue(),'0.3');
-  assert.equal(await rows.nth(1).locator('[data-key="previous"]').inputValue(),'0.2');
+  assert.equal(await rows.nth(1).locator('[data-key="technique"]').inputValue(),'HR');
+  assert.equal(await rows.nth(1).locator('[data-key="nivel"]').inputValue(),'Nivel A');
+  await rows.nth(0).locator('[data-key="nivel"]').fill('Nivel individual');
   await rows.nth(0).locator('[data-key="previous"]').fill('0.25');
   assert.equal(await rows.nth(0).locator('[data-reset-global="previous"]').isVisible(),true);
-  await page.fill('#b313_global_previous','0.4');
+  await page.fill('#b313_global_previous','0.4');await page.fill('#b313_global_nivel','Nivel B');
   assert.equal(await rows.nth(0).locator('[data-key="previous"]').inputValue(),'0.25');
+  assert.equal(await rows.nth(0).locator('[data-key="nivel"]').inputValue(),'Nivel individual');
+  assert.equal(await rows.nth(1).locator('[data-key="nivel"]').inputValue(),'Nivel B');
   await rows.nth(0).locator('[data-reset-global="previous"]').click();
   assert.equal(await rows.nth(0).locator('[data-key="previous"]').inputValue(),'0.4');
   await rows.nth(1).locator('[data-key="previous"]').fill('');
-  await page.selectOption('#b313_global_level','');await page.fill('#b313_global_previous','NE');
+  await page.fill('#b313_global_previous','0.5');
   assert.equal(await rows.nth(1).locator('[data-key="previous"]').inputValue(),'','Una excepción vacía no hereda');
-  await page.evaluate(()=>addB313Row({no:'E-004',nivel:'1',elemento:'Nuevo'}));
-  assert.equal(await rows.nth(3).locator('[data-key="previous"]').inputValue(),'0.4');
-  assert.equal(await rows.nth(3).locator('[data-key="technique"]').inputValue(),'UT');
-  await rows.nth(3).locator('[data-key="nivel"]').fill('3');
-  assert.equal(await rows.nth(3).locator('[data-key="previous"]').inputValue(),'NE');
+  await page.evaluate(()=>addB313Row({no:'E-004',elemento:'Nuevo'}));
+  assert.equal(await rows.nth(3).locator('[data-key="previous"]').inputValue(),'0.5');
+  assert.equal(await rows.nth(3).locator('[data-key="technique"]').inputValue(),'HR');
+  assert.equal(await rows.nth(3).locator('[data-key="nivel"]').inputValue(),'Nivel B');
+  await rows.nth(3).locator('[data-key="technique"]').fill('ME');
   const snapshot=await page.evaluate(()=>collectB313Draft());
   await page.evaluate(async()=>{await saveB313DraftToDatabase();await openReport(currentReportId);showSection('b313');});
   const reopened=await page.evaluate(()=>collectB313Draft());
   assert.deepEqual(reopened.levelValues,snapshot.levelValues);
-  assert.deepEqual(reopened.rows.map(row=>[row.previous,row.technique,row.manualPrevious,row.manualTechnique]),snapshot.rows.map(row=>[row.previous,row.technique,row.manualPrevious,row.manualTechnique]));
-  const exported=await page.evaluate(()=>buildReportExportPayload().elements.map(row=>[row.previous,row.technique]));
-  assert.deepEqual(exported,[[0.4,'UT'],[NaN,'UT'],['NE','ME'],['NE','UT']]);
+  const fields=row=>[row.nivel,row.previous,row.technique,row.manualNivel,row.manualPrevious,row.manualTechnique];
+  assert.deepEqual(reopened.rows.map(fields),snapshot.rows.map(fields));
+  const exported=await page.evaluate(()=>buildReportExportPayload().elements.map(row=>[row.nivel,row.previous,row.technique]));
+  assert.deepEqual(exported,[['Nivel individual',0.5,'HR'],['Nivel B',NaN,'HR'],['1','NE','ME'],['Nivel B',0.5,'ME']]);
   await page.locator('#b313GlobalsPanel').scrollIntoViewIfNeeded();await screenshot(page,'globales-por-nivel',false);
   await page.evaluate(()=>{window.inimecUser.role='LECTURA';reportRecord.autor_usuario_id=999;applyPermissions();});
-  assert.equal(await page.locator('#b313_global_previous').isDisabled(),true);
+  for(const key of ['nivel','previous','technique'])assert.equal(await page.locator('#b313_global_'+key).isDisabled(),true);
   assert.equal(await rows.nth(1).locator('[data-reset-global="previous"]').isDisabled(),true);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test('Globales antiguos por ámbito conservan su valor y técnica al reabrir',async()=>{
+ const {page,context,errors}=await openApp();
+ try {
+  await prepareExcelReport(page,1);
+  await page.evaluate(()=>{
+    const draft=collectB313Draft();
+    draft.levelValues={all:{previous:'NE',technique:'UT'},levels:{'1':{previous:'0.3'}}};
+    draft.rows[0].manualPrevious=false;draft.rows[0].manualTechnique=false;
+    delete draft.rows[0].manualNivel;
+    applyB313Draft(draft);
+  });
+  assert.equal(await page.inputValue('#b313_global_technique'),'UT');
+  assert.equal(await page.inputValue('#b313Rows [data-key="previous"]'),'0.3');
+  await page.fill('#b313_global_previous','0.4');
+  assert.equal(await page.inputValue('#b313Rows [data-key="previous"]'),'0.3');
+  await page.selectOption('#b313_global_technique','HR');
+  assert.equal(await page.inputValue('#b313Rows [data-key="technique"]'),'HR');
+  await page.evaluate(async()=>{await saveB313DraftToDatabase();await openReport(currentReportId);});
+  assert.equal(await page.inputValue('#b313Rows [data-key="previous"]'),'0.3');
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test('Prefijo anclado, pegado de listas y exportación de números históricos sin mutar el guardado',async()=>{
+ const {page,context,errors}=await openApp();
+ const paste=async(selector,text)=>page.locator(selector).first().evaluate((input,text)=>{
+   input.focus();const clipboardData=new DataTransfer();clipboardData.setData('text',text);
+   input.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData}));
+ },text);
+ try {
+  await page.click('#startReport');await page.fill('[name="numero_reporte"]','PEGADO');await page.click('#generalesNext');await page.click('#catalogAdd');
+  const code=page.locator('#catalogTable [data-field="no_elemento"]').first();
+  await code.press('Backspace');assert.equal(await code.inputValue(),'E-');
+  await code.press('Delete');assert.equal(await code.inputValue(),'E-');
+  await code.fill('e-E-12');assert.equal(await code.inputValue(),'E-12');
+  await code.press('Control+a');await code.press('Backspace');assert.equal(await code.inputValue(),'E-');
+  await paste('#catalogTable [data-field="no_elemento"]','12, e-13,E-E-14');
+  assert.deepEqual(await page.locator('#catalogTable [data-field="no_elemento"]').evaluateAll(inputs=>inputs.map(i=>i.value)),['E-12','E-13','E-14']);
+  await paste('#catalogTable [data-field="no_elemento"]','12\tTubo\t2\ne-13\tCodo\t2\nE-14\tTubo\t2');
+  assert.deepEqual(await page.locator('#catalogTable [data-field="no_elemento"]').evaluateAll(inputs=>inputs.map(i=>i.value)),['E-12','E-13','E-14']);
+  await page.click('#continueB313');await expectSection(page,'b313');
+  await paste('#b313Rows [data-key="no"]','21\tE-22\te-e-23');
+  assert.deepEqual(await page.locator('#b313Rows [data-key="no"]').evaluateAll(inputs=>inputs.map(i=>i.value)),['E-21','E-22','E-23']);
+  await paste('#b313Rows [data-key="no"]','31\nE-32\n33\n34');
+  assert.deepEqual(await page.locator('#b313Rows [data-key="no"]').evaluateAll(inputs=>inputs.map(i=>i.value)),['E-31','E-32','E-33','E-34']);
+  await page.evaluate(async()=>{await saveB313DraftToDatabase();await openReport(currentReportId);showSection('b313');});
+  assert.deepEqual(await page.evaluate(()=>collectB313Draft().rows.map(row=>row.no)),['E-31','E-32','E-33','E-34']);
+  await page.locator('#b313Rows [data-key="no"]').first().fill('x');
+  assert.match(await page.locator('#b313Rows [data-number-error]').last().textContent(),/Escribe el número/);
+  assert.match(await page.evaluate(async()=>{try {await saveB313DraftToDatabase();return '';} catch(error){return error.message;}}),/Revisa los números/);
+
+  await page.evaluate(()=>applyB313Draft({rows:[{no:'12',nivel:'1',previous:'NE',technique:'ME'}]}));
+  assert.equal(await page.inputValue('#b313Rows [data-key="no"]'),'E-12');
+  assert.equal(await page.evaluate(()=>collectB313Draft().rows[0].no),'12');
+  assert.equal(await page.evaluate(()=>buildReportExportPayload().elements[0].no),'E-12');
+  await page.evaluate(()=>{renderTemplatePreview();showSection('preview');});
+  assert.equal(await page.locator('[data-excel-cell="B28"]').first().textContent(),'E-12');
+  await page.evaluate(()=>showSection('catalogo'));await page.check('#catalogPrefixAll');
+  assert.equal(await page.evaluate(()=>collectB313Draft().rows[0].no),'E-12','El interruptor convierte también números de cálculo distintos al catálogo');
+
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
