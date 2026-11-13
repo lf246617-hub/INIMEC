@@ -745,8 +745,7 @@ function calculateB313(targetRow = null) {
   });
   const complete = rows.filter(r => Number.isFinite(r.tb));
   const summary =
-    `<div><small>Elementos calculados</small><strong>${complete.length} / ${rows.length}</strong></div><div><small>No cumplen</small><strong>${rows.filter(r => r.verdict === 'NO CUMPLE').length}</strong></div><div><small>Cumplen</small><strong>${rows.filter(r => r.verdict === 'CUMPLE').length}</strong></div><div><small>Presión de operación</small><strong>${fmt(pressure, 2)} psi</strong></div>` +
-    (issues.length ? `<p class="calc-issues">${issues.join('<br>')}</p>` : '');
+    `<div><small>Elementos calculados</small><strong>${complete.length} / ${rows.length}</strong></div><div><small>No cumplen</small><strong>${rows.filter(r => r.verdict === 'NO CUMPLE').length}</strong></div><div><small>Cumplen</small><strong>${rows.filter(r => r.verdict === 'CUMPLE').length}</strong></div><div><small>Presión de operación</small><strong>${fmt(pressure, 2)} psi</strong></div>`;
   if ($('#b313Summary').innerHTML !== summary) $('#b313Summary').innerHTML = summary;
   if (typeof showFormulaErrors === 'function') showFormulaErrors();
   return rows;

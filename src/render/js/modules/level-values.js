@@ -57,10 +57,18 @@ function syncLevelTechnique(tr, changed = false) {
   const nivel = tr.querySelector('[data-key="nivel"]');
   const technique = tr.querySelector('[data-key="technique"]')?.value;
   const before = tr.dataset.levelTechnique;
-  if (technique === 'HR') nivel.value = 'HR';
-  else if (before === 'HR' || (technique === 'ME' && (changed || (before !== undefined && before !== technique)))) nivel.value = '';
-  nivel.readOnly = technique === 'HR';
+  if (tr.dataset.manualNivel !== '1') {
+    if (technique === 'HR') nivel.value = 'HR';
+    else if (before === 'HR' || (technique === 'ME' && (changed || (before !== undefined && before !== technique)))) nivel.value = '';
+  }
+  nivel.readOnly = false;
   tr.dataset.levelTechnique = technique;
+}
+function preserveLevelRows(key) {
+  for (const tr of $$('#b313Rows tr')) {
+    tr.dataset[ElementInputs.flags[key]] = '1';
+    if (key === 'technique') tr.dataset.manualNivel = '1';
+  }
 }
 function syncLevelRow(tr, techniqueChanged = false) {
   const row = {nivel:tr.querySelector('[data-key="nivel"]')?.value,...levelRowFlags(tr)};
@@ -94,6 +102,7 @@ function updateLevelRows(techniqueChanged = false) {
 for (const key of globalLevelFields) {
   $('#b313_global_'+key+'_toggle').addEventListener('change',event=>{
     if (!canEditReport()) return;
+    preserveLevelRows(key);
     levelValues.modes[key] = event.target.checked;
     levelValues.all[key] = event.target.checked ? (key === 'previous' ? 'NE' : 'ME') : '';
     paintLevelFields(true);updateLevelRows(key === 'technique');
@@ -101,6 +110,7 @@ for (const key of globalLevelFields) {
   const update = event => {
     if (!canEditReport()) return;
     if (key === 'previous' && levelValues.modes.previous) return;
+    preserveLevelRows(key);
     levelValues.all[key] = event.target.value;
     updateLevelRows(key === 'technique');
   };
