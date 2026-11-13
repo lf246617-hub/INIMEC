@@ -1,6 +1,17 @@
-let levelValues = {all:{...ElementInputs.defaults},levels:{}};
+const globalLevelFields = ['previous','technique'];
+let levelValues;
 function resetLevelValues(values) {
-  levelValues = {all:{...ElementInputs.defaults,...(values?.all || {})},levels:{}};
+  const all = Object.fromEntries(globalLevelFields.map(key=>[key,values?.all?.[key] ?? ElementInputs.defaults[key]]));
+  const modes = {
+    previous: values?.modes?.previous ?? all.previous === 'NE',
+    technique: values?.modes?.technique ?? ['ME','HR'].includes(all.technique)
+  };
+  for (const key of globalLevelFields) {
+    if (!modes[key] && !Number.isFinite(Number(all[key]))) all[key] = '';
+  }
+  if (modes.previous) all.previous = 'NE';
+  if (modes.technique && !['ME','HR'].includes(all.technique)) all.technique = 'ME';
+  levelValues = {all,modes,levels:{}};
   paintLevelFields(true);
 }
 function migrateLevelRows(draft) {
@@ -12,6 +23,16 @@ function migrateLevelRows(draft) {
         copy[key] = oldLevel[key];copy[ElementInputs.flags[key]] = true;
       }
     }
+    for (const key of ['previous','technique']) {
+      const old = draft.levelValues?.all?.[key];
+      const presets = key === 'previous' ? ['NE'] : ['ME','HR'];
+      if (!ElementInputs.manual(copy,key) && old != null && !presets.includes(String(old)) && !Number.isFinite(Number(old))) {
+        copy[key] = old;copy[ElementInputs.flags[key]] = true;
+      }
+    }
+    if (!ElementInputs.manual(row,'nivel') && draft.levelValues?.all?.nivel != null) {
+      copy.nivel = draft.levelValues.all.nivel;copy.manualNivel = true;
+    }
     return copy;
   });
 }
@@ -22,26 +43,33 @@ function levelRowFlags(tr) {
   return Object.fromEntries(Object.values(ElementInputs.flags).map(flag => [flag,tr.dataset[flag] === '1']));
 }
 function paintLevelFields(force = false) {
-  const technique = $('#b313_global_technique');
-  const saved = String(levelValues.all.technique ?? 'ME');
-  for (const option of [...technique.options]) if (option.dataset.legacy) option.remove();
-  if (!['ME','HR'].includes(saved)) {
-    const option = new Option(saved ? `${saved} (guardado)` : 'Sin técnica (guardado)',saved);
-    option.dataset.legacy = '1';option.disabled = true;technique.add(option);
-  }
-  for (const key of Object.keys(ElementInputs.flags)) {
-    const input = $('#b313_global_'+key);
-    if (force || document.activeElement !== input) input.value = levelValues.all[key] ?? '';
-  }
+  for (const key of globalLevelFields) $('#b313_global_'+key+'_toggle').checked = levelValues.modes[key];
+  const previous = $('#b313_global_previous');
+  previous.type = levelValues.modes.previous ? 'text' : 'number';previous.step = 'any';
+  previous.readOnly = levelValues.modes.previous;
+  if (force || document.activeElement !== previous) previous.value = levelValues.all.previous;
+  const select = $('#b313_global_technique'), number = $('#b313_global_technique_number');
+  select.hidden = !levelValues.modes.technique;number.hidden = levelValues.modes.technique;
+  if (levelValues.modes.technique) select.value = levelValues.all.technique;
+  else if (force || document.activeElement !== number) number.value = levelValues.all.technique;
 }
-function syncLevelRow(tr) {
+function syncLevelTechnique(tr, changed = false) {
+  const nivel = tr.querySelector('[data-key="nivel"]');
+  const technique = tr.querySelector('[data-key="technique"]')?.value;
+  const before = tr.dataset.levelTechnique;
+  if (technique === 'HR') nivel.value = 'HR';
+  else if (before === 'HR' || (technique === 'ME' && (changed || (before !== undefined && before !== technique)))) nivel.value = '';
+  nivel.readOnly = technique === 'HR';
+  tr.dataset.levelTechnique = technique;
+}
+function syncLevelRow(tr, techniqueChanged = false) {
   const row = {nivel:tr.querySelector('[data-key="nivel"]')?.value,...levelRowFlags(tr)};
-  for (const [key,flag] of Object.entries(ElementInputs.flags)) {
+  for (const key of globalLevelFields) {
+    const flag = ElementInputs.flags[key];
     const input = tr.querySelector(`[data-key="${key}"]`);
     if (!input) continue;
     const manual = tr.dataset[flag] === '1';
     if (!manual) input.value = ElementInputs.effective(row,levelValues,key);
-    if (key === 'nivel') row.nivel = input.value;
     const cell = input.closest('td');
     let reset = cell.querySelector('[data-reset-global]');
     if (!reset) {
@@ -53,26 +81,40 @@ function syncLevelRow(tr) {
     reset.hidden = !manual;reset.disabled = !canEditReport();
     cell.classList.toggle('has-override',manual);
   }
+  syncLevelTechnique(tr,techniqueChanged);
 }
 function markLevelValueManual(tr,key) {
   if (ElementInputs.flags[key]) tr.dataset[ElementInputs.flags[key]] = '1';
-  if (ElementInputs.flags[key] || key === 'nivel') syncLevelRow(tr);
-  if (key === 'nivel') paintLevelFields();
+  if (ElementInputs.flags[key]) syncLevelRow(tr,key === 'technique');
 }
-for (const key of Object.keys(ElementInputs.flags)) {
+function updateLevelRows(techniqueChanged = false) {
+  for (const tr of $$('#b313Rows tr')) syncLevelRow(tr,techniqueChanged && tr.dataset.manualTechnique !== '1');
+  refreshNominalRecommendations();calculateB313();scheduleB313Save();
+}
+for (const key of globalLevelFields) {
+  $('#b313_global_'+key+'_toggle').addEventListener('change',event=>{
+    if (!canEditReport()) return;
+    levelValues.modes[key] = event.target.checked;
+    levelValues.all[key] = event.target.checked ? (key === 'previous' ? 'NE' : 'ME') : '';
+    paintLevelFields(true);updateLevelRows(key === 'technique');
+  });
   const update = event => {
     if (!canEditReport()) return;
+    if (key === 'previous' && levelValues.modes.previous) return;
     levelValues.all[key] = event.target.value;
-    for (const tr of $$('#b313Rows tr')) syncLevelRow(tr);
-    refreshNominalRecommendations();calculateB313();scheduleB313Save();
+    updateLevelRows(key === 'technique');
   };
-  $('#b313_global_'+key).addEventListener('input',update);
-  $('#b313_global_'+key).addEventListener('change',update);
+  if (key === 'previous') $('#b313_global_previous').addEventListener('input',update);
+  else {
+    $('#b313_global_technique').addEventListener('change',update);
+    $('#b313_global_technique_number').addEventListener('input',update);
+  }
 }
+resetLevelValues();
 $('#b313Rows').addEventListener('click',event => {
   const button = event.target.closest('[data-reset-global]');
   if (!button || !canEditReport()) return;
   const tr = button.closest('tr');
   tr.dataset[ElementInputs.flags[button.dataset.resetGlobal]] = '0';
-  syncLevelRow(tr);recommendNominalFromInspection(tr);calculateB313(tr);scheduleB313Save();
+  syncLevelRow(tr,button.dataset.resetGlobal === 'technique');recommendNominalFromInspection(tr);calculateB313(tr);scheduleB313Save();
 });

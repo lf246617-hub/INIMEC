@@ -83,3 +83,8 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .85; }
 .global-override { display: block; margin-top: 3px; padding: 2px 4px; background: transparent; border: 0; color: var(--blue); font-size: 10px; cursor: pointer; }
 .global-override[hidden] { display: none; }
 .has-override > input { border-color: var(--blue) !important; }
+
+#b313GlobalsPanel .form-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+#b313GlobalsPanel .catalog-prefix { flex-direction: row; justify-content: space-between; margin: 0 0 7px; min-height: 24px; }
+#b313GlobalsPanel .catalog-prefix input { width: 36px; min-height: 20px; height: 20px; padding: 0; border: 0; }
+#b313GlobalsPanel [hidden] { display: none; }

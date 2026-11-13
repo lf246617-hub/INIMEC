@@ -2036,71 +2036,140 @@ test('Catálogo: números automáticos, errores en línea, normalización masiva
  }finally{await context.close();}
 });
 
-test('Globales: nivel, NE/ME, excepciones, restauración, nuevas filas, guardado y exportación efectiva',async()=>{
+test('Globales: exactamente dos campos con interruptores independientes y captura numérica',async()=>{
  const {page,context,errors}=await openApp();
  try {
-  await prepareExcelReport(page,3);
-  const rows=page.locator('#b313Rows tr');
+  await prepareExcelReport(page,1);
+  assert.equal(await page.locator('#b313GlobalsPanel .global-field').count(),2);
+  assert.deepEqual(await page.locator('#b313GlobalsPanel label span').allTextContents(),['Espesor anterior (in)','Técnica con la que se encontró el TM']);
+  assert.equal(await page.locator('#b313_global_nivel').count(),0);
+  assert.equal(await page.locator('#b313GlobalsPanel [role="switch"]').count(),2);
+  assert.equal(await page.isChecked('#b313_global_previous_toggle'),true);
   assert.equal(await page.inputValue('#b313_global_previous'),'NE');
-  assert.equal(await page.inputValue('#b313_global_technique'),'ME');
+  assert.equal(await page.locator('#b313_global_previous').evaluate(el=>el.readOnly),true);
+  assert.equal(await page.isChecked('#b313_global_technique_toggle'),true);
   assert.deepEqual(await page.locator('#b313_global_technique option').allTextContents(),['ME','HR']);
-  await page.fill('#b313_global_nivel','Nivel A');
-  await page.selectOption('#b313_global_technique','HR');await page.fill('#b313_global_previous','0.2');
-  assert.equal(await rows.nth(0).locator('[data-key="previous"]').inputValue(),'NE','Los datos existentes se conservan');
-  for(const index of [0,1])for(const key of ['nivel','previous','technique'])await rows.nth(index).locator(`[data-reset-global="${key}"]`).click();
-  assert.equal(await rows.nth(0).locator('[data-key="previous"]').inputValue(),'0.2');
-  assert.equal(await rows.nth(1).locator('[data-key="technique"]').inputValue(),'HR');
-  assert.equal(await rows.nth(1).locator('[data-key="nivel"]').inputValue(),'Nivel A');
-  await rows.nth(0).locator('[data-key="nivel"]').fill('Nivel individual');
-  await rows.nth(0).locator('[data-key="previous"]').fill('0.25');
-  assert.equal(await rows.nth(0).locator('[data-reset-global="previous"]').isVisible(),true);
-  await page.fill('#b313_global_previous','0.4');await page.fill('#b313_global_nivel','Nivel B');
-  assert.equal(await rows.nth(0).locator('[data-key="previous"]').inputValue(),'0.25');
-  assert.equal(await rows.nth(0).locator('[data-key="nivel"]').inputValue(),'Nivel individual');
-  assert.equal(await rows.nth(1).locator('[data-key="nivel"]').inputValue(),'Nivel B');
-  await rows.nth(0).locator('[data-reset-global="previous"]').click();
-  assert.equal(await rows.nth(0).locator('[data-key="previous"]').inputValue(),'0.4');
-  await rows.nth(1).locator('[data-key="previous"]').fill('');
-  await page.fill('#b313_global_previous','0.5');
-  assert.equal(await rows.nth(1).locator('[data-key="previous"]').inputValue(),'','Una excepción vacía no hereda');
-  await page.evaluate(()=>addB313Row({no:'E-004',elemento:'Nuevo'}));
-  assert.equal(await rows.nth(3).locator('[data-key="previous"]').inputValue(),'0.5');
-  assert.equal(await rows.nth(3).locator('[data-key="technique"]').inputValue(),'HR');
-  assert.equal(await rows.nth(3).locator('[data-key="nivel"]').inputValue(),'Nivel B');
-  await rows.nth(3).locator('[data-key="technique"]').fill('ME');
-  const snapshot=await page.evaluate(()=>collectB313Draft());
+  await page.uncheck('#b313_global_previous_toggle');
+  assert.equal(await page.inputValue('#b313_global_previous'),'');
+  assert.equal(await page.locator('#b313_global_previous').isEditable(),true);
+  assert.equal(await page.getAttribute('#b313_global_previous','type'),'number');
+  await page.fill('#b313_global_previous','0.25');
+  await page.selectOption('#b313_global_technique','HR');
+  assert.equal(await page.inputValue('#b313_global_previous'),'0.25');
+  await page.uncheck('#b313_global_technique_toggle');
+  assert.equal(await page.locator('#b313_global_technique').isVisible(),false);
+  assert.equal(await page.locator('#b313_global_technique_number').isEditable(),true);
+  assert.equal(await page.inputValue('#b313_global_technique_number'),'');
+  await page.fill('#b313_global_technique_number','12');
+  await page.check('#b313_global_previous_toggle');
+  assert.equal(await page.inputValue('#b313_global_previous'),'NE');
+  assert.equal(await page.inputValue('#b313_global_technique_number'),'12');
+  await page.uncheck('#b313_global_previous_toggle');
+  assert.equal(await page.inputValue('#b313_global_previous'),'');
+  await page.check('#b313_global_technique_toggle');
+  assert.equal(await page.inputValue('#b313_global_technique'),'ME');
+  assert.equal(await page.locator('#b313_global_technique_number').isVisible(),false);
+  assert.equal(await page.inputValue('#b313_global_previous'),'');
+  await page.uncheck('#b313_global_technique_toggle');
+  assert.equal(await page.inputValue('#b313_global_technique_number'),'');
   await page.evaluate(async()=>{await saveB313DraftToDatabase();await openReport(currentReportId);showSection('b313');});
-  const reopened=await page.evaluate(()=>collectB313Draft());
-  assert.deepEqual(reopened.levelValues,snapshot.levelValues);
-  const fields=row=>[row.nivel,row.previous,row.technique,row.manualNivel,row.manualPrevious,row.manualTechnique];
-  assert.deepEqual(reopened.rows.map(fields),snapshot.rows.map(fields));
-  const exported=await page.evaluate(()=>buildReportExportPayload().elements.map(row=>[row.nivel,row.previous,row.technique]));
-  assert.deepEqual(exported,[['Nivel individual',0.5,'HR'],['Nivel B',NaN,'HR'],['1','NE','ME'],['Nivel B',0.5,'ME']]);
-  await page.locator('#b313GlobalsPanel').scrollIntoViewIfNeeded();await screenshot(page,'globales-por-nivel',false);
+  assert.equal(await page.isChecked('#b313_global_previous_toggle'),false);
+  assert.equal(await page.isChecked('#b313_global_technique_toggle'),false);
+  assert.equal(await page.inputValue('#b313_global_previous'),'');
+  assert.equal(await page.inputValue('#b313_global_technique_number'),'');
+  await page.fill('#b313_global_previous','0.3');await page.fill('#b313_global_technique_number','6');
+  await page.evaluate(async()=>{await saveB313DraftToDatabase();await openReport(currentReportId);showSection('b313');});
+  assert.equal(await page.inputValue('#b313_global_previous'),'0.3');
+  assert.equal(await page.inputValue('#b313_global_technique_number'),'6');
+  assert.equal(await page.isChecked('#b313_global_previous_toggle'),false);
+  assert.equal(await page.isChecked('#b313_global_technique_toggle'),false);
   await page.evaluate(()=>{window.inimecUser.role='LECTURA';reportRecord.autor_usuario_id=999;applyPermissions();});
-  for(const key of ['nivel','previous','technique'])assert.equal(await page.locator('#b313_global_'+key).isDisabled(),true);
-  assert.equal(await rows.nth(1).locator('[data-reset-global="previous"]').isDisabled(),true);
+  for(const id of ['previous','previous_toggle','technique','technique_toggle','technique_number'])assert.equal(await page.locator('#b313_global_'+id).isDisabled(),true);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
 
-test('Globales antiguos por ámbito conservan su valor y técnica al reabrir',async()=>{
+test('Globales: HR bloquea Nivel, ME lo vacía sin borrar después la captura; excepciones y exportación',async()=>{
+ const {page,context,errors}=await openApp();
+ try {
+  await prepareExcelReport(page,3);
+  const rows=page.locator('#b313Rows tr');
+  for(const index of [0,1])for(const key of ['previous','technique'])await rows.nth(index).locator(`[data-reset-global="${key}"]`).click();
+  await page.selectOption('#b313_global_technique','HR');
+  for(const index of [0,1]) {
+    assert.equal(await rows.nth(index).locator('[data-key="nivel"]').inputValue(),'HR');
+    assert.equal(await rows.nth(index).locator('[data-key="nivel"]').isEditable(),false);
+  }
+  assert.equal(await rows.nth(2).locator('[data-key="nivel"]').inputValue(),'1','Una técnica manual mantiene su prioridad');
+  await page.uncheck('#b313_global_previous_toggle');await page.fill('#b313_global_previous','0.2');
+  assert.equal(await rows.nth(0).locator('[data-key="previous"]').inputValue(),'0.2');
+  await rows.nth(0).locator('[data-key="previous"]').fill('0.25');
+  await page.fill('#b313_global_previous','0.4');
+  assert.equal(await rows.nth(0).locator('[data-key="previous"]').inputValue(),'0.25');
+  assert.equal(await rows.nth(1).locator('[data-key="previous"]').inputValue(),'0.4');
+  await rows.nth(0).locator('[data-reset-global="previous"]').click();
+  assert.equal(await rows.nth(0).locator('[data-key="previous"]').inputValue(),'0.4');
+  await page.selectOption('#b313_global_technique','ME');
+  for(const index of [0,1]) {
+    assert.equal(await rows.nth(index).locator('[data-key="nivel"]').inputValue(),'');
+    assert.equal(await rows.nth(index).locator('[data-key="nivel"]').isEditable(),true);
+  }
+  await rows.nth(0).locator('[data-key="nivel"]').fill('3');
+  await page.fill('#b313_global_previous','0.5');
+  await page.evaluate(()=>calculateB313());
+  assert.equal(await rows.nth(0).locator('[data-key="nivel"]').inputValue(),'3');
+  await page.evaluate(async()=>{await saveB313DraftToDatabase();await openReport(currentReportId);showSection('b313');});
+  assert.equal(await rows.nth(0).locator('[data-key="nivel"]').inputValue(),'3');
+  assert.equal(await rows.nth(0).locator('[data-key="nivel"]').isEditable(),true);
+  await page.selectOption('#b313_global_technique','HR');
+  await page.evaluate(()=>addB313Row({no:'E-004',elemento:'Nuevo'}));
+  assert.equal(await rows.nth(3).locator('[data-key="nivel"]').inputValue(),'HR');
+  assert.equal(await rows.nth(3).locator('[data-key="nivel"]').isEditable(),false);
+  await page.uncheck('#b313_global_technique_toggle');
+  assert.equal(await rows.nth(0).locator('[data-key="nivel"]').inputValue(),'');
+  assert.equal(await rows.nth(0).locator('[data-key="nivel"]').isEditable(),true);
+  await page.fill('#b313_global_technique_number','7');
+  assert.equal(await rows.nth(0).locator('[data-key="technique"]').inputValue(),'7');
+  await page.check('#b313_global_technique_toggle');await page.selectOption('#b313_global_technique','HR');
+  const snapshot=await page.evaluate(()=>collectB313Draft());
+  await page.evaluate(async()=>{await saveB313DraftToDatabase();await openReport(currentReportId);showSection('b313');});
+  const reopened=await page.evaluate(()=>collectB313Draft());
+  assert.deepEqual(reopened.levelValues,snapshot.levelValues);
+  const fields=row=>[row.nivel,row.previous,row.technique,row.manualPrevious,row.manualTechnique];
+  assert.deepEqual(reopened.rows.map(fields),snapshot.rows.map(fields));
+  assert.equal(await rows.nth(0).locator('[data-key="nivel"]').isEditable(),false);
+  const exported=await page.evaluate(()=>buildReportExportPayload().elements.map(row=>[row.nivel,row.previous,row.technique]));
+  assert.deepEqual(exported,[['HR',0.5,'HR'],['HR',0.5,'HR'],['1','NE','ME'],['HR',0.5,'HR']]);
+  for(const theme of ['light','dark']) {
+    await page.evaluate(theme=>applyTheme(theme),theme);
+    await page.locator('#b313GlobalsPanel').scrollIntoViewIfNeeded();await screenshot(page,'globales-interruptores-'+theme,false);
+  }
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test('Globales antiguos conservan nivel y técnica fuera del selector ME/HR al reabrir',async()=>{
  const {page,context,errors}=await openApp();
  try {
   await prepareExcelReport(page,1);
   await page.evaluate(()=>{
     const draft=collectB313Draft();
-    draft.levelValues={all:{previous:'NE',technique:'UT'},levels:{'1':{previous:'0.3'}}};
-    draft.rows[0].manualPrevious=false;draft.rows[0].manualTechnique=false;
-    delete draft.rows[0].manualNivel;
+    draft.levelValues={all:{nivel:'8',previous:'NE',technique:'UT'},levels:{'1':{previous:'0.3'}}};
+    draft.rows[0].manualPrevious=false;draft.rows[0].manualTechnique=false;draft.rows[0].manualNivel=false;
     applyB313Draft(draft);
   });
-  assert.equal(await page.inputValue('#b313_global_technique'),'UT');
+  assert.deepEqual(await page.locator('#b313_global_technique option').allTextContents(),['ME','HR']);
+  assert.equal(await page.isChecked('#b313_global_technique_toggle'),false);
+  assert.equal(await page.inputValue('#b313_global_technique_number'),'');
+  assert.equal(await page.inputValue('#b313Rows [data-key="technique"]'),'UT');
+  assert.equal(await page.inputValue('#b313Rows [data-key="nivel"]'),'8');
   assert.equal(await page.inputValue('#b313Rows [data-key="previous"]'),'0.3');
-  await page.fill('#b313_global_previous','0.4');
+  await page.uncheck('#b313_global_previous_toggle');await page.fill('#b313_global_previous','0.4');
   assert.equal(await page.inputValue('#b313Rows [data-key="previous"]'),'0.3');
-  await page.selectOption('#b313_global_technique','HR');
-  assert.equal(await page.inputValue('#b313Rows [data-key="technique"]'),'HR');
+  await page.check('#b313_global_technique_toggle');await page.selectOption('#b313_global_technique','HR');
+  assert.equal(await page.inputValue('#b313Rows [data-key="technique"]'),'UT');
+  await page.locator('#b313Rows [data-reset-global="technique"]').click();
+  assert.equal(await page.inputValue('#b313Rows [data-key="nivel"]'),'HR');
   await page.evaluate(async()=>{await saveB313DraftToDatabase();await openReport(currentReportId);});
   assert.equal(await page.inputValue('#b313Rows [data-key="previous"]'),'0.3');
   assert.deepEqual(errors,[]);
