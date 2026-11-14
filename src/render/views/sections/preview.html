@@ -9,8 +9,8 @@
  <div class="section-intro"><div><span class="eyebrow">REPORTE FINAL</span><h2 id="heading-preview">Vista previa</h2></div><span class="step">PASO 5 DE 5</span></div>
  <div class="preview-toolbar"><div><button class="btn btn-secondary" id="previewBack"><span data-icon="back"></span> Cálculos</button><button class="btn btn-primary" id="printReport" type="button">Guardar Excel</button></div><label class="export-open-option"><input type="checkbox" id="openExcelAfterExport" checked> Abrir Excel al terminar</label></div>
  <div class="panel export-result"><p id="exportStatus" role="status" aria-live="polite">Se usará PLANTILLA.xlsx: 15 elementos por hoja.</p><div><button type="button" class="btn btn-secondary" id="openExcel" disabled>Abrir Excel generado</button></div></div>
- <details class="panel export-fields" id="templateFields"><summary>Completar datos de la plantilla</summary><div class="form-grid" id="templateHeaderFields"></div><p class="export-fields-note">Son los mismos datos de Datos generales. Los cambios se reflejan en ambas pantallas, la vista previa y el Excel.</p></details>
- <details class="panel export-fields" id="templateFooterFields"><summary>Observaciones</summary><div class="form-grid">
+ <details class="panel export-fields report-panel" id="templateFields"><summary>Completar datos de la plantilla</summary><div class="form-grid" id="templateHeaderFields"></div><p class="export-fields-note">Son los mismos datos de Datos generales. Los cambios se reflejan en ambas pantallas, la vista previa y el Excel.</p></details>
+ <details class="panel export-fields report-panel" id="templateFooterFields"><summary>Observaciones</summary><div class="form-grid">
   <label class="span-2">Observaciones<textarea data-template-field="observaciones_generales" rows="3"></textarea></label>
  </div></details>
  <div id="reportPreviewPages" aria-label="Vista previa de la plantilla Excel"></div>

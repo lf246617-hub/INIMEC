@@ -171,7 +171,10 @@ function showSection(name) {
   $('#pageTitle').textContent = titles[name] || 'INIMEC';
   if (typeof markReportProgress === 'function') markReportProgress(signatureStep ? 'seleccion-firmantes' : name);
   if (name === 'firmantes' || name === 'b313') loadSignerCatalog().catch(e => toast(e.message, true));
-  if (signatureStep) requestAnimationFrame(() => $('#signatureSelection').scrollIntoView({ behavior: 'smooth' }));
+  if (signatureStep) {
+    $('#signatureSelection').open = true;
+    requestAnimationFrame(() => $('#signatureSelection').scrollIntoView({ behavior: 'smooth' }));
+  }
   if (name === 'configuracion') loadExportFolder();
   if (name === 'usuarios') loadUsers().catch(e => toast(e.message,true));
   if (name === 'b313' || name === 'preview') markCalculationsReached();

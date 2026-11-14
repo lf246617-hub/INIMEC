@@ -88,3 +88,19 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .85; }
 #b313GlobalsPanel .catalog-prefix { flex-direction: row; justify-content: space-between; margin: 0 0 7px; min-height: 24px; }
 #b313GlobalsPanel .catalog-prefix input { width: 36px; min-height: 20px; height: 20px; padding: 0; border: 0; }
 #b313GlobalsPanel [hidden] { display: none; }
+
+.report-panel > summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; cursor: pointer; list-style: none; }
+.report-panel > summary::-webkit-details-marker { display: none; }
+.report-panel > summary::after { content: ''; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); flex-shrink: 0; margin: 0 4px 4px; }
+.report-panel[open] > summary::after { transform: rotate(225deg); margin-bottom: 0; }
+.report-panel > summary:hover { color: var(--blue); }
+.report-panel > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; border-radius: 8px; }
+.report-panel:not([open]) { padding-bottom: 0; }
+.report-panel:not([open]) > summary { border-bottom: 0; }
+.report-panel-title { font-size: 16px; font-weight: 650; }
+.report-panel-description { margin: 14px 24px 0; color: var(--muted); font-size: 12px; }
+.report-panel-body { padding: 0 24px 12px; }
+@media (max-width: 700px) {
+  .report-panel-description { margin-right: 18px; margin-left: 18px; }
+  .report-panel-body { padding-right: 18px; padding-left: 18px; }
+}

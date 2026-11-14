@@ -20,6 +20,7 @@
   "modules/catalogo.js",
   "modules/settings.js",
   "modules/template-header.js",
+  "modules/report-panels.js",
   "modules/template-preview.js",
   "modules/report-controls.js",
   "modules/column-filters.js",

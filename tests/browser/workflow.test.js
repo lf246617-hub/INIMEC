@@ -2240,3 +2240,89 @@ test('Prefijo anclado, pegado de listas y exportación de números históricos s
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+test('Paneles del reporte: plegado independiente con teclado, tablas visibles y datos intactos',async()=>{
+ const {page,context,errors}=await openApp();
+ try {
+  await prepareExcelReport(page,2);
+  const before=await page.evaluate(()=>({draft:collectB313Draft(),elements:buildReportExportPayload().elements}));
+  const general=page.locator('#b313GeneralPanel');
+  const expandedHeight=(await general.boundingBox()).height;
+  await general.locator('summary').press('Enter');
+  assert.equal(await general.evaluate(el=>el.open),false);
+  assert((await general.boundingBox()).height<expandedHeight/2);
+  assert.equal(await page.locator('#b313GlobalsPanel').evaluate(el=>el.open),true);
+  await page.locator('#b313GlobalsPanel > summary').press('Space');
+  await page.locator('#b313SummaryPanel > summary').click();
+  await page.locator('#signatureSelection > summary').click();
+  for(const id of ['b313GeneralPanel','b313GlobalsPanel','b313SummaryPanel','signatureSelection'])assert.equal(await page.locator('#'+id).evaluate(el=>el.open),false);
+  assert.equal(await page.locator('#b313Table').isVisible(),true);
+  assert.equal(await page.locator('#b313AddRow').isVisible(),true);
+  assert.equal(await page.locator('#b313Finish').isVisible(),true);
+  assert.equal(await page.locator('#signersNext').isVisible(),true);
+  assert.equal(await page.locator('#b313Rows [data-key="previous"]').first().isEditable(),true);
+  const after=await page.evaluate(()=>({draft:collectB313Draft(),elements:buildReportExportPayload().elements}));
+  assert.deepEqual(after,before,'Plegar no debe cambiar datos, cálculos ni exportación');
+  await page.evaluate(async()=>{await saveB313DraftToDatabase();await openReport(currentReportId);showSection('b313');});
+  assert.equal(await general.evaluate(el=>el.open),false);
+  assert.deepEqual(await page.evaluate(()=>buildReportExportPayload().elements),before.elements);
+  for(const theme of ['light','dark']) {
+    await page.evaluate(theme=>applyTheme(theme),theme);
+    await general.scrollIntoViewIfNeeded();await screenshot(page,'paneles-plegados-'+theme,false);
+  }
+  await page.locator('#section-b313 [data-report-step="seleccion-firmantes"]').click();
+  await page.waitForFunction(()=>document.querySelector('#signatureSelection').open);
+  assert.equal(await general.evaluate(el=>el.open),false,'Ir a Firmantes solo abre su panel');
+  await page.evaluate(()=>showSection('catalogo'));
+  await page.locator('#catalogOptionsPanel > summary').click();
+  assert.equal(await page.locator('#catalogTable').isVisible(),true);
+  assert.equal(await page.locator('#continueB313').isVisible(),true);
+  await page.evaluate(()=>showSection('elementos'));
+  assert.equal(await page.locator('#elementsTable').isVisible(),true);
+  for(const id of ['catalogTable','b313Table','elementsTable'])assert.equal(await page.locator('#'+id).evaluate(el=>el.closest('details')),null);
+  await page.evaluate(()=>showSection('preview'));
+  assert.equal(await page.locator('#reportPreviewPages table').first().isVisible(),true);
+  assert.equal(await page.locator('#printReport').isVisible(),true);
+  await page.click('#printReport');
+  await page.waitForFunction(()=>window.__ipcCalls.some(call=>call.method==='exportReport'));
+  assert.deepEqual(await page.evaluate(()=>window.__ipcCalls.filter(call=>call.method==='exportReport').at(-1).payload.elements),JSON.parse(JSON.stringify(before.elements)));
+  await page.waitForFunction(()=>JSON.parse(sessionStorage.getItem('inimec_report_panels')).b313GeneralPanel===false);
+  await page.reload();await page.waitForFunction(()=>!document.body.classList.contains('auth-locked'));
+  assert.equal(await general.evaluate(el=>el.open),false,'Se conserva la preferencia al recargar la misma ventana');
+  await general.evaluate(el=>el.open=true);
+  assert.equal(await page.locator('#b313GlobalsPanel').evaluate(el=>el.open),false,'Los paneles mantienen estados independientes');
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test('Encabezado y equipo desplegables: validación abre el campo requerido sin perder datos',async()=>{
+ const {page,context,errors}=await openApp();
+ try {
+  await page.click('#startReport');
+  const header=page.locator('#reportHeaderPanel');
+  await header.locator('summary').click();
+  assert.equal(await page.locator('#generalesNext').isVisible(),true);
+  await page.click('#generalesNext');
+  assert.equal(await header.evaluate(el=>el.open),true);
+  assert.equal(await page.locator('[name="numero_reporte"]').evaluate(el=>document.activeElement===el),true);
+  await page.fill('[name="numero_reporte"]','DESPLEGABLE');await page.fill('[name="cliente"]','Cliente de prueba');
+  await header.locator('summary').click();await page.click('#generalesNext');
+  await expectSection(page,'catalogo');
+  await page.evaluate(()=>showSection('generales'));
+  assert.equal(await header.evaluate(el=>el.open),false);
+  await header.locator('summary').press('Enter');
+  assert.equal(await page.inputValue('[name="cliente"]'),'Cliente de prueba');
+  await page.evaluate(()=>showSection('equipo'));
+  await page.fill('#equipmentForm [name="identificador_equipo"]','EQ-20');
+  await page.locator('#reportEquipmentPanel > summary').click();
+  await page.locator('#reportOperationPanel > summary').click();
+  assert.equal(await page.locator('#saveEquipment').isVisible(),true);
+  assert.equal(await page.inputValue('#equipmentForm [name="identificador_equipo"]'),'EQ-20');
+  assert.equal(await page.locator('details.report-panel').count(),10);
+  await page.evaluate(()=>{window.inimecUser.role='LECTURA';reportRecord.autor_usuario_id=999;applyPermissions();});
+  await page.locator('#reportEquipmentPanel > summary').click();
+  assert.equal(await page.locator('#reportEquipmentPanel').evaluate(el=>el.open),true,'Lector puede desplegar para consultar');
+  assert.equal(await page.locator('#equipmentForm [name="identificador_equipo"]').isDisabled(),true);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
