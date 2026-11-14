@@ -8,15 +8,9 @@
   let refreshQueued = false;
   const cellSelector = 'tbody td[data-column]';
   const inputSelector = 'input[data-key], select[data-key], textarea[data-key]';
-  const help = document.createElement('p');
-  help.id = 'b313GridHelp';
-  help.className = 'grid-help';
-  help.textContent =
-    'Flechas: moverse · Enter: bajar · Mayús + Enter: subir · Tab: siguiente dato · F2 o doble clic: editar · Esc: cancelar · Alt + ↓: abrir opciones.';
-  table.closest('.b313-table-wrap')?.before(help);
+  // Ayuda de navegación (no visible): flechas, Enter, Mayús + Enter, Tab, F2, doble clic, Esc y Alt + ↓.
   table.setAttribute('role', 'grid');
   table.setAttribute('aria-label', 'Elementos y resultados del cálculo B31.3');
-  table.setAttribute('aria-describedby', help.id);
 
   function visibleRows() {
     return [...table.tBodies]

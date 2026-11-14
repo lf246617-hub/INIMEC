@@ -244,3 +244,10 @@ test('Excel muestra un solo prefijo en números históricos sin modificar la cap
   assert.deepEqual([28,29,30].map(row=>data.cell(data.sheets[0],'B'+row).value),['E-12','E-13','E-14']);
   assert.deepEqual(request,before);
 });
+
+test('Excel conserva prefijos personalizados sin anteponer E-',async()=>{
+  const request=payload(2);request.elements[0].no='TUB-12';request.elements[1].no='L2/13';
+  const data=await workbook(await createReportWorkbook(request));
+  assert.equal(data.cell(data.sheets[0],'B28').value,'TUB-12');
+  assert.equal(data.cell(data.sheets[0],'B29').value,'L2/13');
+});

@@ -56,7 +56,7 @@ function scheduleCatalogSave() {
       const vals = ['no_elemento', 'elemento'].map(
         k => tr.querySelector(`[data-field="${k}"]`)?.value.trim() || ''
       );
-      if (vals[0] === 'E-') vals[0] = '';
+      if (isEmptyElementNumber(tr.querySelector('[data-field="no_elemento"]'))) vals[0] = '';
       return (vals[0] || vals[1]) && !(vals[0] && vals[1]);
     });
     if (!hasIncomplete) $('#catalogSave')?.click();
@@ -65,7 +65,7 @@ function scheduleCatalogSave() {
 $('#catalogTable')?.addEventListener('input', e => {
   if (e.target.matches('[data-field]')) {
     const number = e.target.closest('tr').querySelector('[data-field="no_elemento"]');
-    if (number.value === 'E-') validateElementNumber(number);
+    if (isEmptyElementNumber(number)) validateElementNumber(number);
     scheduleCatalogSave();
   }
 });
@@ -139,7 +139,7 @@ async function saveB313CatalogAndContinue() {
   const rows = $$('#catalogTable tbody tr')
     .map(tr => ({
       id_catalogo: tr.dataset.id || null,
-      no_elemento: storedElementNumber(tr.querySelector('[data-field="no_elemento"]')),
+      no_elemento: isEmptyElementNumber(tr.querySelector('[data-field="no_elemento"]')) ? '' : storedElementNumber(tr.querySelector('[data-field="no_elemento"]')),
       elemento: tr.querySelector('[data-field="elemento"]').value.trim(),
       diametro_nominal_pulg: tr.querySelector(
         '[data-field="diametro_nominal_pulg"]'
@@ -150,7 +150,7 @@ async function saveB313CatalogAndContinue() {
     }))
     .filter(
       r =>
-        (r.no_elemento && r.no_elemento !== 'E-') ||
+        r.no_elemento ||
         r.elemento ||
         r.diametro_nominal_pulg !== '' ||
         r.especificacion_material
@@ -163,7 +163,7 @@ async function saveB313CatalogAndContinue() {
     toast('Agrega al menos un elemento al catálogo.', true);
     return false;
   }
-  if (rows.some(r => !r.no_elemento || r.no_elemento === 'E-' || !r.elemento)) {
+  if (rows.some(r => !r.no_elemento || !r.elemento)) {
     toast('Completa el número y la descripción de cada elemento.', true);
     return false;
   }
@@ -240,16 +240,15 @@ addB313Row = function (values = {}) {
     tr.dataset.catalogLookupNo = no.value.trim().toLowerCase();
     const completeFromCatalog = async () => {
       let typed = no.value.trim();
-      if (typed && !/^E-/i.test(typed)) {
-        typed = 'E-' + typed;
-        no.value = typed;
+      if (typed) {
+        paintElementNumber(no,typed);typed = no.value;
       }
       // Mover el foco por la hoja no debe volver a aplicar el catálogo y
       // sobrescribir el material o esfuerzo que se editaron en este elemento.
       if (typed.toLowerCase() === tr.dataset.catalogLookupNo) return;
       const found = findCatalogElement(typed);
       if (!found) {
-        if (typed && typed !== 'E-')
+        if (typed && !isEmptyElementNumber(no))
           toast(`No se encontró el No. ${typed} en el catálogo.`, true);
         return;
       }
@@ -292,9 +291,9 @@ addB313Row = function (values = {}) {
   schedule?.addEventListener('change', () => updateNominalThickness(tr));
 };
 const previousShowSection = showSection;
-showSection = function (name) {
+showSection = function (name, { retainCatalog = false } = {}) {
   previousShowSection(name);
-  if (name === 'catalogo') loadB313Catalog();
+  if (name === 'catalogo' && !retainCatalog) loadB313Catalog();
   if (
     name === 'b313' &&
     currentReportId &&

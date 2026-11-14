@@ -4,6 +4,7 @@
 .export-open-option { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
 .export-result { padding: 18px 22px; }
 .export-result p { margin: 0 0 12px; overflow-wrap: anywhere; }
+.export-result p:empty { display: none; }
 .export-result > div { display: flex; gap: 10px; flex-wrap: wrap; }
 .export-fields { padding-bottom: 20px; }
 .export-fields > summary { padding: 18px 22px; cursor: pointer; font-weight: 650; }

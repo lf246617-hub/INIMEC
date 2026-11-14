@@ -2326,3 +2326,75 @@ test('Encabezado y equipo desplegables: validación abre el campo requerido sin 
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+test('Prefijo en Configuración: guardado explícito, pegado, historial, conversión y exportación',async()=>{
+ const {page,context,errors}=await openApp();
+ const settings=async prefix=>{await page.evaluate(()=>showSection('configuracion'));await page.fill('#elementPrefixSetting',prefix);await page.click('#applySettings');};
+ try {
+  await page.click('#startReport');await page.fill('[name="numero_reporte"]','PREFIJO-CONFIG');await page.click('#generalesNext');
+  await page.click('#catalogAdd');
+  await page.fill('#catalogTable [data-field="no_elemento"]','1');await page.fill('#catalogTable [data-field="elemento"]','Tramo anterior');
+  await page.evaluate(()=>showSection('configuracion'));
+  await page.fill('#elementPrefixSetting','TUB-');
+  assert.equal(await page.evaluate(()=>currentElementPrefix()),'E-');
+  await page.fill('#elementPrefixSetting','12');await page.click('#applySettings');
+  assert.match(await page.locator('#elementPrefixError').textContent(),/empieza con una letra/);
+  await page.fill('#elementPrefixSetting','tub-');await page.click('#applySettings');await expectSection(page,'catalogo');
+  assert.equal(await page.evaluate(()=>currentElementPrefix()),'TUB-');
+  assert.equal(await page.inputValue('#catalogTable [data-field="no_elemento"]'),'E-1');
+  await page.click('#catalogAdd');
+  const code=page.locator('#catalogTable [data-field="no_elemento"]').nth(1);
+  assert.equal(await code.inputValue(),'TUB-');
+  assert.equal(await code.evaluate(el=>el.selectionStart),4);
+  await code.press('Backspace');assert.equal(await code.inputValue(),'TUB-');
+  await code.evaluate(input=>{
+    const clipboardData=new DataTransfer();clipboardData.setData('text','2\nTUB-3\ne-4');
+    input.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData}));
+  });
+  for(const field of (await page.locator('#catalogTable [data-field="elemento"]').all()).slice(1))await field.fill('Tubo');
+  await page.click('#continueB313');await expectSection(page,'b313');
+  assert.deepEqual(await page.locator('#b313Rows [data-key="no"]').evaluateAll(inputs=>inputs.map(i=>i.value)),['E-1','TUB-2','TUB-3','TUB-4']);
+  await page.evaluate(async()=>{await saveB313DraftToDatabase();await openReport(currentReportId);showSection('b313');});
+  assert.deepEqual(await page.evaluate(()=>buildReportExportPayload().elements.map(row=>row.no)),['E-1','TUB-2','TUB-3','TUB-4']);
+  await page.evaluate(()=>{renderTemplatePreview();showSection('preview');});
+  assert.equal(await page.locator('[data-excel-cell="B29"]').textContent(),'TUB-2');
+  await page.evaluate(()=>showSection('catalogo'));await page.check('#catalogPrefixAll');
+  assert.equal(await page.locator('#catalogTable [data-field="no_elemento"]').first().inputValue(),'TUB-1');
+  assert.equal(await page.locator('#b313Rows [data-key="no"]').first().inputValue(),'TUB-1');
+  await page.evaluate(()=>saveB313CatalogAndContinue());
+  await settings('L2/');
+  assert.equal(await page.isChecked('#catalogPrefixAll'),false,'Cambiar el prefijo no autoriza otra conversión automática');
+  assert.equal(await page.locator('#b313Rows [data-key="no"]').first().inputValue(),'TUB-1');
+  await page.evaluate(()=>showSection('b313'));await page.click('#b313AddRow');
+  const newCode=page.locator('#b313Rows [data-key="no"][data-number-prefix="L2/"]');
+  assert.equal(await newCode.inputValue(),'L2/');
+  await newCode.fill('5');
+  assert.equal(await newCode.inputValue(),'L2/5');
+  await page.evaluate(()=>{clearTimeout(b313SaveTimer);clearTimeout(catalogSaveTimer);});
+  await page.reload();await page.waitForFunction(()=>!document.body.classList.contains('auth-locked'));
+  assert.equal(await page.evaluate(()=>currentElementPrefix()),'L2/');
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test('Interruptores compactos y comentarios de interfaz solo en el código',async()=>{
+ const {page,context,errors}=await openApp();
+ try {
+  await prepareExcelReport(page,1);
+  for(const theme of ['light','dark']) {
+    await page.evaluate(theme=>applyTheme(theme),theme);
+    for(const id of ['b313_global_previous_toggle','b313_global_technique_toggle']) {
+      const size=await page.locator('#'+id).boundingBox();assert.equal(size.width,28);assert.equal(size.height,16);
+    }
+    await page.locator('#b313GlobalsPanel').scrollIntoViewIfNeeded();await screenshot(page,'interruptores-minimos-'+theme,false);
+  }
+  assert.equal(await page.locator('#b313GridHelp,.report-panel-description,.excel-folder-help,.export-fields-note').count(),0);
+  assert.doesNotMatch(await page.locator('#section-b313').innerText(),/Valores iniciales para nuevas filas|Flechas: moverse/);
+  await page.locator('#b313_global_previous_toggle').press('Space');
+  assert.equal(await page.inputValue('#b313_global_previous'),'');
+  await page.evaluate(()=>showSection('preview'));
+  const size=await page.locator('#openExcelAfterExport').boundingBox();assert.equal(size.width,28);assert.equal(size.height,16);
+  assert(fs.readFileSync(path.join(root,'src/render/views/sections/b313.html'),'utf8').includes('<!-- Comentario de interfaz (no visible):'));
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});

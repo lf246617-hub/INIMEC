@@ -14,14 +14,14 @@ function showCatalogNumberError(input, text) {
   input.closest('td').querySelector('.catalog-number-error').textContent = text;
 }
 function normalizeCatalogNumbers(applyAll = catalogPrefixEnabled(), skipBlank = false) {
-  const inputs = catalogNumberCells().filter(input => !skipBlank || [...input.closest('tr').querySelectorAll('[data-field]')].some(field=>field.value.trim() && field.value.trim() !== 'E-'));
-  const result = ElementInputs.numbers(inputs.map(input => ({value:applyAll ? input.value : storedElementNumber(input),original:input.dataset.originalNo})),applyAll);
+  const inputs = catalogNumberCells().filter(input => !skipBlank || [...input.closest('tr').querySelectorAll('[data-field]')].some(field=>field.value.trim() && !(field.dataset.field === 'no_elemento' && isEmptyElementNumber(field))));
+  const result = ElementInputs.numbers(inputs.map(input => ({value:applyAll ? input.value : storedElementNumber(input),original:input.dataset.originalNo})),applyAll,currentElementPrefix());
   for (const [index,input] of inputs.entries()) showCatalogNumberError(input,result.errors[index] || '');
   if (Object.keys(result.errors).length) return false;
   for (const [index,input] of inputs.entries()) {
     const before = input.dataset.lastNo;
     const value = result.values[index];
-    paintElementNumber(input,value,value !== input.dataset.storedNo);
+    paintElementNumber(input,value,value !== input.dataset.storedNo,applyAll ? currentElementPrefix() : undefined);
     if (before && before !== value) rememberCatalogRename(before,value);
     input.dataset.lastNo = value;
   }
@@ -32,7 +32,7 @@ function syncCatalogCalculationNumbers() {
   for (const input of $$('#b313Rows [data-key="no"]')) {
     const source = catalogNumberChanges.has(storedElementNumber(input)) ? storedElementNumber(input) : input.value;
     if (!catalogNumberChanges.has(source)) continue;
-    paintElementNumber(input,catalogNumberChanges.get(source),true);
+    paintElementNumber(input,catalogNumberChanges.get(source),true,ElementInputs.prefixOf(catalogNumberChanges.get(source)) || currentElementPrefix());
     input.closest('tr').dataset.catalogLookupNo = input.value.toLowerCase();
   }
   sortElementsNumerically();updateB313Visibility();
@@ -40,8 +40,8 @@ function syncCatalogCalculationNumbers() {
 function normalizeCalculationNumberPrefix(apply = false) {
   const changes = [];
   for (const input of $$('#b313Rows [data-key="no"]')) {
-    if (input.value === 'E-') continue;
-    try {changes.push([input,ElementInputs.number(storedElementNumber(input))]);}
+    if (isEmptyElementNumber(input)) continue;
+    try {changes.push([input,ElementInputs.number(storedElementNumber(input),currentElementPrefix())]);}
     catch (error) {
       input.setCustomValidity(error.message);input.setAttribute('aria-invalid','true');
       input.closest('td').querySelector('[data-number-error]').textContent = error.message;
@@ -49,7 +49,7 @@ function normalizeCalculationNumberPrefix(apply = false) {
     }
   }
   if (apply) for (const [input,value] of changes) {
-    paintElementNumber(input,value,value !== storedElementNumber(input));
+    paintElementNumber(input,value,value !== storedElementNumber(input),currentElementPrefix());
     input.closest('tr').dataset.catalogLookupNo = input.value.toLowerCase();
     validateElementNumber(input);
   }
@@ -73,7 +73,7 @@ $('#catalogPrefixAll').addEventListener('change', () => {
 $('#catalogTable').addEventListener('focusout',event => {
   const input = event.target.closest('[data-field="no_elemento"]');
   if (!input || !canEditReport()) return;
-  if (![...input.closest('tr').querySelectorAll('[data-field]')].some(field=>field.value.trim() && field.value.trim() !== 'E-')) return;
+  if (![...input.closest('tr').querySelectorAll('[data-field]')].some(field=>field.value.trim() && !(field.dataset.field === 'no_elemento' && isEmptyElementNumber(field)))) return;
   normalizeCatalogNumbers(catalogPrefixEnabled(),true);
   syncCatalogCalculationNumbers();scheduleCatalogSave();
 });

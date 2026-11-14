@@ -12,7 +12,8 @@ test('Migración de números respeta legados desactivados y detecta colisiones s
   assert.deepEqual(inputs.numbers(rows,true).values,['E-12','E-13','E-014']);
   assert.equal(rows[0].value,'12');
   assert.equal(inputs.numbers([{value:'T-1',original:'T-1'}]).values[0],'T-1');
-  assert.equal(Object.keys(inputs.numbers([{value:'T-1',original:'T-1'}],true).errors).length,1);
+  assert.deepEqual(inputs.numbers([{value:'T-1',original:'T-1'}],true).values,['E-1']);
+  assert.equal(Object.keys(inputs.numbers([{value:'Sin número',original:'Sin número'}],true).errors).length,1);
   assert.deepEqual(Object.keys(inputs.numbers([{value:'12'},{value:'E-012'}]).errors),['0','1']);
   assert.equal(inputs.numbers([{value:' 15 ',original:'12'}]).values[0],'E-15');
 });
@@ -46,4 +47,21 @@ test('Nivel, espesor y técnica heredan valores iniciales y respetan excepciones
     assert.equal(inputs.effective({[key]:'anterior', [inputs.flags[key]]:false},globals,key),value);
     assert.equal(inputs.effective({[key]:'legado'},globals,key),'legado');
   }
+});
+
+test('Prefijo configurable: valida, conserva identificadores y permite convertirlos expresamente',()=>{
+  assert.equal(inputs.validatePrefix(' tub- '),'TUB-');
+  for(const prefix of ['','12-','T1','con espacio','<T>','T,'.repeat(8)])assert.throws(()=>inputs.validatePrefix(prefix));
+  for(const prefix of ['TUB-','L2/','ABC','ÁREA_']) {
+    assert.equal(inputs.number('12',prefix),prefix+'12');
+    assert.equal(inputs.number(prefix+prefix+'12',prefix),prefix+'12');
+    assert.equal(inputs.displayNumber(prefix+'12'),prefix+'12');
+    assert.equal(inputs.numberKey(prefix+'012'),'12');
+    assert.deepEqual(inputs.bulkNumbers('12\ne-13\t'+prefix+'14',prefix),[prefix+'12',prefix+'13',prefix+'14']);
+  }
+  assert.equal(inputs.displayNumber('E-12'),'E-12');
+  assert.equal(inputs.number('E-12','TUB-'),'TUB-12');
+  assert.deepEqual(inputs.numbers([{value:'TUB-12'}]).values,['TUB-12']);
+  assert.deepEqual(Object.keys(inputs.numbers([{value:'E-12'},{value:'TUB-012'}]).errors),['0','1']);
+  assert.throws(()=>inputs.number('1'.repeat(47),'TUB-'),/demasiado largo/);
 });

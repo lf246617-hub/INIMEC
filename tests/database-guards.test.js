@@ -437,4 +437,8 @@ test('Catálogo normaliza números en backend, rechaza duplicados equivalentes y
   await assert.rejects(db.saveReportB313Catalog({reportId:42,rows:[row('12'),row('E-012')]}),/ya está usado/);
   assert.equal(calls.at(-1).sql,'ROLLBACK');assert.equal(calls.some(call=>call.sql.startsWith('INSERT')),false);
   await assert.rejects(db.saveReportB313Catalog({reportId:42,rows:[row('E-')]}),/Escribe el número/);
+  calls.length=0;
+  await db.saveReportB313Catalog({reportId:42,rows:[row('TUB-21'),row('L2/22')]});
+  assert.deepEqual(calls.filter(call=>call.sql.startsWith('INSERT INTO reporte_catalogo')).map(call=>call.values[1]),['TUB-21','L2/22']);
+  await assert.rejects(db.saveReportB313Catalog({reportId:42,rows:[row('TUB-12'),row('E-012')]}),/ya está usado/);
 });

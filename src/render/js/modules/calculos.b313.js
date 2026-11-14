@@ -341,7 +341,7 @@ function addB313Row(values = {}) {
           : parameter
             ? document.getElementById(parameter.general)?.value || ''
             : key === 'no'
-              ? 'E-'
+              ? currentElementPrefix()
               : '';
         if (key === 'previousYear' || key === 'buildYear') {
           input.min = '1900';
@@ -349,7 +349,7 @@ function addB313Row(values = {}) {
           input.step = '1';
           input.placeholder = 'AAAA';
         }
-        if (key === 'no') input.placeholder = 'E-001';
+        if (key === 'no') input.placeholder = currentElementPrefix() + '001';
         input.addEventListener('input', () => {
           if (key === 'smys') tr.dataset.manualS = '1';
           if (key === 'material') syncRowAllowableStress(tr, { force: true });

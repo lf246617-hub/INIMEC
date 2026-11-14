@@ -264,3 +264,12 @@ Se conservan los datos de reportes anteriores y los ámbitos guardados en 1.9.3.
 No requiere migración SQL sobre 1.9.3. Actualizar código y ejecutar `npm ci` y
 `npm start`; actualizar también la API si se utiliza. No cambia las fórmulas.
 Consulta [reglas, compatibilidad y archivos](docs/CAMBIOS_1_9_4.md).
+
+## Prefijo configurable e interruptores compactos
+
+En Configuración → Prefijo de elementos puedes sustituir E- por TUB-, L2/ u
+otro prefijo válido. Guarda los cambios para aplicarlo a filas nuevas en este
+equipo. Los identificadores existentes se conservan; la conversión explícita
+se realiza con el interruptor del catálogo. Los interruptores ocupan menos
+espacio y los comentarios explicativos se conservan en el código fuente.
+Consulta [alcance y archivos modificados](docs/PREFIJO_CONFIGURABLE.md).

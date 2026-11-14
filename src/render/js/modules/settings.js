@@ -15,18 +15,31 @@ function applyTheme(theme) {
 }
 
 document.querySelector('#applySettings')?.addEventListener('click', () => {
+  let prefix;
+  try {prefix = ElementInputs.validatePrefix($('#elementPrefixSetting').value);}
+  catch (error) {$('#elementPrefixError').textContent = error.message;$('#elementPrefixSetting').focus();return;}
+  $('#elementPrefixError').textContent = '';
+  $('#elementPrefixSetting').value = prefix;
   const settings = {
     ...readSettings(),
+    elementPrefix: prefix,
     theme: themeSetting.value === 'dark' ? 'dark' : 'light'
   };
+  if (prefix !== currentElementPrefix()) {
+    settings.catalogPrefixAll = false;
+    $('#catalogPrefixAll').checked = false;
+  }
   localStorage.setItem('inimec_settings', JSON.stringify(settings));
   applyTheme(settings.theme);
+  refreshElementPrefix();
 
-  showSection(settingsReturnSection);
+  showSection(settingsReturnSection, { retainCatalog: true });
 });
 
 applyTheme(readSettings().theme || 'dark');
 themeSetting.value = readSettings().theme || 'dark';
+$('#elementPrefixSetting').value = currentElementPrefix();
+refreshElementPrefix();
 
 function displayExportFolder(folder) {
   $('#excelFolder').textContent = folder || 'Documentos';
