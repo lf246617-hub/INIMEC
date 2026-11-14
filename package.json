@@ -7,6 +7,7 @@
     "start": "npm run build:view && electron .",
     "check": "node scripts/check.js",
     "build:view": "node scripts/build-view.js",
+    "build:styles": "tailwindcss -i src/render/css/industrial.tailwind.css -o src/render/css/industrial.css --minify",
     "test:allowable": "node tests/allowable-stress.test.js",
     "test:nps": "node tests/nps-options.test.js",
     "test:structural": "node tests/structural-thickness.test.js",
@@ -39,11 +40,13 @@
     "nodemailer": "10.3.1"
   },
   "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
     "electron": "^44.7.0",
     "electron-builder": "26.18.0",
     "playwright-core": "1.64.1",
     "png-to-ico": "3.0.2",
-    "sharp": "0.35.5"
+    "sharp": "0.35.5",
+    "tailwindcss": "4.3.5"
   },
   "private": true,
   "engines": {
