@@ -165,16 +165,16 @@ test('Varias exportaciones registran una sola limpieza por ventana real de Event
   });
 });
 
-test('Una sesión revocada durante el diálogo impide escribir el Excel',async()=>{
+test('Un reporte retirado durante el diálogo impide escribir el Excel',async()=>{
  let checks=0;
  await fixture(async({service,event,xlsxPath,calls})=>{
-  await assert.rejects(service.exportReport(event,request),/AUTH_EXPIRED/);
+  await assert.rejects(service.exportReport(event,request),/REPORT_UNAVAILABLE/);
   assert.equal(calls.dialogs.length,1);
   assert.equal(checks,2);
   await assert.rejects(fs.access(xlsxPath),/ENOENT/);
- },{authorize:async()=>{if(++checks===2)throw new Error('AUTH_EXPIRED');}});
+ },{authorize:async()=>{if(++checks===2)throw new Error('REPORT_UNAVAILABLE');}});
 });
-test('Exportación valida autor antes de generar y conserva el ID al abrir el archivo',async()=>{
+test('Exportación valida disponibilidad antes de generar y conserva el ID al abrir el archivo',async()=>{
  const ids=[];
  let allowed=false;
  await fixture(async({service,event,calls})=>{
@@ -190,7 +190,7 @@ test('Exportación valida autor antes de generar y conserva el ID al abrir el ar
   assert.equal(calls.opened.length,1);
  },{authorize:async id=>{ids.push(id);if(!allowed)throw new Error('FORBIDDEN');}});
 });
-test('Cerrar sesión limpia el acceso al archivo generado',async()=>{
+test('Cerrar la ventana limpia el acceso al archivo generado',async()=>{
  await fixture(async({service,event})=>{
   await service.exportReport(event,request);service.clearSession();
   await assert.rejects(service.openExportedFile(event,'xlsx'),/No hay un archivo/);
@@ -225,12 +225,12 @@ test('Destino configurado no acepta ruta del renderer ni omite autorización; un
     assert.equal(result.xlsxPath, xlsxPath);
     assert.equal(calls.dialogs[0].defaultPath,path.join(directory, 'INI-001.xlsx'));
     permitted = false;
-    await assert.rejects(service.exportReport(event, request), /AUTH_EXPIRED/);
+    await assert.rejects(service.exportReport(event, request), /REPORT_UNAVAILABLE/);
     permitted = true;
     folder = path.join(directory,'inexistente');
     await assert.rejects(service.exportReport(event, request), /ENOENT|disponible/);
     assert.equal(calls.dialogs.length, 1);
-  }, {getExportFolder:async () => folder, authorize:async () => {if(!permitted)throw new Error('AUTH_EXPIRED');}});
+  }, {getExportFolder:async () => folder, authorize:async () => {if(!permitted)throw new Error('REPORT_UNAVAILABLE');}});
 });
 
 test('Preferencia de carpeta persiste al reabrir el servicio y permite volver al diálogo', async () => {

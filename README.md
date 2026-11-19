@@ -15,7 +15,6 @@ npm ci
 npm run install:electron
 cp .env.example .env
 # Editar .env con la conexión local; nunca subir credenciales a Git.
-npm run crear-admin # Solo después de migrar y para la primera cuenta.
 npm start
 ```
 
@@ -138,59 +137,20 @@ incluyen las filas ocultas. Consulta [Cambios 1.7.1](docs/CAMBIOS_1_7_1.md).
 Si ya instalaste 1.7.0, esta actualización no requiere ejecutar SQL ni migraciones.
 Actualiza los archivos y ejecuta `npm ci` y `npm start` desde la carpeta del proyecto.
 
-## Acceso y administración 1.8.0
+## Inicio directo sin autenticación
 
-Esta versión requiere la migración de autenticación antes de iniciar sesión.
-Consulta [Cambios 1.8.0](docs/CAMBIOS_1_8_0.md) y
-[Despliegue local, API/Synology e instalador Windows](docs/DESPLIEGUE_1_8_0.md).
-Incluye ADMIN, CAPTURISTA y LECTURA, contraseñas Argon2id, sesiones cifradas por
-usuario/equipo, caducidad y revocación. No hay registro público ni contraseña
-predeterminada. Para empresa, los clientes usan la API HTTPS y solo el servidor
-conserva las credenciales MariaDB.
+La aplicación abre en Inicio sin cuentas, contraseñas, sesiones, roles ni correo.
+Todos los reportes disponibles y firmantes pueden editarse. Las tablas de usuarios
+existentes y la autoría histórica permanecen intactas; los nuevos reportes se
+crean sin autor asignado. No hay migración SQL ni creación de administrador.
 
-El logo exacto adjunto en el mensaje sigue pendiente como archivo PNG descargable;
-la integración preparada utiliza por ahora el recurso de INIMEC existente.
+Si usas la API remota, actualiza también el servidor. Esta versión no autentica
+sus solicitudes: úsala en un entorno de confianza con acceso de red restringido.
+Conserva la conexión local predeterminada y HTTPS para el cliente remoto.
+Consulta [alcance, respaldo y validación](docs/SIN_LOGIN.md).
 
-## Actualización 1.8.1
-
-Cierre de sesión sin recarga manual, contraseñas nuevas de 8–12 caracteres e
-invitaciones por correo con código de un solo uso válido por 24 horas. Consulta
-[los pasos de migración, configuración Gmail y prueba](docs/CAMBIOS_1_8_1.md).
-Requiere la migración 1.8.1 sobre 1.8.0 y configurar SMTP para enviar invitaciones.
-
-## Diagnóstico de correo 1.8.2
-
-Si falla una invitación, ejecuta `npm run probar-correo` desde la carpeta del
-proyecto en el equipo que envía el correo. Comprueba conexión y autenticación sin
-enviar mensajes ni crear usuarios. Los errores indican la causa sin mostrar
-credenciales. Consulta [diagnóstico y actualización](docs/CAMBIOS_1_8_2.md).
-
-## Usuarios y sesiones 1.8.3
-
-Formulario sin estado ni contraseña temporal, invitación nueva independiente de
-la cuenta antes editada, recuperación por correo, presencia de sesiones simultáneas
-y eliminación de accesos conservando reportes. Requiere aplicar una vez la
-[migración de presencia y los pasos de actualización](docs/CAMBIOS_1_8_3.md).
-
-
-## Acceso, perfil y permisos 1.8.4
-
-Login con controles de visibilidad y recuperación por código; perfil con cambio
-de contraseña y sesiones; logout con confirmación; menús con cierre automático,
-iconos y Configuración al pie. Inicio ya no muestra el estado de conexión.
-Lector puede crear reportes propios y agregar firmantes; los reportes de otros
-usuarios son de solo visualización. Requiere una columna nueva de autoría:
-[alcance y pasos de actualización](docs/CAMBIOS_1_8_4.md).
-
-
-## Perfil, ayuda y TVR 1.8.5
-
-Perfil personal editable, búsqueda de usuarios para ADMIN, sección Ayuda y
-prefijo E- al agregar elementos. Dictamen Alerta predeterminado para TVR < 5,
-con edición manual conservada. Excel y previsualización muestran >10 cuando
-TVR supera 10; los cálculos mantienen sus valores completos. No requiere SQL
-nuevo desde 1.8.4. Consulta [cambios y actualización](docs/CAMBIOS_1_8_5.md).
-
+Las notas históricas de autenticación 1.8.x se conservan en `docs/CAMBIOS_1_8_*.md`
+como referencia de versiones anteriores; no son instrucciones para esta versión.
 
 ## Exportación, firmantes y filtros 1.8.6
 
@@ -270,6 +230,6 @@ Consulta [reglas, compatibilidad y archivos](docs/CAMBIOS_1_9_4.md).
 En Configuración → Prefijo de elementos puedes sustituir E- por TUB-, L2/ u
 otro prefijo válido. Guarda los cambios para aplicarlo a filas nuevas en este
 equipo. Los identificadores existentes se conservan; la conversión explícita
-se realiza con el interruptor del catálogo. Los interruptores ocupan menos
+conserva la preferencia anterior aunque el interruptor ya no se muestra. Los interruptores ocupan menos
 espacio y los comentarios explicativos se conservan en el código fuente.
 Consulta [alcance y archivos modificados](docs/PREFIJO_CONFIGURABLE.md).

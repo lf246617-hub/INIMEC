@@ -24,20 +24,14 @@
     "test:independence": "node tests/report-independence.test.js",
     "install:electron": "node node_modules/electron/install.js",
     "build:template-preview": "node scripts/build-template-preview.js",
-    "crear-admin": "node scripts/crear-admin.js",
     "start:api": "node src/server/api.js",
     "build:icons": "node scripts/build-icons.js",
-    "dist:win": "npm run build:view && electron-builder --win nsis --x64",
-    "test:auth-db": "node --test tests/integration/auth-mariadb.test.js",
-    "test:electron-session": "node scripts/test-electron-session.js",
-    "probar-correo": "node scripts/probar-correo.js"
+    "dist:win": "npm run build:view && electron-builder --win nsis --x64"
   },
   "dependencies": {
     "@xmldom/xmldom": "0.9.12",
-    "hash-wasm": "4.12.0",
     "jszip": "3.10.2",
-    "mysql2": "^3.14.0",
-    "nodemailer": "10.3.1"
+    "mysql2": "^3.14.0"
   },
   "devDependencies": {
     "@tailwindcss/cli": "4.3.5",

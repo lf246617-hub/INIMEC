@@ -1,5 +1,16 @@
 # Arquitectura de INIMEC
 
+## Actualización vigente: inicio sin login
+
+El renderer inicializa desde `modules/startup.js`. El proceso principal llama
+al backend directamente, conservando la lista cerrada de operaciones y la
+validación de origen IPC, frame principal, aislamiento y sandbox. Ya no hay
+servicios de autenticación, tokens, usuarios, perfiles, invitaciones ni roles.
+Las escrituras conservan las verificaciones de existencia y papelera; la autoría
+histórica no se reemplaza y los nuevos reportes usan autor nulo. MariaDB y los
+exportadores no cambian. Las secciones de autenticación 1.8.x siguientes describen
+versiones anteriores; consultar [alcance actual](SIN_LOGIN.md).
+
 ## Responsabilidades
 
 - `src/main.js`: ventana y ciclo de vida de Electron, carga de configuración local,

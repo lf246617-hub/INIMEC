@@ -24,8 +24,8 @@ function createFormulaSettings(directory) {
     }
   };
 }
-function registerFormulaSettings(ipc, store, authorize) {
-  ipc.handle('formulas:get', async () => { await authorize(false); return store.read(); });
-  ipc.handle('formulas:save', async (_event, values) => { await authorize(true); return store.save(values); });
+function registerFormulaSettings(ipc, store) {
+  ipc.handle('formulas:get', async () => { return store.read(); });
+  ipc.handle('formulas:save', async (_event, values) => { return store.save(values); });
 }
 module.exports = {createFormulaSettings, registerFormulaSettings};

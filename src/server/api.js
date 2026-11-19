@@ -1,7 +1,6 @@
 const http = require('node:http');
 const { publicError } = require('../services/backend');
 function createApiServer(backend) {
-  const rates = new Map();
   return http.createServer(async (req, res) => {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
@@ -20,23 +19,7 @@ function createApiServer(backend) {
           return send(413, { error: 'Solicitud demasiado grande.' });
       }
       const data = JSON.parse(raw);
-      if (['login', 'redeemInvitation', 'requestPasswordReset'].includes(data.method)) {
-        const key = req.socket.remoteAddress;
-        const now = Date.now();
-        for (const [address, entry] of rates)
-          if (now - entry.start > 60000) rates.delete(address);
-        const rate = rates.get(key) || { start: now, count: 0 };
-        rate.count++;
-        rates.set(key, rate);
-        if (rate.count > 30)
-          return send(429, {
-            error: 'Espera un minuto antes de volver a intentar.'
-          });
-      }
-      const token = /^Bearer ([a-f0-9]{64})$/.exec(
-        req.headers.authorization || ''
-      )?.[1];
-      const result = await backend.call(data.method, data.args, token);
+      const result = await backend.call(data.method, data.args);
       send(200, { result: result ?? null });
     } catch (error) {
       send(400, { error: publicError(error) });

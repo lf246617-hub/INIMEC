@@ -32,7 +32,6 @@ function collectSigners() {
 function resetSigners() {
   selectedSigners = {};
   renderSignerSelectors();
-  if (!window.inimecUser) { signerDefaultsReady = Promise.resolve(); return; }
   const revision = editorRevision;
   signerDefaultsReady = loadSignerCatalog().then(() => {
     if (revision !== editorRevision || currentReportId) return;
@@ -94,7 +93,7 @@ function renderSignerSelectors() {
 async function loadSignerCatalog() {
   const revision = editorRevision;
   const people = await window.inimec.listSignerCatalog();
-  if (revision !== editorRevision || !window.inimecUser) return;
+  if (revision !== editorRevision) return;
   signerCatalog = people;
   const body = $('#signerCatalogRows');
   const existing = new Map([...body.children].map(row => [Number(row.dataset.personId), row]));
@@ -162,7 +161,7 @@ $('#signerCatalogRows').addEventListener('click', async event => {
       const editing = signerCatalog.find(person => person.id == $('#signerCatalogForm [name="id"]').value);
       if (editing) setDefaultSignerToggle(editing.predeterminado);
     } catch (error) { toast(error.message,true); }
-    finally {star.disabled = window.inimecUser?.role === 'LECTURA';}
+    finally {star.disabled = false;}
     return;
   }
   const edit = event.target.closest('[data-edit-person]');

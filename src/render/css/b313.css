@@ -1,5 +1,20 @@
 /* Plantilla técnica: celdas uniformes, selección nominal y resumen. */
 .b313-table-wrap { max-height: 62vh; min-height: 140px; border-block: 1px solid var(--line); }
+.calculation-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 540px); gap: 24px; padding: 22px 24px; }
+.calculation-toolbar .calculation-actions { justify-content: flex-start; align-content: start; margin: 0; }
+.calculation-globals .form-grid { display: flex; flex-direction: column; gap: 10px; padding: 0; }
+.calculation-globals .global-field { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+#b313GlobalsPanel .catalog-prefix { flex: 1; justify-content: space-between; margin: 0; }
+.calculation-globals .global-field > :is(input, select) { width: 90px; min-height: 36px; padding: 6px 8px; }
+#b313GlobalsPanel:has(#b313_global_previous_toggle:checked) #b313_global_previous { display: none; }
+@media (max-width: 1100px) { .calculation-toolbar { grid-template-columns: 1fr; gap: 18px; } }
+@media (max-width: 700px) { .calculation-toolbar { padding: 18px; } }
+@media screen {
+  .b313-table-wrap { scroll-padding-inline-start: 180px; }
+  #b313Table th:nth-child(2), #b313Table td:nth-child(2) { position: sticky; left: 0; box-shadow: 5px 0 8px -6px var(--ink); }
+  #b313Table td:nth-child(2) { z-index: 1; background: var(--card); }
+  #b313Table th:nth-child(2) { z-index: 4; background: var(--surface); }
+}
 #b313Table { min-width: 3200px; border-collapse: separate; border-spacing: 0; }
 #b313Table th { position: sticky; top: 0; z-index: 2; min-width: 110px; max-width: 170px; padding: 13px 10px; background: var(--surface); white-space: normal; font-size: 10px; line-height: 1.45; letter-spacing: 0; }
 #b313Table th:first-child, #b313Table td:first-child { min-width: 83px; width: 83px; text-align: center; }

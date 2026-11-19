@@ -1,10 +1,6 @@
 const reportStateLabels = {BORRADOR:'Borrador',EN_REVISION:'En proceso',APROBADO:'Aprobado',CERRADO:'Cerrado',CANCELADO:'Cancelado'};
 const reportWorkflowQueues = new Map();
-function canManageReport(record) {
-  const user = window.inimecUser;
-  return Boolean(user && !user.mustChangePassword && (['ADMIN','CAPTURISTA'].includes(user.role) ||
-    (user.role === 'LECTURA' && Number(record.autor_usuario_id) === Number(user.id))));
-}
+function canManageReport(record) { return Boolean(record); }
 function reportStateLabel(state) {return reportStateLabels[state] || state || 'Borrador';}
 function queueReportWorkflow(reportId,event,status) {
   const revision = editorRevision;
@@ -86,15 +82,14 @@ function renderDeletedReports() {
   }
 }
 async function loadDeletedReports() {
-  const generation = sessionGeneration;
   const request = ++trashRequest;
   $('#trashStatus').textContent = 'Cargando…';
   try {
     const rows = await window.inimec.listDeletedReports();
-    if (generation !== sessionGeneration || request !== trashRequest) return;
+    if (request !== trashRequest) return;
     deletedReports = rows;renderDeletedReports();$('#trashStatus').textContent = '';
   } catch (error) {
-    if (generation !== sessionGeneration || request !== trashRequest) return;
+    if (request !== trashRequest) return;
     $('#trashStatus').textContent = userMessage(error);
   }
 }
@@ -107,14 +102,11 @@ $('#deletedReportRows').addEventListener('click',async event => {
   if (!button || button.disabled) return;
   const report = deletedReports.find(row => Number(row.id_reporte) === Number(button.dataset.restoreReport));
   if (!report || !canManageReport(report)) return;
-  const generation = sessionGeneration;
   button.disabled = true;
   try {
     await window.inimec.restoreReport(Number(report.id_reporte));
-    if (generation !== sessionGeneration) return;
     await loadDeletedReports();await loadReports();toast('Reporte recuperado.');
   } catch (error) {
-    if (generation !== sessionGeneration) return;
     $('#trashStatus').textContent = userMessage(error);button.disabled = !canManageReport(report);
   }
 });

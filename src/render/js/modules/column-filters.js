@@ -21,7 +21,7 @@ function createColumnFilters(tableId, dataColumns, counterId, clearId, searchId 
     return String(control ? control.value : cell?.dataset.filterValue ?? cell?.textContent ?? '').trim();
   };
   const matches = (row, except = -1) =>
-    (!searchInput || (tableId === 'reportsTable' ? [0,1,2,3] : tableId === 'usersTable' ? [0,1] : [searchColumn]).some(index => filterText(valueAt(row,index)).includes(filterText(searchInput.value)))) &&
+    (!searchInput || (tableId === 'reportsTable' ? [0,1,2,3] : [searchColumn]).some(index => filterText(valueAt(row,index)).includes(filterText(searchInput.value)))) &&
     [...filters].every(([index, filter]) => {
       if (index === except) return true;
       const value = filterText(valueAt(row, index));
@@ -292,4 +292,3 @@ function resetColumnFilters(clearSession = false) {
 
 sheetFilters.set('firmantes', createColumnFilters('signerCatalogTable', [0, 1, 2, 3, 4], 'signerVisibleCount', 'signerResetFilters', 'signerSearch'));
 sheetFilters.set('consultar', createColumnFilters('reportsTable', [0,1,2,3,4,5], 'reportsVisibleCount', 'reportsResetFilters', 'searchReports'));
-sheetFilters.set('usuarios', createColumnFilters('usersTable', [0,1,2,3,4], 'usersVisibleCount', 'usersResetFilters', 'userSearch'));

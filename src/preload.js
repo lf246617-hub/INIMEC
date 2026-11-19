@@ -6,31 +6,7 @@ contextBridge.exposeInMainWorld('inimec', {
   getExcelFolder: () => ipcRenderer.invoke('settings:excel-folder'),
   chooseExcelFolder: () => ipcRenderer.invoke('settings:choose-excel-folder'),
   clearExcelFolder: () => ipcRenderer.invoke('settings:clear-excel-folder'),
-  saveProfile: data => ipcRenderer.invoke('auth:saveProfile', data),
-  onAuthInvalid: callback => {
-    const handler = (_event, message) => callback(message);
-    ipcRenderer.on('auth:invalid', handler);
-    return () => ipcRenderer.removeListener('auth:invalid', handler);
-  },
-  restoreSession: () => ipcRenderer.invoke('auth:restore'),
-  login: data => ipcRenderer.invoke('auth:login', data),
-  logout: () => ipcRenderer.invoke('auth:logout'),
-  sessionStatus: () => ipcRenderer.invoke('auth:status'),
-  sessionActivity: () => ipcRenderer.invoke('auth:activity'),
-  changePassword: data => ipcRenderer.invoke('auth:changePassword', data),
-  listUsers: () => ipcRenderer.invoke('auth:listUsers'),
-  saveUser: data => ipcRenderer.invoke('auth:saveUser', data),
-  resendInvitation: data => ipcRenderer.invoke('auth:resendInvitation', data),
-  resetUserAccess: data => ipcRenderer.invoke('auth:resetUserAccess', data),
-  deleteUser: data => ipcRenderer.invoke('auth:deleteUser', data),
-  inviteUser: data => ipcRenderer.invoke('auth:inviteUser', data),
-  requestPasswordReset: data =>
-    ipcRenderer.invoke('auth:requestPasswordReset', data),
-  redeemInvitation: data => ipcRenderer.invoke('auth:redeemInvitation', data),
-  resetPassword: data => ipcRenderer.invoke('auth:resetPassword', data),
-  listSessions: () => ipcRenderer.invoke('auth:listSessions'),
-  revokeSession: data => ipcRenderer.invoke('auth:revokeSession', data),
-  connectionInfo: () => ipcRenderer.invoke('auth:connection-info'),
+  connectionInfo: () => ipcRenderer.invoke('settings:connection-info'),
   setDefaultSigner: data => ipcRenderer.invoke('signers:default', data),
   listSignerCatalog: () => ipcRenderer.invoke('signers:list'),
   saveSignerPerson: person => ipcRenderer.invoke('signers:save', person),

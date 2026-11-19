@@ -21,11 +21,15 @@
           <label>Coeficiente Y<input id="b313_y_default" type="number" step="any" value="0.4"></label>
         </div>
       </details>
-      <details class="panel form-panel report-panel" id="b313GlobalsPanel" open>
-        <summary class="panel-heading"><h3 class="report-panel-title">Valores globales por nivel</h3></summary><!-- Comentario de interfaz (no visible): Valores iniciales para nuevas filas. Las existentes conservan sus datos. -->
+      <details class="panel report-panel" id="b313SummaryPanel" open><summary class="panel-heading"><h3 class="report-panel-title">Resumen de cálculos</h3></summary><div id="b313Summary" class="calc-summary"><span>Calcula los elementos para mostrar el resumen.</span></div></details>
+      <div class="panel" id="b313ElementsPanel">
+        <div class="panel-heading"><div><h3>Elementos y resultados</h3></div><span id="b313Count" class="draft-pill">0 elementos</span></div>
+        <div class="calculation-toolbar">
+        <div class="form-actions calculation-actions"><button class="btn btn-primary" id="b313AddRow"><span data-icon="plus"></span> Agregar elemento</button><button class="btn btn-secondary" id="b313Save"><span data-icon="check"></span> Guardar cálculos</button><span id="b313SaveStatus" class="save-hint"></span><button type="button" class="btn btn-secondary" id="b313ResetFilters">Limpiar todos los filtros</button><span id="b313VisibleCount" class="b313-visible-count" role="status" aria-live="polite"></span></div>
+      <div id="b313GlobalsPanel" class="calculation-globals" role="group" aria-label="Valores globales por nivel"><!-- Comentario de interfaz (no visible): Valores iniciales para nuevas filas. Las existentes conservan sus datos. -->
         <div class="form-grid">
           <div class="global-field">
-            <label class="catalog-prefix" for="b313_global_previous_toggle"><span>Espesor anterior (in)</span><input id="b313_global_previous_toggle" type="checkbox" role="switch" checked aria-controls="b313_global_previous"></label>
+            <label class="catalog-prefix" for="b313_global_previous_toggle"><span>Sin Espesor anterior</span><input id="b313_global_previous_toggle" type="checkbox" role="switch" checked aria-controls="b313_global_previous"></label>
             <input id="b313_global_previous" aria-label="Espesor anterior (in)" type="text" value="NE" readonly>
           </div>
           <div class="global-field">
@@ -34,11 +38,8 @@
             <input id="b313_global_technique_number" aria-label="Técnica con la que se encontró el TM" type="number" step="any" hidden>
           </div>
         </div>
-      </details>
-      <details class="panel report-panel" id="b313SummaryPanel" open><summary class="panel-heading"><h3 class="report-panel-title">Resumen de cálculos</h3></summary><div id="b313Summary" class="calc-summary"><span>Calcula los elementos para mostrar el resumen.</span></div></details>
-      <div class="panel" id="b313ElementsPanel">
-        <div class="panel-heading"><div><h3>Elementos y resultados</h3></div><span id="b313Count" class="draft-pill">0 elementos</span></div>
-        <div class="form-actions"><button class="btn btn-primary" id="b313AddRow"><span data-icon="plus"></span> Agregar elemento</button><button class="btn btn-secondary" id="b313Save"><span data-icon="check"></span> Guardar cálculos</button><span id="b313SaveStatus" class="save-hint"></span><button type="button" class="btn btn-secondary" id="b313ResetFilters">Limpiar todos los filtros</button><span id="b313VisibleCount" class="b313-visible-count" role="status" aria-live="polite"></span></div>
+      </div>
+        </div>
         <div class="table-wrap b313-table-wrap" tabindex="0" role="region" aria-label="Tabla de cálculo B31.3, desplazamiento horizontal"><table id="b313Table"><thead><tr>
           <th title="Orden automático por número">Acciones</th><th>No.</th><th>ELEMENTO</th><th>D (NPS, pulg.)</th><th>Dext. (Pulg.)</th><th>Nivel</th><th>Espec. De Material</th><th>S permisible (psi)</th><th>E</th><th>Espesor promedio actual (in)</th><th>Espesor nominal (in)</th><th>Espesor anterior (in)</th><th>Espesor Req. Por presión interna tb (in)</th><th>Espesor Minimo Estructural te (in)</th><th>Espesor Minimo de alerta ta (in)</th><th>Espesor Minimo actual tm (in)</th><th>Técnica con la que se encontró el "tm"</th><th>Velocidad de Corrosión (in/año) ST</th><th>Velocidad de Corrosión (in/año) LT</th><th>TVR (años)</th><th>Fecha de Próxima Inspección</th><th>Fecha de Retiro Probable</th><th>PMPO (lbs/plg²)</th><th>PMPO (kg/cm²)</th><th>DICTAMEN</th><th>Año de inspección previa</th><th>Año de construcción</th>
         </tr></thead><tbody id="b313Rows"></tbody></table></div>

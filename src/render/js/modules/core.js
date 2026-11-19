@@ -1,12 +1,4 @@
-window.inimecUser = null;
-function canEditReport() {
-  const user = window.inimecUser;
-  return Boolean(user && !user.mustChangePassword && (
-    ['ADMIN', 'CAPTURISTA'].includes(user.role) ||
-    (user.role === 'LECTURA' && (!currentReportId ||
-      Number(reportRecord.autor_usuario_id) === Number(user.id)))
-  ));
-}
+function canEditReport() { return !reportRecord.eliminado_en; }
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 let currentReportId = null;
@@ -112,11 +104,8 @@ sidebarToggle?.addEventListener('click', () =>
 );
 sidebarScrim?.addEventListener('click', () => setSidebarOpen(false));
 sidebar?.addEventListener('mouseleave', () => setSidebarOpen(false));
-const accountMenu = $('.user-menu');
-accountMenu.addEventListener('mouseleave', () => { accountMenu.open = false; });
 document.addEventListener('click', event => {
   if (!sidebar.contains(event.target) && !sidebarToggle.contains(event.target)) setSidebarOpen(false);
-  if (!accountMenu.contains(event.target)) accountMenu.open = false;
 });
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape') setSidebarOpen(false);
@@ -135,8 +124,6 @@ $('#contextBack')?.addEventListener('click', () => {
   showSection(backTargets[current] || 'inicio');
 });
 function showSection(name) {
-  if (!window.inimecUser || window.inimecUser.mustChangePassword) return;
-  if (name === 'usuarios' && window.inimecUser.role !== 'ADMIN') return;
   const signatureStep = name === 'seleccion-firmantes';
   if (signatureStep) name = 'b313';
   if (name === 'configuracion' && document.body.dataset.activeSection !== name) settingsReturnSection = document.body.dataset.activeSection || 'inicio';
@@ -154,9 +141,7 @@ function showSection(name) {
     b.classList.toggle('active', b.dataset.section === name)
   );
   const titles = {
-    perfil: 'Configuración del perfil',
     ayuda: 'Ayuda',
-    usuarios: 'Usuarios',
     configuracion: 'Configuración',
     firmantes: 'Firmantes',
     inicio: 'Panel principal',
@@ -176,7 +161,6 @@ function showSection(name) {
     requestAnimationFrame(() => $('#signatureSelection').scrollIntoView({ behavior: 'smooth' }));
   }
   if (name === 'configuracion') loadExportFolder();
-  if (name === 'usuarios') loadUsers().catch(e => toast(e.message,true));
   if (name === 'b313' || name === 'preview') markCalculationsReached();
   if (name === 'preview') refreshPreview();
   if (name === 'consultar') {loadReports();if ($('#reportTrash').open) loadDeletedReports();}
@@ -270,7 +254,6 @@ function resetEditor() {
   }
   currentReportId = null;
   reportRecord = {};
-  if (typeof applyPermissions === 'function') applyPermissions();
   b313CatalogCache = [];
   catalogNumberChanges = new Map();
   $('#catalogTable tbody')?.replaceChildren();
@@ -325,7 +308,6 @@ async function saveReportData() {
     if (revision !== editorRevision) return false;
     currentReportId = result.id;
     reportRecord = { ...data.report, ...result.signers, ...result.workflow, id_reporte: result.id, autor_usuario_id: result.autor_usuario_id };
-    applyPermissions();
     $('#id_reporte').value = currentReportId;
     $('#reportBadge').textContent = `Reporte: ${result.numero_reporte}`;
     // Los campos sin columna propia (p. ej. orden de compra) usan el JSON existente.
@@ -575,7 +557,6 @@ async function openReport(id) {
     }
     currentReportId = Number(data.report.id_reporte);
     reportRecord = { ...data.report };
-    applyPermissions();
     resetFields($('#reportForm'));
     resetFields($('#equipmentForm'));
     resetFields($('#operationForm'));
@@ -595,7 +576,7 @@ async function openReport(id) {
     );
     $('#reportBadge').textContent = `Reporte: ${data.report.numero_reporte}`;
     $('#saveHint').textContent =
-      canEditReport() ? 'Reporte cargado. Puedes editarlo y guardar los cambios.' : 'Reporte de otro usuario: solo visualización.';
+      'Reporte cargado. Puedes editarlo y guardar los cambios.';
     await Promise.all([
       loadElements(),
       loadB313Catalog(),
@@ -614,7 +595,6 @@ function refreshPreview() {
   renderTemplatePreview();
 }
 async function initialize() {
-  await window.inimec.sessionStatus();
   await initializeFormulas();
   await loadReports();
   addElementRow();

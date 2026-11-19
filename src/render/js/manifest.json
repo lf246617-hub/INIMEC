@@ -27,5 +27,5 @@
   "modules/report-export.js",
   "modules/formula-settings.js",
   "modules/report-workflow.js",
-  "modules/auth.js"
+  "modules/startup.js"
 ]

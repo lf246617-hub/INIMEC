@@ -5,13 +5,12 @@ function createRemoteBackend(url, request = fetch) {
   if (endpoint.protocol !== 'https:')
     throw new Error('La API centralizada requiere HTTPS.');
   return {
-    async call(method, args = [], token) {
+    async call(method, args = []) {
       try {
         const response = await request(endpoint, {
           method: 'POST',
           headers: {
-            'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {})
+            'Content-Type': 'application/json'
           },
           body: JSON.stringify({ method, args }),
           signal: AbortSignal.timeout(15000)
@@ -26,7 +25,7 @@ function createRemoteBackend(url, request = fetch) {
           ['TimeoutError', 'AbortError'].includes(error.name)
         )
           throw new Error(
-            'AUTH_UNAVAILABLE: El servidor de INIMEC no está disponible.'
+            'El servidor de INIMEC no está disponible.'
           );
         throw error;
       }

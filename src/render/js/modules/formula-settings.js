@@ -12,7 +12,7 @@ function validateFormulaEditor() {
     input.setAttribute('aria-invalid', String(Boolean(message)));
   }
   const dirty = FormulaEngine.definitions.some(def => values[def.id] !== FormulaEngine.current.values[def.id]);
-  document.getElementById('saveFormulas').disabled = formulaSaving || !dirty || Object.keys(errors).length > 0 || window.inimecUser?.role !== 'ADMIN';
+  document.getElementById('saveFormulas').disabled = formulaSaving || !dirty || Object.keys(errors).length > 0;
   return {values,errors};
 }
 function showFormulaEditor() {
@@ -31,7 +31,7 @@ function showFormulaEditor() {
     input.value = FormulaEngine.current.values[def.id];
     input.spellcheck = false;
     input.maxLength = 512;
-    input.disabled = window.inimecUser?.role !== 'ADMIN';
+    input.disabled = false;
     input.setAttribute('aria-describedby', `${input.id}-error`);
     const variables = document.createElement('small');
     variables.textContent = `${def.id} = expresión · Variables: ${def.variables.join(', ') || 'ninguna'}`;
@@ -49,7 +49,7 @@ function showFormulaEditor() {
   }
   container.append(fragment);
   formulaEditorLoaded = true;
-  document.getElementById('restoreFormulas').disabled = window.inimecUser?.role !== 'ADMIN';
+  document.getElementById('restoreFormulas').disabled = false;
   validateFormulaEditor();
 }
 function resetFormulaEditor() {
@@ -71,12 +71,10 @@ document.getElementById('formulaEditors').addEventListener('input', validateForm
 document.getElementById('saveFormulas').addEventListener('click', async () => {
   const {values,errors} = validateFormulaEditor();
   if (Object.keys(errors).length || formulaSaving) return;
-  const generation = sessionGeneration;
   formulaSaving = true;
   validateFormulaEditor();
   try {
     const saved = await window.inimec.saveFormulas(values);
-    if (generation !== sessionGeneration) return;
     FormulaEngine.set(saved);
     const header = readTemplateHeader();
     updateTemplateHeader('pressureKg', header.pressureKg);
@@ -86,7 +84,7 @@ document.getElementById('saveFormulas').addEventListener('click', async () => {
     showFormulaErrors();
     document.getElementById('formulaStatus').textContent = 'Fórmulas guardadas en este equipo. Los cálculos usan las expresiones guardadas.';
   } catch (error) { document.getElementById('formulaStatus').textContent = userMessage(error); }
-  finally {formulaSaving = false; if (generation === sessionGeneration) validateFormulaEditor();}
+  finally {formulaSaving = false; validateFormulaEditor();}
 });
 document.getElementById('restoreFormulas').addEventListener('click', () => {
   if (!confirm('¿Restaurar las fórmulas originales en el editor? Pulsa Guardar cambios de fórmulas para aplicarlas.')) return;

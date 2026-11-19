@@ -26,3 +26,13 @@ Estas comprobaciones requieren una base de pruebas respaldada y expresamente aut
 4. Pegar una tabla desde Excel, comprobar el borrador y deshacer una eliminación.
 5. Corregir el encabezado desde Reporte final, reabrir el reporte y guardar el Excel; revisar formato y distribución de 15 elementos por hoja con un caso representativo.
 6. Contrastar fórmulas, fechas de inspección y retiro con casos aprobados por ingeniería.
+
+## Inicio directo y columna fija
+
+`npm run validate` incluye pruebas de autoría histórica sin cuentas, disponibilidad
+de reportes/papelera, aislamiento IPC, API sin tokens y arranque del proceso
+principal con Electron simulado. Las pruebas de login y correo se retiraron junto
+con esas funciones; las líneas base de cálculo no cambiaron. Chromium comprueba
+el arranque directo, guardado/reapertura/exportación, controles globales
+reubicados, preferencia de prefijo heredada y la columna No. durante desplazamiento
+y filtrado. No se ejecutó una instancia nativa de Electron ni una base real.

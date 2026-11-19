@@ -71,10 +71,6 @@
   .nav-item .app-icon { color: var(--sidebar-muted); }
   .nav-item.active .app-icon { color: var(--sidebar-active-ink); }
   #openSettings { border-top-color: var(--sidebar-line); }
-  .user-menu summary { @apply rounded-xl; padding: 8px 12px; border: 1px solid var(--line); background: var(--card); }
-  .user-menu summary:hover { background: var(--surface-hover); }
-  .user-menu > div { @apply rounded-xl; box-shadow: 0 12px 36px rgb(3 15 31 / 16%); }
-  .user-menu button { @apply rounded-lg; }
 
   /* Inicio y jerarquía de información. */
   .home-hero {
@@ -105,15 +101,15 @@
   .btn-secondary, .menu-toggle, .icon-button { box-shadow: 0 1px 2px rgb(15 35 58 / 3%); }
   .btn-secondary:hover, .menu-toggle:hover { border-color: color-mix(in srgb, var(--blue) 35%, var(--line)); }
   .btn .app-icon { margin-inline-end: 2px; }
-  .form-grid label, .auth-card label { letter-spacing: .01em; }
-  .form-grid :is(input:not([type="checkbox"]), select, textarea), .auth-card input, .search-row input,
+  .form-grid label { letter-spacing: .01em; }
+  .form-grid :is(input:not([type="checkbox"]), select, textarea), .search-row input,
   .filter-controls :is(input, select), .formula-editor input, .trash-toolbar input {
     border-radius: 8px;
     background: var(--surface);
     transition: border-color 150ms, background-color 150ms, box-shadow 150ms;
   }
   .form-grid :is(input:not([type="checkbox"]), select, textarea):focus,
-  .auth-card input:focus, .search-row input:focus, .filter-controls :is(input, select):focus {
+  .search-row input:focus, .filter-controls :is(input, select):focus {
     background: var(--card);
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
@@ -147,16 +143,12 @@
   .excel-settings-icon { display: grid; place-items: center; width: 44px; height: 44px; padding: 10px; border-radius: 12px; background: var(--accent-soft); }
   .excel-folder-card { border: 1px solid var(--line); border-left: 3px solid var(--blue); }
   .excel-folder-card output { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 13px; }
-  .auth-screen { background: radial-gradient(ellipse at 50% 0%, var(--accent-soft), transparent 70%); }
-  .auth-card { border-top: 3px solid var(--blue); border-radius: 18px; box-shadow: 0 16px 52px rgb(8 26 47 / 12%); }
-  .auth-card h1 { letter-spacing: -.02em; }
-  #logoutDialog, #sessionsDialog { border-radius: 16px; box-shadow: 0 24px 70px rgb(3 15 31 / 24%); }
   #toast { border-radius: 12px; }
 
   /* Solo opacidad y color: no se desplazan controles ni menús posicionados por JS. */
   @media (prefers-reduced-motion: no-preference) {
-    .section.show, .auth-card { animation: industrial-appear 180ms ease-out; }
-    .column-filter-popup, .user-menu[open] > div { animation: industrial-appear 120ms ease-out; }
+    .section.show { animation: industrial-appear 180ms ease-out; }
+    .column-filter-popup { animation: industrial-appear 120ms ease-out; }
   }
   @keyframes industrial-appear { from { opacity: .7; } to { opacity: 1; } }
 }

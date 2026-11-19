@@ -4,8 +4,7 @@ const {
   session,
   ipcMain,
   dialog,
-  shell,
-  safeStorage
+  shell
 } = require('electron');
 const path = require('node:path');
 const {
@@ -14,8 +13,6 @@ const {
   publicError
 } = require('./services/backend');
 const { createRemoteBackend } = require('./services/remote-backend');
-const { createVault } = require('./auth/vault');
-const { createSessionClient } = require('./auth/session-client');
 const { createSecureIpc } = require('./ipc/security');
 app.setName('INIMEC Reportes B31.3');
 // Conserva el perfil y las preferencias de las versiones anteriores.
@@ -41,50 +38,28 @@ else {
       const backend = apiUrl
         ? createRemoteBackend(apiUrl)
         : createLocalBackend();
-      const scope =
-        apiUrl ||
-        `mariadb:${process.env.INIMEC_DB_HOST || '127.0.0.1'}:${process.env.INIMEC_DB_PORT || 3306}/${process.env.INIMEC_DB_NAME || 'reportes_b31_3'}`;
-      const client = createSessionClient(
-        backend,
-        createVault(safeStorage, app.getPath('userData')),
-        scope
-      );
-      const secureIpc = createSecureIpc(
-        ipcMain,
-        () => win?.webContents,
-        () => client.call('status')
-      );
+      const secureIpc = createSecureIpc(ipcMain, () => win?.webContents);
       const facade = Object.fromEntries(
-        Object.keys(operations).map(method => [
-          method,
-          (...args) => client.call(method, args)
-        ])
+        Object.keys(operations).map(method => [method, (...args) => backend.call(method, args)])
       );
       require('./ipc/report-handlers')(facade, secureIpc);
       require('./ipc/catalog-handlers')(facade, secureIpc);
       const {createFormulaSettings, registerFormulaSettings} = require('./services/formula-settings');
       const formulaSettings = createFormulaSettings(app.getPath('userData'));
-      registerFormulaSettings(secureIpc, formulaSettings, async write => {
-        const {user} = await client.call('status');
-        if (write && user.role !== 'ADMIN') throw new Error('FORBIDDEN: Solo Administrador puede guardar fórmulas.');
-      });
+      registerFormulaSettings(secureIpc, formulaSettings);
       const exportSettings = require('./services/export-settings').createExportSettings(app.getPath('userData'));
       secureIpc.handle('settings:excel-folder', async () => {
-        await client.call('status');
         return exportSettings.getFolder();
       });
       secureIpc.handle('settings:choose-excel-folder', async () => {
-        await client.call('status');
         const choice = await dialog.showOpenDialog(win, {
           title: 'Carpeta predeterminada para Excel',
           properties: ['openDirectory', 'createDirectory']
         });
-        await client.call('status');
         if (choice.canceled || !choice.filePaths[0]) return null;
         return exportSettings.setFolder(choice.filePaths[0]);
       });
       secureIpc.handle('settings:clear-excel-folder', async () => {
-        await client.call('status');
         return exportSettings.setFolder('');
       });
       exportState = require('./ipc/export-handlers').registerExportHandlers({
@@ -95,44 +70,11 @@ else {
         shell,
         getFormulas: () => formulaSettings.read(),
         getExportFolder: () => exportSettings.getFolder(),
-        authorize: reportId => client.call('authorizeExport', [reportId]),
-        afterExport: reportId => client.call('updateReportWorkflow', [{reportId,event:'exported'}])
+        authorize: reportId => backend.call('authorizeExport', [reportId]),
+        afterExport: reportId => backend.call('updateReportWorkflow', [{reportId,event:'exported'}])
       });
-      secureIpc.handle('auth:restore', () => client.restore());
-      secureIpc.handle('auth:login', (_event, data) => {
-        exportState.clearSession();
-        return client.login(data);
-      });
-      secureIpc.handle('auth:logout', () => {
-        exportState.clearSession();
-        return client.logout();
-      });
-      secureIpc.handle('auth:requestPasswordReset', (_event, data) =>
-        client.call('requestPasswordReset', [data])
-      );
-      secureIpc.handle('auth:redeemInvitation', (_event, data) =>
-        client.call('redeemInvitation', [data])
-      );
-      for (const method of [
-        'status',
-        'activity',
-        'changePassword',
-        'saveProfile',
-        'listUsers',
-        'saveUser',
-        'resetPassword',
-        'inviteUser',
-        'resendInvitation',
-        'resetUserAccess',
-        'deleteUser',
-        'listSessions',
-        'revokeSession'
-      ])
-        secureIpc.handle(`auth:${method}`, (_event, ...args) =>
-          client.call(method, args)
-        );
-      secureIpc.handle('auth:connection-info', async () => {
-        await client.call('testConnection');
+      secureIpc.handle('settings:connection-info', async () => {
+        await backend.call('testConnection');
         return {
           mode: apiUrl ? 'API HTTPS' : 'MariaDB',
           server:

@@ -8,45 +8,7 @@
   <title>INIMEC | Reportes B31.3</title>
   <link rel="stylesheet" href="../css/styles.css">
 </head>
-<body class="auth-locked">
-  <section id="authScreen" class="auth-screen" aria-label="Acceso a INIMEC">
-    <div class="auth-card panel">
-      <img class="official-logo auth-logo" src="../../../assets/branding/logo.png" alt="INIMEC">
-      <h1>INIMEC REPORTES B31.3</h1>
-
-      <form id="loginForm" hidden>
-        <label>Usuario<input name="username" autocomplete="username" aria-describedby="loginMessage" required maxlength="80"></label>
-        <label>Contraseña<div class="password-field"><input id="loginPassword" aria-describedby="loginMessage" name="password" type="password" autocomplete="current-password" required maxlength="128"><button class="password-toggle" type="button" id="togglePassword" aria-controls="loginPassword" aria-label="Mostrar contraseña" aria-pressed="false" data-password-toggle><span data-icon="eye"></span></button></div></label>
-        <p id="loginMessage" class="auth-feedback" role="status" aria-live="polite"></p>
-        <button class="btn btn-primary" type="submit">Iniciar sesión</button>
-        <div class="access-links"><button class="text-link" type="button" id="openInvitation">Activar con código</button><button class="text-link" type="button" id="openForgotPassword">Olvidé mi contraseña</button></div>
-      </form>
-      <form id="passwordForm" hidden>
-        <h2>Cambiar contraseña</h2>
-        <label>Contraseña actual<div class="password-field"><input id="authPassword1" name="currentPassword" type="password" autocomplete="current-password" required maxlength="128"><button class="password-toggle" type="button" data-password-toggle aria-controls="authPassword1" aria-label="Mostrar contraseña" aria-pressed="false"><span data-icon="eye"></span></button></div></label>
-        <label>Nueva contraseña<div class="password-field"><input id="authPassword2" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="12" required><button class="password-toggle" type="button" data-password-toggle aria-controls="authPassword2" aria-label="Mostrar contraseña" aria-pressed="false"><span data-icon="eye"></span></button></div></label>
-        <label>Confirmar contraseña<div class="password-field"><input id="authPassword3" name="confirmation" type="password" autocomplete="new-password" minlength="8" maxlength="12" required><button class="password-toggle" type="button" data-password-toggle aria-controls="authPassword3" aria-label="Mostrar contraseña" aria-pressed="false"><span data-icon="eye"></span></button></div></label>
-        <div class="form-actions"><button class="btn btn-secondary" type="button" id="cancelPasswordChange">Cancelar</button><button class="btn btn-primary" type="submit">Cambiar contraseña</button></div>
-        <button class="btn btn-secondary" type="button" id="passwordLogout">Cerrar sesión</button>
-      </form>
-      <form id="invitationForm" hidden>
-        <h2>Activar o recuperar acceso</h2>
-        <label>Usuario<input name="username" autocomplete="username" maxlength="80" required></label>
-        <label>Código del correo<input name="code" autocomplete="one-time-code" maxlength="40" required></label>
-        <label>Contraseña personal (8–12 caracteres)<div class="password-field"><input id="authPassword4" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="12" required><button class="password-toggle" type="button" data-password-toggle aria-controls="authPassword4" aria-label="Mostrar contraseña" aria-pressed="false"><span data-icon="eye"></span></button></div></label>
-        <label>Confirmar contraseña<div class="password-field"><input id="authPassword5" name="confirmation" type="password" autocomplete="new-password" minlength="8" maxlength="12" required><button class="password-toggle" type="button" data-password-toggle aria-controls="authPassword5" aria-label="Mostrar contraseña" aria-pressed="false"><span data-icon="eye"></span></button></div></label>
-        <div class="form-actions"><button class="btn btn-secondary" type="button" id="cancelInvitation">Volver al login</button><button class="btn btn-primary" type="submit">Confirmar acceso</button></div>
-      </form>
-      <form id="forgotPasswordForm" hidden>
-        <h2>Olvidé mi contraseña</h2>
-        <label>Usuario o correo electrónico<input name="identifier" autocomplete="username" maxlength="150" required></label>
-        <p id="forgotMessage" class="auth-feedback" role="status" aria-live="polite"></p>
-        <button class="btn btn-primary" type="submit">Enviar código</button>
-        <div class="access-links"><button class="text-link" type="button" id="forgotBack">Iniciar sesión</button><button class="text-link" type="button" id="forgotCode">Ya tengo un código</button></div>
-      </form>
-      <p id="authMessage" class="auth-feedback" role="status" aria-live="polite">Verificando sesión…</p>
-    </div>
-  </section>
+<body>
   <a class="skip-link" href="#mainContent">Saltar al contenido</a>
   <div class="sidebar-scrim" id="sidebarScrim" hidden></div>
   <aside class="sidebar" id="appSidebar" aria-label="Módulos" aria-hidden="true">
@@ -54,7 +16,6 @@
     <div class="nav-label">ESPACIO DE TRABAJO</div>
 <button class="nav-item active" data-section="inicio"><span data-icon="home"></span>Inicio</button>
 <button class="nav-item" data-section="firmantes"><span data-icon="pen"></span>Firmantes</button>
-<button class="nav-item" data-section="usuarios" data-admin-only hidden><span data-icon="users"></span>Usuarios</button>
 <button class="nav-item" data-section="ayuda"><span data-icon="help"></span>Ayuda</button>
 <button class="nav-item" id="openSettings" data-section="configuracion"><span data-icon="sliders"></span>Configuración</button>
     <div class="sidebar-bottom"><small>v1.9.4</small></div>
@@ -66,16 +27,13 @@
       <button type="button" class="btn btn-secondary step-back" id="contextBack" hidden><span data-icon="back"></span>Regresar</button>
       <div class="topbar-heading"><div class="eyebrow">INTEGRIDAD MECÁNICA / B31.3</div><h1 id="pageTitle" tabindex="-1">Panel principal</h1></div>
       <span id="reportBadge" class="draft-pill" role="status" hidden>Sin reporte seleccionado</span>
-      <details class="user-menu"><summary><span id="activeUserName"></span><small id="activeUserRole"></small></summary><div><button id="openProfile" type="button">Configuración del perfil</button><button id="logoutButton" type="button">Cerrar sesión</button></div></details>
     </header>
-    <dialog id="sessionsDialog"><h2>Sesiones activas</h2><div class="table-wrap"><table><thead><tr><th>Usuario</th><th>Equipo</th><th>Inicio</th><th>Acciones</th></tr></thead><tbody id="sessionRows"></tbody></table></div><button id="closeSessions" class="btn btn-secondary" type="button">Cerrar</button></dialog>
     <p id="formulaRuntimeStatus" class="formula-runtime-error" role="status" hidden></p>
     <!-- SECTIONS_INJECT_HERE -->
 
 
     <div id="toast" role="status" aria-live="polite"></div>
   </main>
-    <dialog id="logoutDialog" aria-labelledby="logoutTitle"><h2 id="logoutTitle">¿Cerrar sesión?</h2><p>Volverás a la pantalla de acceso.</p><div class="form-actions"><button id="cancelLogout" type="button" class="btn btn-secondary">Cancelar</button><button id="confirmLogout" type="button" class="btn btn-primary">Cerrar sesión</button></div></dialog>
 
 
   <script src="../js/modules/core.js"></script>

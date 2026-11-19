@@ -1,5 +1,17 @@
 # Protección de la base de datos
 
+## Actualización sin login
+
+Esta actualización no ejecuta SQL ni cambia el esquema. Las tablas de usuarios,
+personal, sesiones y accesos se conservan, aunque la aplicación ya no las usa
+para autenticar. Los reportes existentes conservan `autor_usuario_id` y
+`creado_por`; los nuevos usan `NULL`, permitido por el esquema actual. No se
+crea una cuenta ficticia ni se borran configuraciones locales. Todos los reportes
+disponibles pueden editarse desde la aplicación sin cuentas. La API también
+funciona sin tokens; mantenerla en una red de confianza con acceso restringido.
+No se ha conectado a MariaDB real durante esta tarea. Las referencias siguientes
+a sesiones y permisos documentan versiones anteriores.
+
 No se ha conectado ni modificado la base de datos del usuario. La validación
 1.8.0 utilizó una instancia MariaDB aislada de ensayo. Los siete archivos
 SQL originales de `database/` se conservan byte por byte respecto del ZIP recibido. Sus hashes

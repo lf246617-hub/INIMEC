@@ -59,12 +59,12 @@ test('Guardado atómico y validación total; persiste al reabrir y nunca reempla
     assert.deepEqual(await store.read(),engine.defaults);
   } finally {await fs.rm(directory,{recursive:true,force:true});}
 });
-test('IPC de fórmulas exige autorización de lectura y escritura incluso desde llamadas directas',async()=>{
-  const handlers=new Map();let allowed=false,writes=0;
+test('IPC de fórmulas conserva lectura y guardado explícito sin depender de una sesión',async()=>{
+  const handlers=new Map();let writes=0;
   registerFormulaSettings({handle:(key,handler)=>handlers.set(key,handler)},
-    {read:async()=>engine.defaults,save:async()=>{writes++;}},async write=>{if(!allowed)throw new Error(write?'ADMIN_REQUIRED':'AUTH_REQUIRED');});
-  await assert.rejects(handlers.get('formulas:get')(),/AUTH_REQUIRED/);
-  await assert.rejects(handlers.get('formulas:save')({},engine.defaults),/ADMIN_REQUIRED/);
-  assert.equal(writes,0);allowed=true;
-  await handlers.get('formulas:save')({},engine.defaults);assert.equal(writes,1);
+    {read:async()=>engine.defaults,save:async values=>{writes++;return engine.create(values).values;}});
+  assert.deepEqual(await handlers.get('formulas:get')(),engine.defaults);
+  await assert.rejects(handlers.get('formulas:save')({}, {...engine.defaults,tb:'P / ('}));
+  assert.deepEqual(await handlers.get('formulas:save')({},engine.defaults),engine.defaults);
+  assert.equal(writes,2);
 });

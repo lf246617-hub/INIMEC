@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {userMessage}=require('../src/render/js/ui/messages');
 
 test('Avisos presentan instrucciones claras sin IPC, variables internas o tipos',()=>{
-  assert.equal(userMessage(new Error("Error invoking remote method 'auth:login': Error: LOGIN_FAILED: Usuario o contraseña incorrectos.")),'Usuario o contraseña incorrectos.');
+  assert.equal(userMessage(new Error("Error invoking remote method 'report:get': Error: REPORT_UNAVAILABLE: Reporte no disponible.")),'Reporte no disponible.');
   for(const detail of ['Falta un valor numérico válido para value.','kgToPsi: Falta un valor numérico válido para value.','TypeError: Cannot read properties of undefined','El resultado no es un número finito (revisa dominio y magnitud).']) {
     const message=userMessage(detail);
     assert.doesNotMatch(message,/value|TypeError|undefined|finito|numérico|kgToPsi/);

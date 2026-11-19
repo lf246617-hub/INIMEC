@@ -16,24 +16,16 @@ function trustedSender(event, contents) {
     return false;
   }
 }
-function createSecureIpc(ipcMain, getContents, authorizeExport) {
+function createSecureIpc(ipcMain, getContents) {
   return {
     handle(channel, handler) {
       ipcMain.handle(channel, async (event, ...args) => {
         if (!trustedSender(event, getContents()))
           throw new Error('FORBIDDEN: Origen IPC no autorizado.');
         try {
-          if (['report:export', 'report:open-export'].includes(channel))
-            await authorizeExport();
           return await handler(event, ...args);
         } catch (error) {
           const message = publicError(error);
-          if (
-            /AUTH_EXPIRED|AUTH_REVOKED|AUTH_REQUIRED|AUTH_UNAVAILABLE/.test(
-              message
-            )
-          )
-            event.sender.send('auth:invalid', message);
           throw new Error(message);
         }
       });
