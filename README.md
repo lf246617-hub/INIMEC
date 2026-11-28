@@ -1,4 +1,4 @@
-# INIMEC · Reportes de inspección B31.3
+#Reportes de inspección B31.3
 
 Aplicación de escritorio Electron para capturar reportes de integridad mecánica,
 organizar elementos y consultar cálculos B31.3. Interfaz en español, temas claro y
